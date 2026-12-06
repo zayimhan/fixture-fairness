@@ -1,6 +1,7 @@
 """Team classes, BYE padding, S_2 pairs and S_3 stadiums (docs/MODEL.md §1, §4)."""
 
 import datetime as dt
+from pathlib import Path
 
 from fixture_opt.classes import (
     BYE,
@@ -12,7 +13,7 @@ from fixture_opt.classes import (
     stadium_groups,
     team_classes,
 )
-from fixture_opt.inputs.load import season_from_dict
+from fixture_opt.inputs.load import load_season, season_from_dict
 
 
 def season(teams: list[tuple[str, str]], big=(), groups=()) -> object:
@@ -80,21 +81,42 @@ def test_classes_partition_teams_by_signature():
         "big+City": ("A", "B"),
         "big": ("F",),
         "City": ("C",),
-        "City+pair1a": ("D",),
-        "City+pair1b": ("E",),
+        "City+pair1": ("D", "E"),  # same memberships -> one class of size 2
         "other": ("G", "H"),
     }
     every = [t for ts in classes.values() for t in ts]
     assert sorted(every) == sorted(padded_teams(s))  # a partition
 
 
-def test_pair_classes_point_at_both_sides():
+def test_pair_with_same_memberships_is_one_class():
     s = season([("A", "x"), ("B", "x"), ("C", "c"), ("D", "d")])
     classes = team_classes(s)
     ((k1, k2),) = pair_classes(s, classes)
-    assert classes[k1].teams == ("A",) and classes[k2].teams == ("B",)
-    assert classes[k1].pair == classes[k2].pair == 0
-    assert class_index(classes)["A"] == k1
+    assert k1 == k2
+    assert classes[k1].teams == ("A", "B") and classes[k1].size == 2
+    assert classes[k1].pair == 0 and classes[k1].side == "ab"
+    assert class_index(classes)["A"] == class_index(classes)["B"] == k1
+
+
+def test_pair_with_different_memberships_is_split():
+    s = season(
+        [("A", "x"), ("B", "x"), ("C", "c"), ("D", "d")],
+        big=["A"],
+        groups=[("City", ["B", "C"], 1)],
+    )
+    classes = team_classes(s)
+    ((k1, k2),) = pair_classes(s, classes)
+    assert k1 != k2
+    assert classes[k1].teams == ("A",) and classes[k1].side == "a"
+    assert classes[k2].teams == ("B",) and classes[k2].side == "b"
+    assert classes[k1].name == "big+pair1a" and classes[k2].name == "City+pair1b"
+
+
+def test_synth_18_pair_is_one_class():
+    s = load_season(Path(__file__).resolve().parents[1] / "seasons" / "synth-18" / "season.yaml")
+    classes = team_classes(s)
+    ((k1, k2),) = pair_classes(s, classes)
+    assert k1 == k2 and classes[k1].teams == ("Team 05", "Team 06")
 
 
 def test_class_order_is_deterministic():

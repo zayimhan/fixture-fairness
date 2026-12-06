@@ -50,9 +50,30 @@ P_i^EU = Σ_{league games of i on date t} Σ_{(e,v) ∈ E_i}  rest_EU(t, e, v)
            rest_EU(t, e, v) = φ(r_A^v − (t − e))   if 0 < t − e < r_A^v        (league after European)
                             = φ(r_B − (e − t))     if 0 < e − t < r_B          (league before European)
                             = 0                    otherwise
-P_i^L  = Σ_{w : i plays in w and w+1}  φ(max(0, r_L − (t_{i,w+1} − t_{i,w})))
+P_i^L  = Σ_{j=1}^{|L_i|−1}  φ(max(0, r_L − (t_{i,(j+1)} − t_{i,(j)})))
 P_i^BR = β · #{w : i plays in w and w+1 and is at home in both or away in both}
 ```
+
+Here t_{i,(1)} ≤ t_{i,(2)} ≤ … are the dates of the league games L_i of team i sorted
+**by date** (chronologically consecutive league games), not by week. For schedules built
+by our models the two readings are identical: a team plays at most once per week, weeks
+do not overlap and follow in calendar order, so date order = week order; a week without a
+game for i (a `BYE` week) only makes the gap longer (≥ 8 days, no penalty). For real
+fixtures with postponed games the date order is the correct one (the postponed game is
+rest-relevant where it was actually played).
+
+Breaks stay defined on **consecutive weeks** (the home/away pattern of the fixture):
+P_i^BR counts weeks w with games of i in both w and w+1 and the same venue in both.
+
+Penalties are computed from game **dates** only (plus the week of each game for breaks),
+so a real fixture is scored by the same function as a model schedule.
+
+Hard rules checked by `fairness.py` and reported as violations (not penalty points): a
+team with two games on one date or two games in one week, a league game on the date of a
+European game of that team, day capacity, S_3 stadium twice on one date, both teams of an
+S_2 pair at home in one week, big-team spacing, city-group home cap. A game whose date is
+not a match day of its week (e.g. a postponed real game) is reported separately as
+`off_week`, which is information, not an error of the model.
 
 `fairness.penalties(season, schedule)` returns the vector (P_i) with its three components.
 It is the single definition of penalty: every model below reproduces it exactly and tests
@@ -75,8 +96,14 @@ order is the standard template. Changing π changes breaks and which weeks are a
 ## 4. Stage A — draw design (ILP), given a round order π
 
 Teams with the same membership signature (big?, city group, S_2-pair) form a **class** k
-with n_k teams. The two teams of an S_2 pair are split into their own classes so the pair
-constraint can be written.
+with n_k teams. For an S_2 pair {a, b}:
+
+- if a and b have the same other memberships (big?, city group), they form **one class k
+  of size 2** with the constraint a_{k,p} = a_{k,comp(p)}: the class holds a complementary
+  pair of slots {p, comp(p)} and the draw decides which team gets which;
+- only if their other memberships differ are they split into two classes k1 ∋ a, k2 ∋ b
+  with a_{k1,p} = a_{k2,comp(p)} (both slots fixed before the draw, since nothing else
+  can be drawn).
 
 Variables: a_{kp} ∈ {0,1}, slot p reserved for class k.
 Shorthands: u_p = Σ_{k big} a_{kp}, v_p^g = Σ_{k ⊆ T_g} a_{kp}, home_π(p,w) = home(p, π(w)),
@@ -87,7 +114,8 @@ opp_π(p,w) = opp(p, π(w)).
 Σ_k a_{kp} = 1                                                ∀p        (one class per slot)
 u_{opp_π(p,w)} + u_{opp_π(p,w+1)} ≤ 1                         ∀p, w<W   (big-team spacing)
 Σ_p home_π(p,w) · v_p^g ≤ c_g                                 ∀g, w     (city home cap)
-a_{k1,p} = a_{k2,comp(p)}                                     ∀(k1,k2) S_2-pair classes, ∀p
+a_{k,p}  = a_{k,comp(p)}                                      ∀ joint S_2 class k, ∀p
+a_{k1,p} = a_{k2,comp(p)}                                     ∀ split S_2 classes (k1,k2), ∀p
 ```
 
 Objective (tie-break, keeps city load low): with t_{gw} ≥ Σ_p home_π(p,w) v_p^g − (c_g − 1),
