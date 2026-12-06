@@ -54,6 +54,17 @@ Validation collects **all** problems and returns them as a list of readable mess
 | `weeks` | list of dates | exactly n − 1 dates, n = number of teams after BYE padding (17 for 18 teams, 19 for 19 teams); strictly increasing; consecutive weeks do not overlap; weekday of each date = first match day |
 | `europe` | list of {team, date, venue, competition?, opponent?} | team in `teams`; venue ∈ {home, away}; date not equal to any match-day date of a week (warning, not error: such a team simply cannot play that day); no team with two European games on one date |
 
+General rules:
+
+- **Team names** in `big_teams`, `city_groups` and `europe` are matched to `teams`
+  ignoring case, surrounding/repeated whitespace and the Turkish İ/I/ı/i difference
+  (`domain.name_key`, DECISIONS #24); they are stored with the spelling used in `teams`.
+  Two teams whose names match this way are duplicates. An unknown name gets a
+  "did you mean …?" hint. `BYE` is reserved.
+- **Match days** may be written `Fri`, `fri` or `Friday`; venues `home`/`HOME`.
+- **Unknown fields** are errors (catches typos such as `big_team`).
+- Validation returns all issues at once; warnings do not stop loading.
+
 Derived automatically, never entered:
 
 - **Shared stadiums:** teams with the same `stadium` string. Two teams → draw level

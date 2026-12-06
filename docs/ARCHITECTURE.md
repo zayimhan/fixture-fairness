@@ -33,7 +33,7 @@ fixture-fairness/
       reschedule.py            # MODEL §8
     reference.py               # R1 no-draw model (MODEL §9)
     certify.py                 # LP bounds, enumeration checks, duals (MODEL §10)
-    synth.py                   # synthetic season generator (writes a normal season file)
+    synth.py                   # synthetic season generator (pure: returns a Season; its CLI writes the file via inputs/load.py)
     api.py                     # public facade — see section 3
     cli.py                     # command line on top of api.py
   experiments/                 # one script per experiment (docs/EXPERIMENTS.md); use api.py

@@ -160,5 +160,6 @@ sources; E7 tables/figures exist; the pipeline runs unchanged on both seasons.
 
 | Step | State | Notes |
 | --- | --- | --- |
-| 0 | done (2026-12-06) | package skeleton (27 modules, docstrings only), `pyproject.toml`, `requirements.txt`, `.gitignore`; `tests/test_smoke.py` (imports, PuLP 2.9.0, CBC solves a tiny ILP) and `tests/test_imports.py` (layer direction + no cycles, checker tested on fake input); 10 tests pass, `ruff check` clean; `synth.py` placed in layer 3 (DECISIONS #23); no GitHub repository yet |
-| 1–12 | not started | plan written 2026-12-06 |
+| 0 | done (2026-12-06) | package skeleton (27 modules, docstrings only), `pyproject.toml`, `requirements.txt`, `.gitignore`; `tests/test_smoke.py` (imports, PuLP 2.9.0, CBC solves a tiny ILP) and `tests/test_imports.py` (layer direction + no cycles, checker tested on fake input); 10 tests pass, `ruff check` clean; `synth.py` placed in layer 3 (DECISIONS #23); private GitHub repository github.com/zayimhan/fixture-fairness (pushed) |
+| 1 | done (2026-12-06) | `params.py` (MODEL §1 defaults, φ), `domain.py` (frozen Season etc., `name_key`), `inputs/` (pydantic shape check + semantic checks collecting all `Issue`s with field paths and hints; YAML/JSON load; Season → YAML), `classes.py` (BYE, S_2/S_3 from stadium keys, classes per MODEL §4), `synth.py` (pure `make_season`; CLI writes via `inputs.load`); `seasons/synth-18`, `seasons/synth-8` (regenerated identically by tests); 66 tests (21 broken-input cases, round trip, Turkish names). Found and fixed: set iteration order made synth non-deterministic across processes. Name matching: DECISIONS #24 |
+| 2–12 | not started | plan written 2026-12-06 |

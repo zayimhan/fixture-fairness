@@ -29,6 +29,7 @@ user.
 | 21 | Solver | PuLP 2.9.0 + bundled CBC | course labs use PuLP/CBC; PuLP 3+ needs a separate solver |
 | 22 | Travelling tournament problem | not used | teams return home after every away game; travel is fixed |
 | 23 | Layer of `synth.py` | same layer as `draw/`, `days/`, `reference`, `certify` (may use `domain`, `inputs`, …; used by `api`) | it was missing from the dependency graph; it builds season objects/files, so it needs `inputs` but nothing above `api` (step 0, 2026-12-06) |
+| 24 | Team name matching | names, not numbers; references (`big_teams`, `city_groups`, `europe`) match the team list by a key: NFC, whitespace trimmed/collapsed, case-folded, Turkish İ/I/ı/i as one letter; the displayed name is the spelling in `teams` | plain `upper()` breaks Turkish names ("Başakşehir".upper() = "BAŞAKŞEHIR" ≠ "BAŞAKŞEHİR"); numeric references make hand-edited YAML unreadable and fragile; the UI will use drop-downs anyway (step 1, 2026-12-06) |
 
 ## Lessons from the earlier attempt (`../superlig-fixture-opt`)
 
