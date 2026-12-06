@@ -112,8 +112,8 @@ score_fixture(season, rows) -> FairnessReport     # real fixture (week,date,home
 | `Season` | name, teams, big_teams, city_groups, match_days (day, capacity), weeks, europe; helpers `date(w, d)`, `n`, `n_weeks` |
 | `Game` | week, home, away |
 | `Fixture` | games per week (no days), the draw seed and design that produced it |
-| `Schedule` | fixture + day of every game; helper `date_of(game)` |
-| `FairnessReport` | per team: P, P^EU, P^L, P^BR; max, total, teams with P > 0, hard-rule violations |
+| `Schedule` | fixture + **date** of every game (penalties use dates only, so real fixtures with postponed games fit); `Schedule.from_days(season, fixture, days)` for model schedules; helper `date_of(game)` |
+| `FairnessReport` | per team `TeamPenalty` (P^EU, P^L, P^BR, total); max, total, teams with P > 0, `Violation`s (hard rules + informational `off_week`), `feasible`, lexicographic `key()` |
 
 ## 5. Tests (`tests/`)
 

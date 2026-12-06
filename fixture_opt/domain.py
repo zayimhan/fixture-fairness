@@ -4,14 +4,16 @@ Notation of docs/MODEL.md §1: teams T, league weeks W (stored 0-based here: wee
 the model is index w − 1), match days D = (d_1, …, d_K) with capacities C_d, big teams
 B, city groups G with caps c_g, one stadium σ(i) per team, European games E_i.
 
-`Game`, `Fixture`, `Schedule` and `FairnessReport` are added with the stages that
-produce them (steps 2–3). Lowest layer: imports nothing from the rest of the package.
+Results: `Game`, `Fixture` (games without dates), `Schedule` (a fixture with the date of
+every game) and `FairnessReport` (output of `fairness.penalties`). Lowest layer: imports
+nothing from the rest of the package.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -150,4 +152,179 @@ class Season:
                 }
                 for e in self.europe
             ],
+        }
+
+
+# ---- fixtures and schedules ----------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Game:
+    """One league game: `home` hosts `away` in league week `week` (0-based)."""
+
+    week: int
+    home: str
+    away: str
+
+
+@dataclass(frozen=True)
+class Fixture:
+    """Games per week without days (Stage B result, or a real fixture).
+
+    Games against `BYE` are not listed (a team without a game in a week has a bye).
+    `design` and `seed` record what produced the fixture ("" / None for real fixtures).
+    """
+
+    games: tuple[Game, ...]
+    design: str = ""
+    seed: int | None = None
+
+    def games_of_week(self, w: int) -> tuple[Game, ...]:
+        return tuple(g for g in self.games if g.week == w)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "design": self.design,
+            "seed": self.seed,
+            "games": [{"week": g.week, "home": g.home, "away": g.away} for g in self.games],
+        }
+
+
+@dataclass(frozen=True)
+class Schedule:
+    """A fixture with the calendar date of every game (`dates[j]` is the date of
+    `fixture.games[j]`).
+
+    Penalties are computed from these dates only (docs/MODEL.md §2), so a model schedule
+    (`from_days`) and a real fixture with postponed games (dates given directly) are
+    scored by the same function.
+    """
+
+    fixture: Fixture
+    dates: tuple[dt.date, ...]
+
+    def __post_init__(self) -> None:
+        if len(self.dates) != len(self.fixture.games):
+            raise ValueError(f"{len(self.dates)} dates for {len(self.fixture.games)} games")
+
+    @classmethod
+    def from_days(cls, season: Season, fixture: Fixture, days: Sequence[str]) -> Schedule:
+        """Schedule from the match day of every game: date = date(w(m), d(m))."""
+        if len(days) != len(fixture.games):
+            raise ValueError(f"{len(days)} days for {len(fixture.games)} games")
+        return cls(
+            fixture, tuple(season.date(g.week, d) for g, d in zip(fixture.games, days, strict=True))
+        )
+
+    @property
+    def games(self) -> tuple[Game, ...]:
+        return self.fixture.games
+
+    def dated_games(self) -> tuple[tuple[Game, dt.date], ...]:
+        return tuple(zip(self.fixture.games, self.dates, strict=True))
+
+    def date_of(self, game: Game) -> dt.date:
+        return self.dates[self.fixture.games.index(game)]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "design": self.fixture.design,
+            "seed": self.fixture.seed,
+            "games": [
+                {"week": g.week, "date": d.isoformat(), "home": g.home, "away": g.away}
+                for g, d in self.dated_games()
+            ],
+        }
+
+
+# ---- fairness report -----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class TeamPenalty:
+    """P_i and its components (docs/MODEL.md §2)."""
+
+    eu: int = 0  # P_i^EU
+    league: int = 0  # P_i^L
+    breaks: int = 0  # P_i^BR
+
+    @property
+    def total(self) -> int:
+        return self.eu + self.league + self.breaks
+
+
+@dataclass(frozen=True)
+class Violation:
+    """A hard-rule violation found in a schedule.
+
+    kind: "two_games_one_date", "two_games_one_week", "europe_same_date", "capacity",
+    "s3_stadium", "s2_pair", "big_spacing", "city_cap", or "off_week" (a game not on a
+    match day of its week, e.g. a postponed real game; information, not a model error).
+    """
+
+    kind: str
+    message: str
+    teams: tuple[str, ...] = ()
+    week: int | None = None  # 0-based
+    date: dt.date | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "kind": self.kind,
+            "message": self.message,
+            "teams": list(self.teams),
+            "week": self.week,
+            "date": None if self.date is None else self.date.isoformat(),
+        }
+
+
+INFO_KINDS: tuple[str, ...] = ("off_week",)
+
+
+@dataclass(frozen=True)
+class FairnessReport:
+    """Per-team penalties (season team order), max_i P_i, Σ_i P_i and violations."""
+
+    penalties: tuple[tuple[str, TeamPenalty], ...]
+    violations: tuple[Violation, ...] = ()
+
+    def of(self, team: str) -> TeamPenalty:
+        return dict(self.penalties)[team]
+
+    @property
+    def max(self) -> int:
+        return max((p.total for _, p in self.penalties), default=0)
+
+    @property
+    def total(self) -> int:
+        return sum(p.total for _, p in self.penalties)
+
+    @property
+    def teams_with_penalty(self) -> tuple[str, ...]:
+        return tuple(t for t, p in self.penalties if p.total > 0)
+
+    @property
+    def hard_violations(self) -> tuple[Violation, ...]:
+        return tuple(v for v in self.violations if v.kind not in INFO_KINDS)
+
+    @property
+    def feasible(self) -> bool:
+        """True iff no hard rule is violated (off-week games do not count)."""
+        return not self.hard_violations
+
+    def key(self) -> tuple[int, int]:
+        """Lexicographic fairness key (max_i P_i, Σ_i P_i): smaller is better."""
+        return (self.max, self.total)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "max": self.max,
+            "total": self.total,
+            "teams_with_penalty": list(self.teams_with_penalty),
+            "feasible": self.feasible,
+            "teams": {
+                t: {"eu": p.eu, "league": p.league, "breaks": p.breaks, "total": p.total}
+                for t, p in self.penalties
+            },
+            "violations": [v.to_dict() for v in self.violations],
         }

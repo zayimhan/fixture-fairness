@@ -2,5 +2,220 @@
 FairnessReport with P_i = P_i^EU + P_i^L + P_i^BR per team, max_i P_i, Σ_i P_i and the
 hard-rule checks.
 
-Every model objective must reproduce these numbers exactly; tests check this.
+* P_i^EU: for every league game of i on date t, Σ_{(e,v) ∈ E_i} rest_EU(t, e, v).
+* P_i^L: φ(max(0, r_L − gap)) over chronologically consecutive league games of i
+  (sorted by date, not by week, so postponed real games count where they were played).
+* P_i^BR: β per week w in which i plays in w and w+1 with the same venue.
+
+Only game dates (and the week of each game, for breaks and the weekly rules) are used,
+so model schedules and real fixtures are scored by the same function. Every model
+objective must reproduce these numbers exactly; tests check this.
 """
+
+from __future__ import annotations
+
+import datetime as dt
+from collections import Counter, defaultdict
+
+from .calendar import break_cost, eu_cost, europe_games_of, league_rest_cost
+from .classes import s2_pairs, s3_stadiums
+from .domain import FairnessReport, Game, Schedule, Season, TeamPenalty, Violation
+from .params import DEFAULT_PARAMS, Params
+
+
+def penalties(
+    season: Season, schedule: Schedule, params: Params = DEFAULT_PARAMS
+) -> FairnessReport:
+    """Score a dated schedule: per-team penalties (MODEL §2) and hard-rule violations."""
+    _check_teams(season, schedule)
+    games_of: dict[str, list[tuple[dt.date, Game]]] = {t: [] for t in season.team_names}
+    for g, d in schedule.dated_games():
+        games_of[g.home].append((d, g))
+        games_of[g.away].append((d, g))
+
+    result = tuple((t, _team_penalty(season, t, games_of[t], params)) for t in season.team_names)
+    return FairnessReport(result, tuple(_violations(season, schedule, games_of)))
+
+
+# ---- penalty of one team ----------------------------------------------------------------
+
+
+def _team_penalty(
+    season: Season, team: str, games: list[tuple[dt.date, Game]], params: Params
+) -> TeamPenalty:
+    europe = europe_games_of(season, team)
+    by_date = sorted(games, key=lambda x: (x[0], x[1].week))
+    eu = sum(eu_cost(d, europe, params) for d, _ in by_date)
+    league = sum(
+        league_rest_cost(d1, d2, params)
+        for (d1, _), (d2, _) in zip(by_date, by_date[1:], strict=False)
+    )
+    home_in: dict[int, bool] = {}
+    for _, g in sorted(games, key=lambda x: (x[1].week, x[0])):
+        home_in.setdefault(g.week, g.home == team)  # a second game in a week is a violation
+    breaks = sum(
+        break_cost(home_in[w], home_in[w + 1], params) for w in home_in if w + 1 in home_in
+    )
+    return TeamPenalty(eu=eu, league=league, breaks=breaks)
+
+
+# ---- hard rules -------------------------------------------------------------------------
+
+
+def _check_teams(season: Season, schedule: Schedule) -> None:
+    known = set(season.team_names)
+    for g in schedule.games:
+        unknown = {g.home, g.away} - known
+        if unknown:
+            raise ValueError(f"game {g} has teams not in the season: {sorted(unknown)}")
+        if g.home == g.away:
+            raise ValueError(f"game {g} has the same team twice")
+        if not 0 <= g.week < season.n_weeks:
+            raise ValueError(f"game {g} has week {g.week}, season has {season.n_weeks}")
+
+
+def _violations(
+    season: Season, schedule: Schedule, games_of: dict[str, list[tuple[dt.date, Game]]]
+) -> list[Violation]:
+    out: list[Violation] = []
+    out += _team_calendar(season, games_of)
+    out += _days(season, schedule)
+    out += _weekly_rules(season, schedule)
+    return out
+
+
+def _team_calendar(
+    season: Season, games_of: dict[str, list[tuple[dt.date, Game]]]
+) -> list[Violation]:
+    """Two games on one date, two games in one week, league game on a European date."""
+    out = []
+    for team, games in games_of.items():
+        for d, k in sorted(Counter(d for d, _ in games).items()):
+            if k > 1:
+                out.append(
+                    Violation("two_games_one_date", f"{team} has {k} games on {d}", (team,), date=d)
+                )
+        for w, k in sorted(Counter(g.week for _, g in games).items()):
+            if k > 1:
+                out.append(
+                    Violation(
+                        "two_games_one_week", f"{team} has {k} games in week {w + 1}", (team,), w
+                    )
+                )
+        eu_dates = {e.date: e for e in europe_games_of(season, team)}
+        for d, g in sorted(games, key=lambda x: x[0]):
+            if d in eu_dates:
+                comp = eu_dates[d].competition or "European"
+                out.append(
+                    Violation(
+                        "europe_same_date",
+                        f"{team} plays a league game ({g.home}–{g.away}) on {d}, "
+                        f"the date of its {comp} game",
+                        (team,),
+                        g.week,
+                        d,
+                    )
+                )
+    return out
+
+
+def _days(season: Season, schedule: Schedule) -> list[Violation]:
+    """Off-week games, day capacity C_d, S_3 stadium at most once per date."""
+    out = []
+    on_day: Counter[tuple[int, str]] = Counter()
+    for g, d in schedule.dated_games():
+        day = next((x for x in season.day_names if season.date(g.week, x) == d), None)
+        if day is None:
+            out.append(
+                Violation(
+                    "off_week",
+                    f"{g.home}–{g.away} of week {g.week + 1} is played on {d}, "
+                    f"not on a match day of that week",
+                    (g.home, g.away),
+                    g.week,
+                    d,
+                )
+            )
+        else:
+            on_day[(g.week, day)] += 1
+    for (w, day), k in sorted(on_day.items()):
+        cap = season.capacity(day)
+        if k > cap:
+            out.append(
+                Violation(
+                    "capacity",
+                    f"week {w + 1}: {k} games on {day} {season.date(w, day)}, capacity {cap}",
+                    week=w,
+                    date=season.date(w, day),
+                )
+            )
+    for stadium, teams in s3_stadiums(season).items():
+        hosts: dict[dt.date, list[Game]] = defaultdict(list)
+        for g, d in schedule.dated_games():
+            if g.home in teams:
+                hosts[d].append(g)
+        for d, games in sorted(hosts.items()):
+            if len(games) > 1:
+                out.append(
+                    Violation(
+                        "s3_stadium",
+                        f"{stadium} hosts {len(games)} games on {d}",
+                        tuple(g.home for g in games),
+                        games[0].week,
+                        d,
+                    )
+                )
+    return out
+
+
+def _weekly_rules(season: Season, schedule: Schedule) -> list[Violation]:
+    """S_2 pairs, big-team spacing and city home caps (the rules of the draw, by week)."""
+    out = []
+    home_teams: dict[int, set[str]] = defaultdict(set)
+    opponents: dict[str, dict[int, list[str]]] = defaultdict(lambda: defaultdict(list))
+    for g in schedule.games:
+        home_teams[g.week].add(g.home)
+        opponents[g.home][g.week].append(g.away)
+        opponents[g.away][g.week].append(g.home)
+
+    for a, b in s2_pairs(season):
+        for w in range(season.n_weeks):
+            if {a, b} <= home_teams[w]:
+                out.append(
+                    Violation(
+                        "s2_pair",
+                        f"week {w + 1}: {a} and {b} share a stadium and are both at home",
+                        (a, b),
+                        w,
+                    )
+                )
+
+    big = set(season.big_teams)
+    for team in season.team_names:
+        for w in range(season.n_weeks - 1):
+            b1 = [o for o in opponents[team][w] if o in big]
+            b2 = [o for o in opponents[team][w + 1] if o in big]
+            if b1 and b2:
+                out.append(
+                    Violation(
+                        "big_spacing",
+                        f"{team} meets big teams in weeks {w + 1} and {w + 2} ({b1[0]}, {b2[0]})",
+                        (team,),
+                        w,
+                    )
+                )
+
+    for group in season.city_groups:
+        for w in range(season.n_weeks):
+            hosts = sorted(home_teams[w] & set(group.teams))
+            if len(hosts) > group.max_home_per_week:
+                out.append(
+                    Violation(
+                        "city_cap",
+                        f"week {w + 1}: {len(hosts)} home games in {group.name}, "
+                        f"cap {group.max_home_per_week}",
+                        tuple(hosts),
+                        w,
+                    )
+                )
+    return out
