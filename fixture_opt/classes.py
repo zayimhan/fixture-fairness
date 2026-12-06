@@ -3,15 +3,17 @@
 * BYE padding: an odd number of teams gets the dummy team `BYE` (n becomes even).
 * Shared stadiums (derived, never entered; docs/DECISIONS.md #11): teams whose stadium
   names have the same `name_key`. S_2 = stadiums of exactly two teams (handled in the
-  draw by complementary slots), S_3 = stadiums of three or more teams (handled on match
+  draw: never both at home in one week), S_3 = stadiums of three or more teams (handled on match
   days).
-* Team classes: teams with the same membership signature (big?, city group, S_2 pair)
-  form a class k with n_k teams. `BYE` is a class of its own.
+* Draw rules (`DrawRules`) of the designs: D0 none, D1 big-team spacing, D2/D3 big-team
+  spacing + city home cap + S_2 pairs. Classes depend on the rules: D0 one class with
+  all padded teams, D1 big / non-big, D2 the full signature.
+* Team classes (D2): teams with the same membership signature (big?, city group, S_2
+  pair) form a class k with n_k teams. `BYE` is a class of its own.
 * S_2 pairs: if both teams of a pair have the same other memberships (big?, city group),
-  they form ONE class of size 2 with the constraint a_{k,p} = a_{k,comp(p)}: the class
-  holds two complementary slots and the draw decides which team gets which. Only if
-  their other memberships differ are they split into two classes k1, k2 with
-  a_{k1,p} = a_{k2,comp(p)} (docs/MODEL.md §4).
+  they form ONE class of size 2 and the draw decides which team gets which of its two
+  slots. Only if their other memberships differ are they split into two classes k1, k2.
+  Either way Stage A keeps at most one of the two slots at home per week (MODEL §4).
 
 Class order and team order inside a class are deterministic (season order), so slot
 reservations and draws are reproducible.
@@ -54,6 +56,28 @@ def s3_stadiums(season: Season) -> dict[str, tuple[str, ...]]:
 
 
 @dataclass(frozen=True)
+class DrawRules:
+    """Draw-level hard rules guaranteed by a design (docs/MODEL.md §4)."""
+
+    big_spacing: bool = True
+    city_cap: bool = True
+    s2_pairs: bool = True
+
+    @property
+    def any(self) -> bool:
+        return self.big_spacing or self.city_cap or self.s2_pairs
+
+
+RULES: dict[str, DrawRules] = {
+    "D0": DrawRules(big_spacing=False, city_cap=False, s2_pairs=False),
+    "D1": DrawRules(big_spacing=True, city_cap=False, s2_pairs=False),
+    "D2": DrawRules(),
+    "D3": DrawRules(),
+}
+ALL_RULES = RULES["D2"]
+
+
+@dataclass(frozen=True)
 class TeamClass:
     """Class k of the draw design: n_k = len(teams) teams with the same signature."""
 
@@ -70,21 +94,29 @@ class TeamClass:
         return len(self.teams)
 
 
-def team_classes(season: Season) -> tuple[TeamClass, ...]:
-    """Partition of the padded teams into draw classes (docs/MODEL.md §4)."""
-    big = set(season.big_teams)
-    city_of = {t: g.name for g in season.city_groups for t in g.teams}
+def team_classes(season: Season, rules: DrawRules = ALL_RULES) -> tuple[TeamClass, ...]:
+    """Partition of the padded teams into draw classes for `rules` (docs/MODEL.md §4).
+
+    A team's signature contains only what the active rules need: big? (big spacing),
+    city group (city cap), S_2 pair (S_2 rule), and BYE as its own class when the city
+    cap or the S_2 rule is active. So D0 gives one class, D1 big / non-big, D2 the full
+    signature.
+    """
+    big = set(season.big_teams) if rules.big_spacing else set()
+    city_of = {t: g.name for g in season.city_groups for t in g.teams} if rules.city_cap else {}
+    bye_apart = rules.city_cap or rules.s2_pairs
 
     # pair membership of each S_2 team: (pair index, side); side "ab" = joint class
     pair_of: dict[str, tuple[int, str]] = {}
-    for k, (a, b) in enumerate(s2_pairs(season)):
-        joint = (a in big, city_of.get(a)) == (b in big, city_of.get(b))
-        pair_of[a] = (k, "ab" if joint else "a")
-        pair_of[b] = (k, "ab" if joint else "b")
+    if rules.s2_pairs:
+        for k, (a, b) in enumerate(s2_pairs(season)):
+            joint = (a in big, city_of.get(a)) == (b in big, city_of.get(b))
+            pair_of[a] = (k, "ab" if joint else "a")
+            pair_of[b] = (k, "ab" if joint else "b")
 
     members: dict[tuple, list[str]] = {}
     for t in padded_teams(season):
-        signature = (t == BYE, t in big, city_of.get(t), pair_of.get(t))
+        signature = (bye_apart and t == BYE, t in big, city_of.get(t), pair_of.get(t))
         members.setdefault(signature, []).append(t)
 
     def order(sig: tuple) -> tuple:
@@ -97,9 +129,10 @@ def team_classes(season: Season) -> tuple[TeamClass, ...]:
         parts = (["BYE"] if is_bye else []) + (["big"] if is_big else []) + ([city] if city else [])
         if pair is not None:
             parts.append(f"pair{pair[0] + 1}" + ("" if pair[1] == "ab" else pair[1]))
+        default = "all" if not rules.any else "non-big" if not bye_apart else "other"
         classes.append(
             TeamClass(
-                name="+".join(parts) or "other",
+                name="+".join(parts) or default,
                 teams=tuple(members[sig]),
                 is_big=is_big,
                 city=city,
@@ -119,8 +152,12 @@ def class_index(classes: tuple[TeamClass, ...]) -> dict[str, int]:
 def pair_classes(season: Season, classes: tuple[TeamClass, ...]) -> tuple[tuple[int, int], ...]:
     """(k1, k2) class indices of the two teams of every S_2 pair, in s2_pairs order.
 
-    k1 == k2 for a joint class (constraint a_{k,p} = a_{k,comp(p)}); otherwise the
-    constraint is a_{k1,p} = a_{k2,comp(p)}.
+    k1 == k2 for a joint class (Stage A: Σ_{p home in w} a_{k,p} ≤ 1); otherwise
+    Σ_{p home in w} (a_{k1,p} + a_{k2,p}) ≤ 1, for every week w.
     """
     idx = class_index(classes)
-    return tuple((idx[a], idx[b]) for a, b in s2_pairs(season))
+    return tuple(
+        (idx[a], idx[b])
+        for k, (a, b) in enumerate(s2_pairs(season))
+        if any(c.pair == k for c in classes)
+    )

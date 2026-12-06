@@ -90,8 +90,9 @@ load_season(path) -> Season                        # raises InputError(issues)
 validate(raw: dict) -> list[Issue]                 # for the UI: check before saving
 
 design_draw(season, design="D2", seed=0, sa_options=None) -> DrawDesign
-    # D0 | D1 | D2 | D3; contains round order, class -> slots, solve info, diagnosis
-run_draw(season, design, draw_seed) -> Fixture     # Stage B
+    # D0 | D1 | D2 | D3; contains rules, round order, classes, Stage A feasibility
+    # (solve info); the slot layout itself is drawn per draw (DECISIONS #25)
+run_draw(season, design, draw_seed) -> Fixture     # random layout (Stage A) + lottery (Stage B)
 assign_days(season, fixture, method="C1", linearisation="strong",
             time_limit=60) -> Schedule              # C0 | C1 | C1-sum
 evaluate(season, schedule) -> FairnessReport       # per-team P_i and components,

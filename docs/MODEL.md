@@ -95,34 +95,52 @@ order is the standard template. Changing π changes breaks and which weeks are a
 
 ## 4. Stage A — draw design (ILP), given a round order π
 
-Teams with the same membership signature (big?, city group, S_2-pair) form a **class** k
-with n_k teams. For an S_2 pair {a, b}:
+A **design** is a set of draw-level rules and a round order π (identity for D0–D2, chosen
+by SA for D3, §5):
+
+| Design | Rules guaranteed for every draw | Classes |
+| --- | --- | --- |
+| D0 | none (plain lottery) | one class with all padded teams |
+| D1 | big-team spacing | big / non-big |
+| D2, D3 | big-team spacing, city home cap, S_2 pairs | full signature (below) |
+
+In D2/D3, teams with the same membership signature (big?, city group, S_2-pair) form a
+**class** k with n_k teams. For an S_2 pair {a, b}:
 
 - if a and b have the same other memberships (big?, city group), they form **one class k
-  of size 2** with the constraint a_{k,p} = a_{k,comp(p)}: the class holds a complementary
-  pair of slots {p, comp(p)} and the draw decides which team gets which;
-- only if their other memberships differ are they split into two classes k1 ∋ a, k2 ∋ b
-  with a_{k1,p} = a_{k2,comp(p)} (both slots fixed before the draw, since nothing else
-  can be drawn).
+  of size 2**; the draw decides which team gets which of its two slots;
+- only if their other memberships differ are they split into two classes k1 ∋ a, k2 ∋ b.
 
-Variables: a_{kp} ∈ {0,1}, slot p reserved for class k.
+The S_2 constraint is the rule itself: in every week at most one of the pair's two slots
+is at home. (A complementary pair {p, comp(p)} always satisfies it, but it is not the
+only one: in the circle template the slots 1 and n−1 of the 0-based code have opposite
+venues in every round except the last, where both are away, so they are never at home
+together either.)
+
+`BYE` is a class of its own in D2/D3; in D0 and D1 it is drawn like any non-big team.
+
+Variables: a_{kp} ∈ {0,1}, slot p reserved for class k (a **slot layout**).
 Shorthands: u_p = Σ_{k big} a_{kp}, v_p^g = Σ_{k ⊆ T_g} a_{kp}, home_π(p,w) = home(p, π(w)),
 opp_π(p,w) = opp(p, π(w)).
 
 ```
 Σ_p a_{kp} = n_k                                              ∀k        (class size)
 Σ_k a_{kp} = 1                                                ∀p        (one class per slot)
-u_{opp_π(p,w)} + u_{opp_π(p,w+1)} ≤ 1                         ∀p, w<W   (big-team spacing)
-Σ_p home_π(p,w) · v_p^g ≤ c_g                                 ∀g, w     (city home cap)
-a_{k,p}  = a_{k,comp(p)}                                      ∀ joint S_2 class k, ∀p
-a_{k1,p} = a_{k2,comp(p)}                                     ∀ split S_2 classes (k1,k2), ∀p
+u_{opp_π(p,w)} + u_{opp_π(p,w+1)} ≤ 1                         ∀p, w<W   (big-team spacing; D1–D3)
+Σ_p home_π(p,w) · v_p^g ≤ c_g                                 ∀g, w     (city home cap; D2, D3)
+Σ_{p : home_π(p,w)=1} a_{k,p} ≤ 1                             ∀w, joint S_2 class k        (D2, D3)
+Σ_{p : home_π(p,w)=1} (a_{k1,p} + a_{k2,p}) ≤ 1               ∀w, split S_2 classes (k1,k2)
 ```
 
-Objective (tie-break, keeps city load low): with t_{gw} ≥ Σ_p home_π(p,w) v_p^g − (c_g − 1),
-t ≥ 0, minimise Σ_{g,w} t_{gw} (number of weeks in which a city group sits at its cap).
+Objective of draw k: max Σ_{k,p} w_{kp} a_{kp} with random weights w_{kp} ~ U(0,1) drawn
+from `random.Random(k)` (§6). The layout is therefore part of the draw: no team's slot is
+fixed before the draw (DECISIONS #25).
 
-Because every constraint is written on slots, **every draw that respects the reserved
-slots satisfies the hard rules** (guarantee, not expectation). If the ILP is infeasible,
+Reported metric (former tie-break, no longer optimised): the number of (g, w) with
+Σ_p home_π(p,w) v_p^g = c_g, i.e. weeks in which a city group sits at its cap.
+
+Because every constraint is written on slots, **every draw that respects the layout
+satisfies the hard rules** (guarantee, not expectation). If the ILP is infeasible,
 `diagnose` re-solves with rules dropped one at a time and with relaxed caps and reports
 which rule causes it.
 
@@ -146,8 +164,22 @@ Design names: **D0** plain lottery (one class, identity order), **D1** big-team 
 
 ## 6. Stage B — draw
 
-Inside each class the teams are shuffled over the class's slots with `random.Random(k)`
-for draw k. The result is a fixture: for every week the games (home, away).
+Draw k uses one generator `rng = random.Random(k)`:
+
+1. **Random layout:** draw w_{kp} ~ U(0,1) from rng and solve the Stage A ILP with
+   objective max Σ w_{kp} a_{kp} → a random feasible slot layout. (If the design has a
+   single class, the layout is unique and no ILP is solved.)
+2. **Lottery inside classes:** shuffle the teams of each class over its slots with the
+   same rng.
+
+Slot p's games in week w are those of template round π(w); games against `BYE` are
+dropped. The result is a fixture: for every week the games (home, away).
+
+Every feasible layout has positive probability: every feasible 0-1 point of the Stage A
+polytope is a vertex of the convex hull of the feasible points, so an open cone of weight
+vectors makes it the unique optimum, and w has a positive density on that cone. The
+distribution over layouts is **not uniform** (layouts with larger normal cones are more
+likely); the experiments report how many distinct layouts and slots per team appear.
 
 ## 7. Stage C — match-day assignment
 

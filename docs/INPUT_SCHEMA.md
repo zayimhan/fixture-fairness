@@ -68,7 +68,7 @@ General rules:
 Derived automatically, never entered:
 
 - **Shared stadiums:** teams with the same `stadium` string. Two teams → draw level
-  (complementary slots, MODEL §4). Three or more → day level (MODEL §7).
+  (never both at home in one week, guaranteed by the draw design, MODEL §4). Three or more → day level (MODEL §7).
 - **BYE:** added when the number of teams is odd.
 - **Team classes** for the draw: from `big_teams`, `city_groups` and shared stadiums.
 

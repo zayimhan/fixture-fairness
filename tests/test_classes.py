@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fixture_opt.classes import (
     BYE,
+    RULES,
     class_index,
     padded_teams,
     pair_classes,
@@ -123,3 +124,29 @@ def test_class_order_is_deterministic():
     s = season([(f"T{i}", f"S{i}") for i in range(6)], big=["T5", "T1"])
     assert team_classes(s) == team_classes(s)
     assert team_classes(s)[0].teams == ("T1", "T5")  # season order inside a class
+
+
+def test_classes_depend_on_the_design():
+    """D0: one class of all padded teams; D1: big / non-big (BYE with non-big);
+    D2: full signature with BYE apart."""
+    s = season(
+        [("A", "a"), ("B", "x"), ("C", "x"), ("D", "d"), ("E", "e")],
+        big=["A"],
+        groups=[("City", ["A", "D"], 1)],
+    )
+    d0 = team_classes(s, RULES["D0"])
+    assert [(c.name, c.teams) for c in d0] == [("all", ("A", "B", "C", "D", "E", BYE))]
+    d1 = team_classes(s, RULES["D1"])
+    assert [(c.name, c.teams) for c in d1] == [
+        ("big", ("A",)),
+        ("non-big", ("B", "C", "D", "E", BYE)),
+    ]
+    assert pair_classes(s, d0) == pair_classes(s, d1) == ()
+    d2 = {c.name: c.teams for c in team_classes(s, RULES["D2"])}
+    assert d2 == {
+        "big+City": ("A",),
+        "City": ("D",),
+        "pair1": ("B", "C"),
+        "other": ("E",),
+        "BYE": (BYE,),
+    }

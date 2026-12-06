@@ -17,8 +17,9 @@ from pathlib import Path
 import pytest
 
 from fixture_opt.calendar import league_rest_cost, rest_eu
+from fixture_opt.classes import RULES
 from fixture_opt.domain import EuropeGame, Fixture, Game, Schedule
-from fixture_opt.fairness import penalties
+from fixture_opt.fairness import city_cap_weeks, fixture_violations, penalties
 from fixture_opt.inputs.load import load_season, season_from_dict
 from fixture_opt.params import Params
 from fixture_opt.template import circle_template
@@ -321,3 +322,38 @@ def test_template_fixture_breaks_match_template():
         "europe_same_date",
     }
     assert not [v for v in r.violations if v.kind.startswith("two_games")]
+
+
+# ---- draw-level rules on a fixture --------------------------------------------------------
+
+
+def test_fixture_violations_follow_the_rules():
+    """Same fixture: D2 rules see the S_2 pair, big spacing and city cap; D1 only big
+    spacing; D0 only the one-game-per-week rule (always on)."""
+    stadium = {"A": "Arena", "B": "Arena"}
+    s = make_season(n_teams=6, big=["E", "F"], groups=[("City", ["C", "D"], 1)], stadium=stadium)
+    f = Fixture(
+        (
+            Game(0, "A", "E"),  # A meets big E in week 1 …
+            Game(0, "B", "D"),  # A and B (same stadium) both at home
+            Game(0, "C", "F"),  # C at home (cap 1 reached, not exceeded)
+            Game(1, "F", "A"),  # … and big F in week 2
+            Game(1, "C", "B"),
+            Game(1, "D", "E"),  # C and D both at home: city cap 1
+        )
+    )
+    kinds_of = {
+        d: sorted(v.kind for v in fixture_violations(s, f, RULES[d])) for d in ("D0", "D1", "D2")
+    }
+    assert kinds_of["D0"] == []
+    assert kinds_of["D1"] == ["big_spacing"]
+    assert kinds_of["D2"] == ["big_spacing", "city_cap", "s2_pair"]
+    twice = Fixture(f.games + (Game(1, "A", "C"),))
+    assert "two_games_one_week" in [v.kind for v in fixture_violations(s, twice, RULES["D0"])]
+
+
+def test_city_cap_weeks_metric():
+    """City {C, D} with cap 1: week 1 has 1 home game (at the cap), week 2 has 0."""
+    s = make_season(n_teams=6, groups=[("City", ["C", "D"], 1)])
+    f = Fixture((Game(0, "C", "A"), Game(1, "A", "D")))
+    assert city_cap_weeks(s, f) == 1

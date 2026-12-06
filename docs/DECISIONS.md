@@ -16,7 +16,7 @@ user.
 | 8 | Where fairness is optimised | in the draw design (SA over round order) and in match days (ILP) | user choice |
 | 9 | Rest days and penalty table | fixed parameters in code, not user input | user decision; varied only in the sensitivity analysis |
 | 10 | User inputs | teams + stadiums, big teams, city groups + home cap, match days + capacities, week dates (international breaks left out), European games | everything that differs between leagues/seasons is input; nothing hard-coded |
-| 11 | Shared stadiums | derived from equal stadium names; 2 teams → draw level, 3+ → day level | one stadium per team; per-opponent exceptions would memorise one season |
+| 11 | Shared stadiums | derived from equal stadium names; 2 teams → draw level, 3+ → day level; the draw-level constraint is the rule itself (per week at most one of the two slots at home, MODEL §4) | one stadium per team; per-opponent exceptions would memorise one season. The earlier complementary-slot version (a_{k,p} = a_{k,comp(p)}) was stricter than the rule and excluded 6 of 38 feasible designs on synth-8 D2; found by the enumeration check (step 3, 2026-12-06) |
 | 12 | Scope | first half (n − 1 weeks) | second half mirrors it; stated as a limitation |
 | 13 | Match days | decided by the model | European rest only exists at day level |
 | 14 | Reschedule | when a European date changes, re-optimise days of unplayed weeks; priority fairness → total → fewest changed games; change budget variant | user idea; realistic (UEFA days known after the TFF draw, TFF announces days in blocks); strong live-demo scenario |
@@ -30,6 +30,7 @@ user.
 | 22 | Travelling tournament problem | not used | teams return home after every away game; travel is fixed |
 | 23 | Layer of `synth.py` | same layer as `draw/`, `days/`, `reference`, `certify` (may use `domain`, `inputs`, …; used by `api`) | it was missing from the dependency graph; it builds season objects/files, so it needs `inputs` but nothing above `api` (step 0, 2026-12-06) |
 | 24 | Team name matching | names, not numbers; references (`big_teams`, `city_groups`, `europe`) match the team list by a key: NFC, whitespace trimmed/collapsed, case-folded, Turkish İ/I/ı/i as one letter; the displayed name is the spelling in `teams` | plain `upper()` breaks Turkish names ("Başakşehir".upper() = "BAŞAKŞEHIR" ≠ "BAŞAKŞEHİR"); numeric references make hand-edited YAML unreadable and fragile; the UI will use drop-downs anyway (step 1, 2026-12-06) |
+| 25 | Slot layout is drawn too | draw k = random Stage A layout (ILP with objective max Σ w_{kp} a_{kp}, w ~ U(0,1) from `random.Random(k)`) + shuffle inside classes with the same generator; no team's slot is fixed before the draw; the former tie-break (weeks at the city cap) is only reported | with one fixed layout, singleton classes (e.g. the only big team outside a city group) would get their slot before the draw; every feasible layout now has positive probability (not uniform, stated in MODEL §6) (user, step 3, 2026-12-06) |
 
 ## Lessons from the earlier attempt (`../superlig-fixture-opt`)
 

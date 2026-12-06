@@ -26,7 +26,8 @@ include = ["fixture_opt*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-ra"
+addopts = "-ra -m 'not slow'"
+markers = ["slow: long property tests (5,000 draws per design); run with -m slow"]
 
 [tool.ruff]
 line-length = 100
