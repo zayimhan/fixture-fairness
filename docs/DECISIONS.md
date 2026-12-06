@@ -1,0 +1,45 @@
+# Decisions and rationale
+
+Taken with the user on 2026-12-06 when the project was re-planned from scratch. Useful for
+the Introduction, Method and Discussion of the paper. Do not re-open without asking the
+user.
+
+| # | Topic | Decision | Why |
+| --- | --- | --- | --- |
+| 1 | Topic | Süper Lig fixture, but a league- and season-independent tool | user choice; generality makes it a "configurable constraint-based scheduling tool" (computer-engineering framing) |
+| 2 | Earlier attempt | `../superlig-fixture-opt` kept only as a reference | restart with a planned architecture; reuse ideas and verified 2025-26 data |
+| 3 | Draw | Kept and random; optimisation before it (slot reservation, round order) and after it (match days) | matches how the TFF really builds the fixture; a pure optimiser would not be realistic |
+| 4 | Goal | **Fairness**: penalty points per team, spread as equally as possible | user's main idea: e.g. 3 instead of 4 rest days after a European away game is a penalty |
+| 5 | Penalised events | short rest around European games, short rest between league games, breaks | user choice; league rest also affects teams not in Europe |
+| 6 | Penalty growth | increasing in missing days, φ(k) = k(k+1)/2 | severe cases count disproportionately |
+| 7 | Fairness measure | lexicographic: min max_i P_i, then min Σ P_i | protects the worst-off team and stays linear (ILP, LP bounds); variance would need MIQP |
+| 8 | Where fairness is optimised | in the draw design (SA over round order) and in match days (ILP) | user choice |
+| 9 | Rest days and penalty table | fixed parameters in code, not user input | user decision; varied only in the sensitivity analysis |
+| 10 | User inputs | teams + stadiums, big teams, city groups + home cap, match days + capacities, week dates (international breaks left out), European games | everything that differs between leagues/seasons is input; nothing hard-coded |
+| 11 | Shared stadiums | derived from equal stadium names; 2 teams → draw level, 3+ → day level | one stadium per team; per-opponent exceptions would memorise one season |
+| 12 | Scope | first half (n − 1 weeks) | second half mirrors it; stated as a limitation |
+| 13 | Match days | decided by the model | European rest only exists at day level |
+| 14 | Reschedule | when a European date changes, re-optimise days of unplayed weeks; priority fairness → total → fewest changed games; change budget variant | user idea; realistic (UEFA days known after the TFF draw, TFF announces days in blocks); strong live-demo scenario |
+| 15 | Model first, seasons later | develop and test on synthetic seasons, compare with real seasons at the end | avoids fitting the model to one season (user decision) |
+| 16 | Real seasons | 2025-26 and 2024-25 (19 teams → BYE) | two seasons show season independence |
+| 17 | Real data | every fact from ≥ 2 independent sources (`sources.csv`) | user requirement from the earlier attempt |
+| 18 | Input format | one YAML/JSON file per season, pydantic validation | the UI produces the same object; readable errors |
+| 19 | UI | later; technology not decided; `api.py` is the only entry point | keeps the library independent of the UI |
+| 20 | Coding | the user drives Claude Code step by step (`docs/PLAN.md`) | user choice |
+| 21 | Solver | PuLP 2.9.0 + bundled CBC | course labs use PuLP/CBC; PuLP 3+ needs a separate solver |
+| 22 | Travelling tournament problem | not used | teams return home after every away game; travel is fixed |
+| 23 | Layer of `synth.py` | same layer as `draw/`, `days/`, `reference`, `certify` (may use `domain`, `inputs`, …; used by `api`) | it was missing from the dependency graph; it builds season objects/files, so it needs `inputs` but nothing above `api` (step 0, 2026-12-06) |
+
+## Lessons from the earlier attempt (`../superlig-fixture-opt`)
+
+- The circle template has n − 2 breaks and perfect complementary slot pairs → two-team
+  shared stadiums can be guaranteed in the draw.
+- The Stage A ILP is tiny (≈ 90 binaries for 18 teams) and its LP bound was tight.
+- Without extra terms the match-day problem of one week is a capacitated assignment
+  problem whose LP relaxation is integral.
+- Greedy day assignment caused most rest violations through day capacity (teams with a
+  Thursday away game can only play Monday, Monday holds 2 games); the ILP removed them.
+- The R1 warm start was silently ignored on Windows (`.\C:\...` path) and PuLP reported
+  "Optimal" on a time-limit stop; the true result must be read from the CBC log.
+- With 2025-26 data the best draw already reached R1's LP bound: a strong "price of the
+  draw" result is likely — verify it properly this time.

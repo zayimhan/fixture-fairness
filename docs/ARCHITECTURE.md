@@ -1,0 +1,126 @@
+# Architecture
+
+Goals: the model is easy to follow in the code, every user input enters through one
+validated schema, and a UI (technology not decided yet) can be attached later without
+changing the library.
+
+## 1. Layout
+
+```
+fixture-fairness/
+  fixture_opt/                 # the library — league- and season-independent
+    __init__.py
+    domain.py                  # frozen dataclasses: Team, Season, Game, Fixture, Schedule, ...
+    params.py                  # fixed parameters: rest days, penalty table φ, break penalty β
+    inputs/
+      schema.py                # pydantic models of the season file (docs/INPUT_SCHEMA.md)
+      load.py                  # YAML/JSON -> schema -> validated Season; Season -> YAML
+      issues.py                # Issue(path, severity, message, hint) collected by validation
+    template.py                # circle template, round orders, breaks, complements
+    classes.py                 # team classes, S_2 pairs, S_3 stadiums, BYE padding
+    calendar.py                # date(w,d), European rest costs c^EU, league rest costs ℓ(d,d')
+    fairness.py                # THE penalty function P_i (MODEL §2) + FairnessReport
+    solver.py                  # the only place that calls PuLP/CBC (limits, logs, gap, warm start)
+    draw/
+      design_ilp.py            # Stage A ILP (MODEL §4)
+      design_sa.py             # Stage A' simulated annealing over round orders (MODEL §5)
+      enumerate.py             # exhaustive Stage A check for small instances
+      diagnose.py              # why Stage A is infeasible
+      lottery.py               # Stage B draw (MODEL §6)
+    days/
+      greedy.py                # C0 (MODEL §7)
+      ilp.py                   # C1 and C1-sum, weak/strong linearisation (MODEL §7)
+      reschedule.py            # MODEL §8
+    reference.py               # R1 no-draw model (MODEL §9)
+    certify.py                 # LP bounds, enumeration checks, duals (MODEL §10)
+    synth.py                   # synthetic season generator (writes a normal season file)
+    api.py                     # public facade — see section 3
+    cli.py                     # command line on top of api.py
+  experiments/                 # one script per experiment (docs/EXPERIMENTS.md); use api.py
+  seasons/                     # season input folders (synthetic + real)
+  results/                     # generated, gitignored
+  paper/                       # tables/*.tex and figures/*.pdf written by experiments/
+  tests/
+  app/                         # UI, last step; imports fixture_opt.api only
+  docs/
+```
+
+Dependency direction (no cycles, enforced by a test that inspects imports):
+
+```
+domain, params  <-  inputs, template, classes, calendar  <-  fairness, solver
+                <-  draw/*, days/*, reference, certify, synth  <-  api  <-  cli, experiments, app
+```
+
+## 2. Architecture rules
+
+1. **Single definition of penalty.** `fairness.py` computes P_i from a dated schedule.
+   Models build their objective from the same cost helpers in `calendar.py`
+   (`eu_cost`, `league_rest_cost`), and tests assert
+   `model objective == fairness.penalties(...)` on every solved test instance.
+2. **Pure stages.** Every stage is a function `inputs -> result dataclass`. No file I/O,
+   printing or global state inside `fixture_opt/` except `inputs/load.py` (reading the
+   season file) and `solver.py` (solver log files in a temp dir it manages).
+3. **Explicit randomness.** Functions that use randomness take a `seed: int` or a
+   `random.Random`; draw k always uses `random.Random(k)`.
+4. **One solver wrapper.** `solver.solve(problem, time_limit, warm_start, msg) -> SolveInfo`
+   with `status`, `proven_optimal`, `objective`, `best_bound`, `gap`, `seconds`,
+   `nodes`, `log_path`. Known pitfalls from the earlier attempt:
+   - PuLP reports "Optimal" even when CBC stops on the time limit → read the true result,
+     bound and gap from the CBC log.
+   - On Windows CBC printed `opening mipstart file .\C:\...` and silently ignored the warm
+     start (absolute path prefixed with `.\`). The wrapper must make the warm start work
+     (e.g. run CBC with relative file names in its own temp dir) and a test must prove it
+     is used (first incumbent = warm-start objective).
+   - The bundled CBC 2.10.3 hung with `-threads 1`; pass `threads` only when > 1.
+5. **Results are data.** Every result dataclass has `to_dict()` (JSON-safe: dates as ISO
+   strings) so the CLI, experiments and UI can store or show it.
+6. **Errors are explained.** Invalid input → list of `Issue`s, never a stack trace.
+   Infeasible model → `Infeasible` result with the `diagnose` explanation.
+7. **Small, documented functions.** Each model function's docstring lists its variables,
+   constraints and objective in `docs/MODEL.md` notation and cites the section.
+
+## 3. Public API (`fixture_opt/api.py`)
+
+The contract used by experiments, the CLI and the future UI. Signatures may gain optional
+keyword arguments; existing ones do not change without updating this document.
+
+```python
+load_season(path) -> Season                        # raises InputError(issues)
+validate(raw: dict) -> list[Issue]                 # for the UI: check before saving
+
+design_draw(season, design="D2", seed=0, sa_options=None) -> DrawDesign
+    # D0 | D1 | D2 | D3; contains round order, class -> slots, solve info, diagnosis
+run_draw(season, design, draw_seed) -> Fixture     # Stage B
+assign_days(season, fixture, method="C1", linearisation="strong",
+            time_limit=60) -> Schedule              # C0 | C1 | C1-sum
+evaluate(season, schedule) -> FairnessReport       # per-team P_i and components,
+                                                   # max, total, hard-rule checks
+reschedule(season_new, published: Schedule, last_played_week,
+           max_changes=None) -> RescheduleResult   # new schedule + list of moved games
+plan(season, design="D3", draw_seed=0, method="C1") -> PlanResult   # A -> B -> C in one call
+solve_reference(season, time_limit=600, warm_start=None) -> Schedule  # R1
+score_fixture(season, rows) -> FairnessReport     # real fixture (week,date,home,away)
+```
+
+## 4. Main data types (`domain.py`)
+
+| Type | Fields (main) |
+| --- | --- |
+| `Team` | name, stadium |
+| `EuropeGame` | team, date, venue, competition, opponent |
+| `Season` | name, teams, big_teams, city_groups, match_days (day, capacity), weeks, europe; helpers `date(w, d)`, `n`, `n_weeks` |
+| `Game` | week, home, away |
+| `Fixture` | games per week (no days), the draw seed and design that produced it |
+| `Schedule` | fixture + day of every game; helper `date_of(game)` |
+| `FairnessReport` | per team: P, P^EU, P^L, P^BR; max, total, teams with P > 0, hard-rule violations |
+
+## 5. Tests (`tests/`)
+
+- unit tests per module; hand-computed penalty examples for `fairness.py`;
+- property tests over many seeds: every D1/D2/D3 draw satisfies the hard rules;
+- model–metric consistency: objective of C1 / reschedule / R1 equals `fairness`;
+- template properties for every even n in 4..30;
+- solver wrapper: time-limit status, gap parsing, warm start used;
+- import-direction test (section 1);
+- end-to-end on a small synthetic season through `api.plan`.

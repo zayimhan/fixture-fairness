@@ -1,0 +1,9 @@
+# PuLP 2.9 bundles the CBC solver; PuLP 3+ no longer does (docs/DECISIONS.md #21).
+pulp==2.9.0
+pydantic>=2
+pyyaml
+numpy
+pandas
+matplotlib
+pytest
+ruff

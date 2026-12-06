@@ -1,0 +1,231 @@
+# Mathematical model
+
+Source of truth for every formula in the code and for Section III of the paper.
+Code docstrings use the same symbols.
+
+## 1. Data
+
+All data except the fixed parameters comes from the season input file
+(`docs/INPUT_SCHEMA.md`).
+
+| Symbol | Meaning |
+| --- | --- |
+| T | teams; n = \|T\|. If n is odd a dummy team `BYE` is added (n becomes even); a game against `BYE` means "no game" |
+| W = {1, …, n−1} | league weeks of the first half, in calendar order |
+| D = (d_1, …, d_K) | match days of a week in calendar order, e.g. (Fri, Sat, Sun, Mon) |
+| C_d | capacity: maximum number of games on day d of a week |
+| date(w, d) | calendar date of day d in week w (week start date + weekday offset) |
+| B ⊆ T | big teams |
+| G | city groups; group g has teams T_g ⊆ T and weekly home cap c_g |
+| σ(i) | stadium of team i (exactly one per team) |
+| S_2 | stadiums shared by exactly two teams (handled in the draw) |
+| S_3 | stadiums shared by three or more teams (handled on match days) |
+| E_i | European games of team i: pairs (e, v), date e, venue v ∈ {home, away} |
+
+International breaks need no symbol: those weekends are simply not in the week list, so
+the gap between the surrounding weeks is long and produces no penalty.
+
+### Fixed parameters (`fixture_opt/params.py`, not user input)
+
+| Symbol | Default | Meaning |
+| --- | --- | --- |
+| r_A^home | 3 | minimum days from a European home game to the next league game |
+| r_A^away | 4 | minimum days from a European away game to the next league game |
+| r_B | 3 | minimum days from a league game to the next European game |
+| r_L | 5 | minimum days between two league games of the same team |
+| φ(k) | k(k+1)/2 | penalty for a rest that is k days short: φ(1)=1, φ(2)=3, φ(3)=6, … |
+| β | 1 | penalty per break |
+
+A "gap" between two games is the difference of their dates in days. Two games of one team
+on the same date are never allowed (hard).
+
+## 2. Penalty points of a team (`fixture_opt/fairness.py`)
+
+For a dated schedule, the penalty of team i is
+
+```
+P_i = P_i^EU + P_i^L + P_i^BR
+
+P_i^EU = Σ_{league games of i on date t} Σ_{(e,v) ∈ E_i}  rest_EU(t, e, v)
+           rest_EU(t, e, v) = φ(r_A^v − (t − e))   if 0 < t − e < r_A^v        (league after European)
+                            = φ(r_B − (e − t))     if 0 < e − t < r_B          (league before European)
+                            = 0                    otherwise
+P_i^L  = Σ_{w : i plays in w and w+1}  φ(max(0, r_L − (t_{i,w+1} − t_{i,w})))
+P_i^BR = β · #{w : i plays in w and w+1 and is at home in both or away in both}
+```
+
+`fairness.penalties(season, schedule)` returns the vector (P_i) with its three components.
+It is the single definition of penalty: every model below reproduces it exactly and tests
+assert equality on solved instances. `BYE` has no penalty.
+
+**Fairness criterion (lexicographic min–max):** a schedule is better if its largest team
+penalty max_i P_i is smaller; among schedules with the same maximum, the one with the
+smaller total Σ_i P_i is better.
+
+## 3. Template
+
+Circle (Berger) method for even n: slot p ∈ {1..n} plays slot opp(p, w) in round w,
+at home iff home(p, w) = 1. Properties (checked by tests for every even n in 4..30):
+every pair meets once, n − 2 breaks in total, every slot p has a complementary slot comp(p)
+with the opposite home/away pattern in every round.
+
+A **round order** π is a permutation of the rounds; week w plays round π(w). The identity
+order is the standard template. Changing π changes breaks and which weeks are adjacent.
+
+## 4. Stage A — draw design (ILP), given a round order π
+
+Teams with the same membership signature (big?, city group, S_2-pair) form a **class** k
+with n_k teams. The two teams of an S_2 pair are split into their own classes so the pair
+constraint can be written.
+
+Variables: a_{kp} ∈ {0,1}, slot p reserved for class k.
+Shorthands: u_p = Σ_{k big} a_{kp}, v_p^g = Σ_{k ⊆ T_g} a_{kp}, home_π(p,w) = home(p, π(w)),
+opp_π(p,w) = opp(p, π(w)).
+
+```
+Σ_p a_{kp} = n_k                                              ∀k        (class size)
+Σ_k a_{kp} = 1                                                ∀p        (one class per slot)
+u_{opp_π(p,w)} + u_{opp_π(p,w+1)} ≤ 1                         ∀p, w<W   (big-team spacing)
+Σ_p home_π(p,w) · v_p^g ≤ c_g                                 ∀g, w     (city home cap)
+a_{k1,p} = a_{k2,comp(p)}                                     ∀(k1,k2) S_2-pair classes, ∀p
+```
+
+Objective (tie-break, keeps city load low): with t_{gw} ≥ Σ_p home_π(p,w) v_p^g − (c_g − 1),
+t ≥ 0, minimise Σ_{g,w} t_{gw} (number of weeks in which a city group sits at its cap).
+
+Because every constraint is written on slots, **every draw that respects the reserved
+slots satisfies the hard rules** (guarantee, not expectation). If the ILP is infeasible,
+`diagnose` re-solves with rules dropped one at a time and with relaxed caps and reports
+which rule causes it.
+
+The big-team spacing constraint is applied to every slot, including the one that
+`BYE` will occupy; this is slightly stronger than needed and is stated in the paper.
+
+## 5. Stage A' — round order (simulated annealing)
+
+State: round order π (start: identity). Move: swap two rounds. A state is feasible iff the
+Stage A ILP for π is feasible. Fitness of π: solve Stage A for π, run K draws with common
+random numbers (draws 1..K, same seeds for every π), assign days with the **fast surrogate**
+(greedy C0, section 7) and take the mean over draws of max_i P_i, then mean Σ_i P_i as a
+tie-break. Standard SA: geometric cooling, fixed seed, best state kept.
+
+Using the greedy surrogate instead of the ILP keeps one fitness evaluation in the order of
+milliseconds per draw. The experiments report the correlation between surrogate fitness
+and ILP fitness on a sample of states (validity check of the surrogate).
+
+Design names: **D0** plain lottery (one class, identity order), **D1** big-team rule only,
+**D2** all hard rules, **D3** = D2 + SA round order.
+
+## 6. Stage B — draw
+
+Inside each class the teams are shuffled over the class's slots with `random.Random(k)`
+for draw k. The result is a fixture: for every week the games (home, away).
+
+## 7. Stage C — match-day assignment
+
+Input: a fixture (games m with week w(m), home h(m), away a(m)). M_w = games of week w.
+M_i = games of team i.
+
+### C1 — fairness ILP (all weeks in one model)
+
+Variables: y_{md} ∈ {0,1}, game m on day d. Let t(m,d) = date(w(m), d).
+
+Hard constraints:
+
+```
+Σ_d y_{md} = 1                                         ∀m             (one day per game)
+Σ_{m ∈ M_w} y_{md} ≤ C_d                               ∀w, d          (day capacity)
+Σ_{m ∈ M_w : σ(h(m)) = s} y_{md} ≤ 1                   ∀s ∈ S_3, w, d (shared stadium, 3+ teams)
+y_{md} = 0      if t(m,d) is the date of a European game of h(m) or a(m)
+```
+
+European penalty is linear: c^EU_{i,m,d} = Σ_{(e,v) ∈ E_i} rest_EU(t(m,d), e, v) is a
+constant, contributing Σ_{m ∈ M_i, d} c^EU_{imd} y_{md} to P_i.
+
+League rest needs the pair of days of two consecutive games m ∈ M_i ∩ M_w,
+m' ∈ M_i ∩ M_{w+1}. Only day pairs with a positive cost
+ℓ(d,d') = φ(max(0, r_L − (t(m',d') − t(m,d)))) need a variable.
+Two linearisations are implemented (ablation in the experiments):
+
+```
+(weak)    z_{i,w,d,d'} ≥ y_{md} + y_{m'd'} − 1,  z ≥ 0
+(strong)  Σ_{d'} z_{i,w,d,d'} = y_{md}  ∀d,   Σ_d z_{i,w,d,d'} = y_{m'd'}  ∀d',   z ≥ 0
+          (all K×K pairs get a variable; z is a transport plan between the two days)
+```
+
+The weak form lets the LP relaxation set y = 1/K and z = 0 (bound 0 on league rest); the
+strong form is exact for integer y and gives a tighter LP bound.
+
+Breaks are fixed by the draw, so P_i^BR is a constant in Stage C.
+
+```
+P_i(y) = Σ_{m ∈ M_i, d} c^EU_{imd} y_{md} + Σ_{w,d,d'} ℓ(d,d') z_{i,w,d,d'} + P_i^BR
+```
+
+Objective, solved in two steps (lexicographic):
+
+```
+step 1:  min Z         s.t. P_i(y) ≤ Z  ∀i,  hard constraints                → Z*
+step 2:  min Σ_i P_i(y)  s.t. P_i(y) ≤ Z*  ∀i,  hard constraints             → schedule
+```
+
+Ablation **C1-sum**: only step 2 without the Z* bound (minimise total penalty). It shows
+what the fairness objective changes.
+
+### C0 — greedy baseline (imitates manual planning, also SA surrogate)
+
+Weeks in order; inside a week games in fixture order; each game gets the day with
+capacity left (and no S_3 clash) that adds the least penalty for its two teams given the
+days already fixed; ties → earliest day. If no day is free of hard conflicts, the first
+day with capacity.
+
+## 8. Reschedule — European date changes after publication
+
+Input: the published schedule y⁰ (day d⁰(m) of every game), the new European games, the
+last played week w₀. Games of weeks ≤ w₀ are fixed to y⁰. For weeks > w₀ the C1 model is
+solved with the new data and three lexicographic steps:
+
+```
+step 1: min Z                         (fairness)
+step 2: min Σ_i P_i   s.t. Z ≤ Z*     (total)
+step 3: min Σ_{m : w(m) > w₀} (1 − y_{m,d⁰(m)})   s.t. Z ≤ Z*, Σ P ≤ ΣP*   (changed games)
+```
+
+Variant with a change budget k (for the fairness–stability curve): add
+Σ_m (1 − y_{m,d⁰(m)}) ≤ k as a hard constraint and run steps 1–2. For k = 0 the model may
+be infeasible (a European game moved onto a published league date); this is reported, not
+hidden.
+
+## 9. R1 — no-draw reference model
+
+Fixture and days decided together: x_{ijwd} ∈ {0,1} (i hosts j in week w on day d, i ≠ j).
+Derived: plays_{iwd} = Σ_j (x_{ijwd} + x_{jiwd}), home_{iw} = Σ_{j,d} x_{ijwd}.
+
+Hard: every team plays once per week, every pair meets once, day capacity, big-team
+spacing, city home cap, S_2 pairs (home_{aw} + home_{bw} ≤ 1), S_3 stadium per day,
+European same-date ban. Penalties: European part linear in plays_{iwd}; league rest with
+the strong linearisation on plays; breaks
+br_{iw} ≥ home_{iw} + home_{i,w+1} − 1, br_{iw} ≥ 1 − home_{iw} − home_{i,w+1}.
+Same lexicographic objective as C1. Valid inequality Σ_{i,w} br_{iw} ≥ n − 2 (minimum
+breaks of a round robin with n even, de Werra 1981) lifts the LP bound on breaks.
+
+R1 is large (n = 18: ≈ 20,000 binaries) and solved under a time limit with a warm start
+from the best D3/C1 schedule. It is a reference that measures the **price of the draw**,
+not a production method.
+
+## 10. Certification (learning outcome 3)
+
+- Stage A: LP relaxation bound and exhaustive enumeration on small instances.
+- Stage C / R1: incumbent, best bound and gap from the solver log (`solver.py`); LP bound
+  of each lexicographic step; weak vs strong linearisation.
+- Sensitivity: parameter sweeps (re-solve), and LP duals of the capacity and city-cap
+  constraints of the relaxation as an *indicator* only (duals of an LP relaxation are not
+  prices of the integer problem; the paper says so).
+
+## 11. Problem class (for the paper)
+
+Stage A: pure 0-1 ILP (feasibility with a linear tie-break). Stage A': combinatorial
+optimisation over permutations with a stochastic objective → metaheuristic (SA).
+Stage C, reschedule, R1: mixed 0-1 linear programs with a min–max (bottleneck) objective,
+solved lexicographically by branch and bound (CBC). The fairness criterion keeps all
+models linear; a variance-based criterion would make them MIQPs.

@@ -1,0 +1,32 @@
+# generated results (commit the scripts that produce them)
+results/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# tools
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# solver files (PuLP/CBC temp files and model dumps)
+*.lp
+*.mps
+*.mst
+*.sol
+*-pulp.*
+cbc.log
+
+# editors / OS
+.vscode/
+.idea/
+desktop.ini
+Thumbs.db
+.DS_Store

@@ -1,0 +1,164 @@
+# Plan
+
+Ordered steps. Work on **one step at a time**; a step is finished only when its
+"done when" list holds and `python -m pytest -q` passes. Then commit
+(`Step N: <what>`), update the Status section at the bottom, and stop.
+
+How the user starts a step in Claude Code:
+
+> Read CLAUDE.md and docs/PLAN.md. Do step N. Before writing code, tell me (in Turkish)
+> your plan for this step in a few bullets and wait for my OK.
+
+Deliverables of the course (`../proje_yonergesi.txt`): IEEE paper ≤ 10 pages with AI
+usage statement, the code that produces every result, a graphical abstract, a 15-minute
+presentation with a live demo.
+
+---
+
+## Step 0 — Project setup
+
+- `pyproject.toml` (package `fixture_opt`, Python ≥ 3.11), `requirements.txt`
+  (`pulp==2.9.0`, `pydantic>=2`, `pyyaml`, `numpy`, `pandas`, `matplotlib`, `pytest`,
+  `ruff`), `.gitignore` (`results/`, caches, `*.lp`, `*.mps`, solver temp files).
+- Empty package skeleton exactly as in `docs/ARCHITECTURE.md` §1 (modules with
+  docstrings only), `tests/test_smoke.py`, import-direction test.
+- `git init -b main`, first commit. Ask the user before creating a GitHub repository.
+
+**Done when:** `pip install -r requirements.txt` works, `pytest` runs green,
+`python -c "import pulp; print(pulp.listSolvers(onlyAvailable=True))"` shows CBC.
+
+## Step 1 — Domain, input schema, validation, synthetic seasons
+
+- `domain.py`, `params.py`, `inputs/` (schema, load, issues) per `docs/INPUT_SCHEMA.md`.
+- `classes.py`: BYE padding, team classes, S_2 pairs, S_3 stadiums.
+- `synth.py`: generator with parameters (teams, big teams, city groups, shared stadiums,
+  number of European teams and competitions with typical weekdays, international breaks,
+  seed) writing a normal season file; `seasons/synth-18/season.yaml` and a small
+  `seasons/synth-8/season.yaml` for tests.
+
+**Done when:** both synthetic files load; a test suite of broken inputs (unknown team,
+team in two groups, wrong number of weeks, capacity too small, wrong weekday, …) returns
+the expected `Issue`s with readable messages; Season → YAML → Season round-trips.
+
+## Step 2 — Template, calendar, fairness
+
+- `template.py`: circle template, round orders, breaks, complements.
+- `calendar.py`: `date(w, d)`, `eu_cost`, `league_rest_cost` (MODEL §2).
+- `fairness.py`: `penalties(season, schedule) -> FairnessReport` incl. hard-rule checks.
+
+**Done when:** template properties hold for every even n in 4..30; at least 10
+hand-computed penalty examples (European home/away before/after, league rest across a
+normal week and across an international break, breaks, BYE) match exactly.
+
+## Step 3 — Stage A (ILP) and Stage B (draw)
+
+- `solver.py` (basic version: status, time limit, log parsing).
+- `draw/design_ilp.py` with designs D0, D1, D2 for a given round order; `draw/enumerate.py`;
+  `draw/diagnose.py`; `draw/lottery.py`.
+
+**Done when:** for D1/D2 on synth-18 and synth-8, 5,000 draws each satisfy every hard
+rule; on synth-8 the ILP optimum equals exhaustive enumeration; an infeasible input
+(city cap too small) gets a correct diagnosis.
+
+## Step 4 — Stage C: match days
+
+- `days/greedy.py` (C0), `days/ilp.py` (C1 lexicographic, C1-sum; weak and strong
+  linearisation).
+
+**Done when:** for 50 draws on synth-18 the C1 objective equals `fairness.penalties`;
+C1 is never worse than C0 on max_i P_i; strong and weak give the same optimum; hard
+constraints (capacity, S_3 stadium, European same date) never violated.
+
+## Step 5 — Public API and CLI
+
+- `api.py` per `docs/ARCHITECTURE.md` §3 (without SA, reschedule, R1 yet), `cli.py`:
+  `python -m fixture_opt.cli plan seasons/synth-18/season.yaml --design D2 --seed 1`
+  prints the fixture with days and the fairness report, `--json` writes `to_dict()`.
+- README: install / run / test.
+
+**Done when:** end-to-end test through `api.plan` passes; CLI output is readable.
+
+## Step 6 — Stage A': simulated annealing over round orders (D3)
+
+- `draw/design_sa.py` (MODEL §5), options: iterations, start temperature, cooling, K draws,
+  seed.
+
+**Done when:** same seed → same result; on synth-18 D3 has a lower mean max_i P_i than D2
+over 1,000 evaluation draws (independent of the K training draws) or the result is
+reported honestly if not; surrogate-vs-ILP correlation computed.
+
+## Step 7 — Reschedule
+
+- `days/reschedule.py` (MODEL §8), `api.reschedule`, CLI command
+  `reschedule <season_new.yaml> <published.json> --played-weeks N [--max-changes k]`.
+
+**Done when:** an unchanged calendar gives 0 moved games; moving one European game moves
+only games of the affected team-weeks (or none); played weeks never change; k = 0
+infeasibility is reported with a reason.
+
+## Step 8 — Solver wrapper, R1, certification
+
+- `solver.py` complete (true status from the log, bound, gap, working warm start, threads
+  pitfall), `reference.py` (R1 + break cut), `certify.py` (LP bounds, duals).
+
+**Done when:** a test proves the warm start is used; a time-limited run reports
+`proven_optimal=False` with the right gap; R1 on synth-8 solves to optimality and its
+objective equals `fairness.penalties`.
+
+## Step 9 — Experiments E1–E6 (synthetic)
+
+- One script per experiment (`docs/EXPERIMENTS.md`), common helpers for LaTeX tables and
+  figures in the course plot style.
+
+**Done when:** every E1–E6 table/figure is regenerated from a clean clone by its script;
+results summarised in the Status section below.
+
+## Step 10 — Real seasons and E7
+
+- `seasons/2025-26/` and `seasons/2024-25/`: `season.yaml`, `real_fixture.csv`,
+  `sources.csv`; collection scripts in `tools/collect_<season>/` with a README. Verified
+  2025-26 data in `../superlig-fixture-opt/seasons/2025-26/` may be converted (re-check
+  the two-source rule).
+- Validation of real data (fixture consistency, dates inside weeks, provenance complete).
+- E7 script.
+
+**Done when:** both seasons validate with 0 errors; every data row has ≥ 2 independent
+sources; E7 tables/figures exist; the pipeline runs unchanged on both seasons.
+
+## Step 11 — User interface
+
+- Choose the technology with the user (Streamlit or web). The UI edits the season input
+  (all fields of `docs/INPUT_SCHEMA.md`, validation messages next to fields), runs the
+  draw and match-day assignment, shows the fixture, days and per-team penalties, and
+  demonstrates reschedule (change a European date → recompute → highlight moved games).
+
+**Done when:** the live-demo script (written in this step) runs start to finish in under
+3 minutes on the user's laptop.
+
+## Step 12 — Paper, graphical abstract, presentation
+
+- Paper (IEEEtran, English, ≤ 10 pages): Abstract + Index Terms; I Introduction;
+  II Related Work (sports scheduling surveys, break minimisation, draw-based scheduling,
+  fairness in sports timetabling, rescheduling); III Problem Formulation (`docs/MODEL.md`);
+  IV Method; V Experimental Setup; VI Results and Discussion (E1–E7);
+  VII Conclusion and Limitations; AI usage statement; References.
+- Graphical abstract: left = manual-like schedule with unfair penalties, middle = the
+  pipeline, right = fair schedule with 2–3 key numbers.
+- Slides (15 min) + demo rehearsal; reproduce all results from a clean clone.
+
+**Done when:** the checklist in `../proje_yonergesi.txt` is fully ticked.
+
+---
+
+## Open points
+
+- Ask the instructor early whether the topic counts as a "computer engineering problem"
+  (framing: a configurable, constraint-based scheduling tool with a fairness objective).
+- UI technology (step 11).
+
+## Status
+
+| Step | State | Notes |
+| --- | --- | --- |
+| 0 | done (2026-12-06) | package skeleton (27 modules, docstrings only), `pyproject.toml`, `requirements.txt`, `.gitignore`; `tests/test_smoke.py` (imports, PuLP 2.9.0, CBC solves a tiny ILP) and `tests/test_imports.py` (layer direction + no cycles, checker tested on fake input); 10 tests pass, `ruff check` clean; `synth.py` placed in layer 3 (DECISIONS #23); no GitHub repository yet |
+| 1–12 | not started | plan written 2026-12-06 |
