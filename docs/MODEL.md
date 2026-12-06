@@ -202,9 +202,13 @@ y_{md} = 0      if t(m,d) is the date of a European game of h(m) or a(m)
 European penalty is linear: c^EU_{i,m,d} = Σ_{(e,v) ∈ E_i} rest_EU(t(m,d), e, v) is a
 constant, contributing Σ_{m ∈ M_i, d} c^EU_{imd} y_{md} to P_i.
 
-League rest needs the pair of days of two consecutive games m ∈ M_i ∩ M_w,
-m' ∈ M_i ∩ M_{w+1}. Only day pairs with a positive cost
-ℓ(d,d') = φ(max(0, r_L − (t(m',d') − t(m,d)))) need a variable.
+All costs are taken from `calendar.py` (`eu_cost`, `league_rest_cost`) on the dates
+t(m,d); the model re-implements no penalty formula.
+
+League rest needs the pair of days of two consecutive games m, m' of team i in week order
+(= date order for model schedules). Only day pairs with a positive cost
+ℓ(d,d') = φ(max(0, r_L − (t(m',d') − t(m,d)))) need a variable; a pair whose cost is 0 for
+every allowed day pair (a `BYE` week or an international break in between) gets none.
 Two linearisations are implemented (ablation in the experiments):
 
 ```
@@ -216,7 +220,13 @@ Two linearisations are implemented (ablation in the experiments):
 The weak form lets the LP relaxation set y = 1/K and z = 0 (bound 0 on league rest); the
 strong form is exact for integer y and gives a tighter LP bound.
 
-Breaks are fixed by the draw, so P_i^BR is a constant in Stage C.
+Breaks are fixed by the draw, so P_i^BR is a constant in Stage C
+(`fairness.fixture_breaks`, the same definition `penalties` uses).
+
+Before solving, every game must have an allowed day (C_d > 0 and no European game of
+either team on t(m,d)); otherwise the result is "infeasible" with the game and the reason
+(no solver call). An infeasible ILP (e.g. more S_3 home games in a week than match days)
+is reported with an explanation as well.
 
 ```
 P_i(y) = Σ_{m ∈ M_i, d} c^EU_{imd} y_{md} + Σ_{w,d,d'} ℓ(d,d') z_{i,w,d,d'} + P_i^BR
@@ -229,15 +239,20 @@ step 1:  min Z         s.t. P_i(y) ≤ Z  ∀i,  hard constraints               
 step 2:  min Σ_i P_i(y)  s.t. P_i(y) ≤ Z*  ∀i,  hard constraints             → schedule
 ```
 
+Penalties are integers, so Z* is rounded up from the step-1 objective before it is fixed.
+If step 1 stops on the time limit, step 2 uses its incumbent Z and the result records that
+Z* is not proven (`z_proven = False`).
+
 Ablation **C1-sum**: only step 2 without the Z* bound (minimise total penalty). It shows
 what the fairness objective changes.
 
 ### C0 — greedy baseline (imitates manual planning, also SA surrogate)
 
 Weeks in order; inside a week games in fixture order; each game gets the day with
-capacity left (and no S_3 clash) that adds the least penalty for its two teams given the
-days already fixed; ties → earliest day. If no day is free of hard conflicts, the first
-day with capacity.
+capacity left (and no S_3 clash, no European same-date clash) that adds the least penalty
+for its two teams given the days already fixed (c^EU of the day plus ℓ to each team's
+previous game); ties → earliest day. If no day is free of hard conflicts, the first day
+with capacity, and the game is listed as a hard-rule fallback.
 
 ## 8. Reschedule — European date changes after publication
 

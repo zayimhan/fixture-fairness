@@ -5,7 +5,8 @@ hard-rule checks.
 * P_i^EU: for every league game of i on date t, Σ_{(e,v) ∈ E_i} rest_EU(t, e, v).
 * P_i^L: φ(max(0, r_L − gap)) over chronologically consecutive league games of i
   (sorted by date, not by week, so postponed real games count where they were played).
-* P_i^BR: β per week w in which i plays in w and w+1 with the same venue.
+* P_i^BR: β per week w in which i plays in w and w+1 with the same venue
+  (`fixture_breaks`, a property of the undated fixture; Stage C uses it as a constant).
 
 Hard rules come in two levels. `fixture_violations(season, fixture, rules)` checks the
 draw-level rules on an undated fixture (one game per team per week, and the design's
@@ -39,7 +40,10 @@ def penalties(
         games_of[g.home].append((d, g))
         games_of[g.away].append((d, g))
 
-    result = tuple((t, _team_penalty(season, t, games_of[t], params)) for t in season.team_names)
+    breaks = fixture_breaks(season, schedule.fixture, params)
+    result = tuple(
+        (t, _team_penalty(season, t, games_of[t], breaks[t], params)) for t in season.team_names
+    )
     date_level = _team_calendar(season, games_of) + _days(season, schedule)
     return FairnessReport(result, draw_level + tuple(date_level))
 
@@ -58,11 +62,29 @@ def fixture_violations(
     return tuple(_one_game_per_week(season, fixture) + _weekly_rules(season, fixture, rules))
 
 
+def fixture_breaks(
+    season: Season, fixture: Fixture, params: Params = DEFAULT_PARAMS
+) -> dict[str, int]:
+    """P_i^BR of every team: β per week w with games of i in w and w+1 at the same venue.
+
+    Depends only on the weeks and venues of the fixture, not on days; if a team has two
+    games in one week (a violation), its first game in fixture order counts.
+    """
+    home_in: dict[str, dict[int, bool]] = {t: {} for t in season.team_names}
+    for g in fixture.games:
+        home_in[g.home].setdefault(g.week, True)
+        home_in[g.away].setdefault(g.week, False)
+    return {
+        t: sum(break_cost(h[w], h[w + 1], params) for w in h if w + 1 in h)
+        for t, h in home_in.items()
+    }
+
+
 # ---- penalty of one team ----------------------------------------------------------------
 
 
 def _team_penalty(
-    season: Season, team: str, games: list[tuple[dt.date, Game]], params: Params
+    season: Season, team: str, games: list[tuple[dt.date, Game]], breaks: int, params: Params
 ) -> TeamPenalty:
     europe = europe_games_of(season, team)
     by_date = sorted(games, key=lambda x: (x[0], x[1].week))
@@ -70,12 +92,6 @@ def _team_penalty(
     league = sum(
         league_rest_cost(d1, d2, params)
         for (d1, _), (d2, _) in zip(by_date, by_date[1:], strict=False)
-    )
-    home_in: dict[int, bool] = {}
-    for _, g in sorted(games, key=lambda x: (x[1].week, x[0])):
-        home_in.setdefault(g.week, g.home == team)  # a second game in a week is a violation
-    breaks = sum(
-        break_cost(home_in[w], home_in[w + 1], params) for w in home_in if w + 1 in home_in
     )
     return TeamPenalty(eu=eu, league=league, breaks=breaks)
 

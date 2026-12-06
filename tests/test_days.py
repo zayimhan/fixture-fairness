@@ -1,0 +1,171 @@
+"""Stage C: C0 greedy, C1 lexicographic ILP, C1-sum; weak and strong (docs/MODEL.md §7).
+
+Normal suite: 20 draws of synth-18 (D2), weak = strong on 5 of them; `slow`: 50 draws
+with every check and the LP bounds of weak vs strong (printed, for the paper).
+"""
+
+import datetime as dt
+import json
+from functools import cache
+from pathlib import Path
+
+import pytest
+
+from fixture_opt.days.greedy import assign_greedy
+from fixture_opt.days.ilp import assign_ilp, lp_bound
+from fixture_opt.domain import Fixture, Game, weekday_offset
+from fixture_opt.draw.design_ilp import design_draw
+from fixture_opt.draw.lottery import draws
+from fixture_opt.fairness import fixture_breaks, penalties
+from fixture_opt.inputs.load import load_season, season_from_dict
+
+ROOT = Path(__file__).resolve().parents[1]
+N_NORMAL, N_WEAK, N_SLOW = 20, 5, 50
+
+
+@cache
+def synth18():
+    return load_season(ROOT / "seasons" / "synth-18" / "season.yaml")
+
+
+@cache
+def fixtures(count: int) -> tuple[Fixture, ...]:
+    s = synth18()
+    return tuple(r.fixture for r in draws(s, design_draw(s, "D2"), range(count)))
+
+
+@cache
+def solved(k: int, method: str, linearisation: str = "strong"):
+    s, f = synth18(), fixtures(N_SLOW if k >= N_NORMAL else N_NORMAL)[k]
+    if method == "C0":
+        return assign_greedy(s, f)
+    return assign_ilp(s, f, method, linearisation)
+
+
+def check_draw(k: int, weak: bool) -> None:
+    s = synth18()
+    c0, c1, c1sum = solved(k, "C0"), solved(k, "C1"), solved(k, "C1-sum")
+    for a in (c1, c1sum):
+        assert a.feasible and a.steps[-1].status == "optimal"
+        report = penalties(s, a.schedule)
+        assert (a.z_star, a.total) == (report.max, report.total)  # model = fairness
+        assert report.feasible, report.hard_violations
+    assert c1.z_proven and c1.steps[0].name == "max"
+    report0 = penalties(s, c0.schedule)
+    assert (c0.z_star, c0.total) == (report0.max, report0.total)
+    assert c1.z_star <= c0.z_star
+    assert c1.z_star <= c1sum.z_star
+    assert c1sum.total <= c1.total
+    if weak:
+        w = solved(k, "C1", "weak")
+        assert (w.z_star, w.total) == (c1.z_star, c1.total)
+        assert penalties(s, w.schedule).feasible
+
+
+@pytest.mark.parametrize("k", range(N_NORMAL))
+def test_c1_on_synth_18_draws(k):
+    check_draw(k, weak=k < N_WEAK)
+
+
+@pytest.mark.slow
+def test_c1_on_50_draws_and_lp_bounds():
+    for k in range(N_SLOW):
+        check_draw(k, weak=True)
+    s = synth18()
+    print("\nLP relaxation bounds on synth-18 D2 draws (weak / strong):")
+    for k in range(5):
+        f = fixtures(N_SLOW)[k]
+        b = {
+            (lin, obj): lp_bound(s, f, lin, obj)
+            for lin in ("weak", "strong")
+            for obj in ("max", "total")
+        }
+        c1 = solved(k, "C1")
+        c1sum = solved(k, "C1-sum")
+        print(
+            f"draw {k}: step 1 (max) LP {b['weak', 'max']:.3f} / {b['strong', 'max']:.3f}, "
+            f"integer {c1.z_star}; total LP {b['weak', 'total']:.3f} / "
+            f"{b['strong', 'total']:.3f}, integer {c1sum.total}; "
+            f"breaks {sum(fixture_breaks(s, f).values())}"
+        )
+        assert b["weak", "max"] <= b["strong", "max"] + 1e-6 <= c1.z_star + 1e-6
+        assert b["weak", "total"] <= b["strong", "total"] + 1e-6 <= c1sum.total + 1e-6
+
+
+# ---- small hand-made seasons --------------------------------------------------------------
+
+
+def small_season(teams=("A", "B", "C", "D"), europe=(), stadium=None, days=None):
+    stadium = stadium or {}
+    days = days or [("Fri", 1), ("Sat", 2), ("Sun", 2), ("Mon", 2)]
+    n = len(teams) + len(teams) % 2
+    start = dt.date(2025, 8, 8) + dt.timedelta(days=weekday_offset("Fri", days[0][0]))
+    return season_from_dict(
+        {
+            "name": "small",
+            "teams": [{"name": t, "stadium": stadium.get(t, f"S{t}")} for t in teams],
+            "match_days": [{"day": d, "capacity": c} for d, c in days],
+            "weeks": [start + dt.timedelta(days=7 * w) for w in range(n - 1)],
+            "europe": [
+                {"team": t, "date": e, "venue": v, "competition": "UEL"} for t, e, v in europe
+            ],
+        }
+    )
+
+
+def test_c0_and_c1_avoid_short_rest_after_european_game():
+    """A: UEL home Thu 2025-08-14. Week 2 game A–B on Fri costs φ(2) = 3, Sat φ(1) = 1,
+    Sun 0 → both methods pick Sunday (week 1 games on Sat: no league-rest cost)."""
+    s = small_season(europe=[("A", dt.date(2025, 8, 14), "home")])
+    f = Fixture((Game(0, "C", "A"), Game(0, "D", "B"), Game(1, "A", "B"), Game(1, "C", "D")))
+    for a in (assign_greedy(s, f), assign_ilp(s, f)):
+        sched = a.schedule
+        assert sched.date_of(Game(1, "A", "B")).strftime("%a") in ("Sun", "Mon")
+        assert penalties(s, sched).of("A").eu == 0
+    assert assign_greedy(s, f).schedule.date_of(Game(1, "A", "B")) == dt.date(2025, 8, 17)
+
+
+def test_game_without_allowed_day_is_reported():
+    """A plays UEL on Sat and Sun of week 1, the only match days → A–B cannot be placed."""
+    s = small_season(
+        europe=[("A", dt.date(2025, 8, 9), "home"), ("A", dt.date(2025, 8, 10), "away")],
+        days=[("Sat", 2), ("Sun", 2)],
+    )
+    f = Fixture((Game(0, "A", "B"), Game(0, "C", "D")))
+    a = assign_ilp(s, f)
+    assert not a.feasible and a.schedule is None
+    assert "A–B (week 1) has no allowed match day" in a.reason
+    assert "A plays UEL on Sat 2025-08-09" in a.reason
+    g = assign_greedy(s, f)
+    assert g.hard_fallbacks and not penalties(s, g.schedule).feasible
+
+
+def test_s3_stadium_hosts_once_per_date():
+    """C, D, E share a stadium (S_3). Two of them at home in week 1 → different days;
+    three at home with only two match days → infeasible, explained."""
+    stadium = {"C": "Dome", "D": "Dome", "E": "Dome"}
+    teams = ("A", "B", "C", "D", "E", "F")
+    s = small_season(teams=teams, stadium=stadium, days=[("Sat", 3), ("Sun", 3)])
+    f = Fixture((Game(0, "C", "A"), Game(0, "D", "B"), Game(0, "F", "E")))
+    a = assign_ilp(s, f)
+    assert a.feasible and penalties(s, a.schedule).feasible
+    assert a.schedule.date_of(f.games[0]) != a.schedule.date_of(f.games[1])
+    three = Fixture((Game(0, "C", "A"), Game(0, "D", "B"), Game(0, "E", "F")))
+    bad = assign_ilp(s, three)
+    assert not bad.feasible and "S_3" in bad.reason
+
+
+def test_result_to_dict_is_json_safe():
+    a = solved(0, "C1")
+    data = json.loads(json.dumps(a.to_dict()))
+    assert data["method"] == "C1" and data["linearisation"] == "strong"
+    assert [st["name"] for st in data["steps"]] == ["max", "total"]
+    assert len(data["schedule"]["games"]) == 153
+
+
+def test_bad_arguments():
+    s, f = synth18(), fixtures(N_NORMAL)[0]
+    with pytest.raises(ValueError):
+        assign_ilp(s, f, method="C2")
+    with pytest.raises(ValueError):
+        assign_ilp(s, f, linearisation="medium")

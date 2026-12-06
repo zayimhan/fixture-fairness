@@ -1,4 +1,201 @@
 """C1 — fairness ILP over all weeks in one model (docs/MODEL.md §7): lexicographic
 min max_i P_i, then min Σ_i P_i; C1-sum (total only); weak and strong linearisation of
 the league-rest terms.
+
+Variables: y_{md} ∈ {0,1} for the allowed days d of game m (y_{md} = 0 on a European date
+of either team and on days with C_d = 0 is enforced by not creating the variable);
+z ≥ 0 for league-rest day pairs; Z ≥ 0.
+
+    Σ_d y_{md} = 1                                       ∀m           (one day per game)
+    Σ_{m ∈ M_w} y_{md} ≤ C_d                             ∀w, d        (day capacity)
+    Σ_{m ∈ M_w : σ(h(m)) = s} y_{md} ≤ 1                 ∀s ∈ S_3, w, d
+    weak:   z_{p,d,d'} ≥ y_{m d} + y_{m' d'} − 1           for ℓ(d,d') > 0
+    strong: Σ_{d'} z_{p,d,d'} = y_{md},  Σ_d z_{p,d,d'} = y_{m'd'}   (all allowed pairs)
+
+    P_i(y) = Σ_{m ∈ M_i, d} c^EU_{imd} y_{md} + Σ_{pairs p of i} Σ ℓ(d,d') z_{p,d,d'} + P_i^BR
+
+C1:     step 1  min Z  s.t. P_i(y) ≤ Z ∀i                       → Z* (rounded, integer)
+        step 2  min Σ_i P_i(y)  s.t. P_i(y) ≤ Z* ∀i              → schedule
+C1-sum: step 2 only, without the Z* bound.
+
+If step 1 stops on the time limit, step 2 uses its incumbent Z and `z_proven` is False.
 """
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import pulp
+
+from ..domain import Fixture, Season
+from ..params import DEFAULT_PARAMS, Params
+from ..solver import SolveInfo, solve
+from .data import DayAssignment, DayData, StepInfo, day_data, infeasible, schedule_from_choice
+
+LINEARISATIONS = ("strong", "weak")
+METHODS = ("C1", "C1-sum")
+
+
+@dataclass
+class DayModel:
+    data: DayData
+    problem: pulp.LpProblem
+    y: dict[tuple[int, int], pulp.LpVariable]
+    penalty: dict[str, pulp.LpAffineExpression]  # P_i(y)
+    z_max: pulp.LpVariable
+
+    def choice(self) -> list[int]:
+        return [
+            max(self.data.allowed[m], key=lambda d: self.y[m, d].varValue or 0)
+            for m in range(len(self.data.games))
+        ]
+
+
+def build_model(data: DayData, linearisation: str = "strong", relax: bool = False) -> DayModel:
+    """The C1 constraints and P_i(y) expressions (no objective yet)."""
+    if linearisation not in LINEARISATIONS:
+        raise ValueError(f"linearisation must be one of {LINEARISATIONS}")
+    cat = "Continuous" if relax else "Binary"
+    season, games = data.season, data.games
+    prob = pulp.LpProblem("stage_C", pulp.LpMinimize)
+    y = {
+        (m, d): pulp.LpVariable(f"y_{m}_{d}", 0, 1, cat=cat)
+        for m in range(len(games))
+        for d in data.allowed[m]
+    }
+    for m in range(len(games)):
+        prob += pulp.lpSum(y[m, d] for d in data.allowed[m]) == 1, f"one_{m}"
+    for w in range(season.n_weeks):
+        week = [m for m, g in enumerate(games) if g.week == w]
+        for d, day in enumerate(data.day_names):
+            on_day = [y[m, d] for m in week if (m, d) in y]
+            if len(on_day) > season.capacity(day):
+                prob += pulp.lpSum(on_day) <= season.capacity(day), f"cap_{w}_{d}"
+    for i, group in enumerate(data.s3_groups):
+        for d in range(len(data.day_names)):
+            on_day = [y[m, d] for m in group if (m, d) in y]
+            if len(on_day) > 1:
+                prob += pulp.lpSum(on_day) <= 1, f"s3_{i}_{d}"
+
+    terms: dict[str, list] = {t: [] for t in season.team_names}
+    for m, g in enumerate(games):
+        for d in data.allowed[m]:
+            home_cost, away_cost = data.eu[m][d]
+            if home_cost:
+                terms[g.home].append(home_cost * y[m, d])
+            if away_cost:
+                terms[g.away].append(away_cost * y[m, d])
+
+    for k, pair in enumerate(data.pairs):
+        a1, a2 = data.allowed[pair.m1], data.allowed[pair.m2]
+        if linearisation == "weak":
+            for d1, d2 in pair.positive(a1, a2):
+                z = pulp.LpVariable(f"z_{k}_{d1}_{d2}", 0)
+                prob += z >= y[pair.m1, d1] + y[pair.m2, d2] - 1, f"zw_{k}_{d1}_{d2}"
+                terms[pair.team].append(pair.cost[d1][d2] * z)
+        else:
+            z = {(d1, d2): pulp.LpVariable(f"z_{k}_{d1}_{d2}", 0) for d1 in a1 for d2 in a2}
+            for d1 in a1:
+                prob += pulp.lpSum(z[d1, d2] for d2 in a2) == y[pair.m1, d1], f"zr_{k}_{d1}"
+            for d2 in a2:
+                prob += pulp.lpSum(z[d1, d2] for d1 in a1) == y[pair.m2, d2], f"zc_{k}_{d2}"
+            terms[pair.team] += [
+                pair.cost[d1][d2] * v for (d1, d2), v in z.items() if pair.cost[d1][d2]
+            ]
+
+    penalty = {t: pulp.lpSum(terms[t]) + data.breaks[t] for t in season.team_names}
+    z_max = pulp.LpVariable("Z", 0)
+    return DayModel(data, prob, y, penalty, z_max)
+
+
+def assign_ilp(
+    season: Season,
+    fixture: Fixture,
+    method: str = "C1",
+    linearisation: str = "strong",
+    time_limit: float | None = 60,
+    params: Params = DEFAULT_PARAMS,
+) -> DayAssignment:
+    """Stage C by the fairness ILP (C1) or the total-only ablation (C1-sum)."""
+    if method not in METHODS:
+        raise ValueError(f"method must be one of {METHODS}")
+    data = day_data(season, fixture, params)
+    if data.blocked:
+        return infeasible(method, linearisation, " ".join(reason for _, reason in data.blocked))
+    model = build_model(data, linearisation)
+    prob, penalty = model.problem, model.penalty
+    steps: list[StepInfo] = []
+    z_star, z_proven = None, False
+
+    if method == "C1":
+        for i, p in enumerate(penalty.values()):
+            prob += p <= model.z_max, f"max_{i}"
+        prob.setObjective(model.z_max)
+        info = solve(prob, time_limit=time_limit)
+        steps.append(_step("max", info))
+        if not info.feasible:
+            return infeasible(method, linearisation, _no_solution(info), steps)
+        z_star = math.ceil(info.objective - 1e-6)  # penalties are integers
+        z_proven = info.proven_optimal
+        for i, p in enumerate(penalty.values()):
+            prob += p <= z_star, f"fix_{i}"
+
+    prob.setObjective(pulp.lpSum(penalty.values()))
+    info = solve(prob, time_limit=time_limit)
+    steps.append(_step("total", info))
+    if not info.feasible:
+        return infeasible(method, linearisation, _no_solution(info), steps)
+
+    choice = model.choice()
+    values = {t: round(pulp.value(p)) for t, p in penalty.items()}
+    if method == "C1-sum":
+        z_star = max(values.values(), default=0)
+    return DayAssignment(
+        method=method,
+        linearisation=linearisation,
+        schedule=schedule_from_choice(data, choice),
+        z_star=z_star,
+        total=round(info.objective),
+        steps=tuple(steps),
+        z_proven=z_proven if method == "C1" else info.proven_optimal,
+        reason="" if info.proven_optimal else "step 2 stopped before proving optimality",
+    )
+
+
+def lp_bound(
+    season: Season,
+    fixture: Fixture,
+    linearisation: str = "strong",
+    objective: str = "max",
+    params: Params = DEFAULT_PARAMS,
+) -> float:
+    """LP relaxation value (y, z continuous) of step 1 (`objective="max"`: min Z) or of
+    the total (`"total"`: min Σ_i P_i, the C1-sum objective), for the certification of
+    weak vs strong linearisation (MODEL §7, §10)."""
+    model = build_model(day_data(season, fixture, params), linearisation, relax=True)
+    if objective == "max":
+        for i, p in enumerate(model.penalty.values()):
+            model.problem += p <= model.z_max, f"max_{i}"
+        model.problem.setObjective(model.z_max)
+    elif objective == "total":
+        model.problem.setObjective(pulp.lpSum(model.penalty.values()))
+    else:
+        raise ValueError("objective must be 'max' or 'total'")
+    info = solve(model.problem)
+    if info.objective is None:
+        raise ValueError(f"LP relaxation not solved: {info.status}")
+    return info.objective
+
+
+def _step(name: str, info: SolveInfo) -> StepInfo:
+    return StepInfo(name, info.status, info.objective, info.seconds)
+
+
+def _no_solution(info: SolveInfo) -> str:
+    if info.status == "infeasible":
+        return (
+            "no match-day assignment satisfies all hard rules (day capacity, S_3 stadium, "
+            "European dates) for this fixture"
+        )
+    return f"solver returned no solution ({info.status})"
