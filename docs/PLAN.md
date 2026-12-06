@@ -69,6 +69,18 @@ rule; on synth-8 the ILP optimum equals exhaustive enumeration; an infeasible in
 C1 is never worse than C0 on max_i P_i; strong and weak give the same optimum; hard
 constraints (capacity, S_3 stadium, European same date) never violated.
 
+## Step 4b — Breaks out of the penalty, stress season
+
+- Breaks are not part of the fairness penalty (DECISIONS #26): P_i = P_i^EU + P_i^L;
+  breaks are counted and reported separately (per team and total) in `FairnessReport`;
+  no Stage C break term; MODEL §1/§2/§7/§9/§11 and EXPERIMENTS updated.
+- `seasons/synth-18-hard` (new preset; `SynthParams` extended, e.g. qualifiers, UCL on
+  Tuesday, Thursday-heavy competitions, tight capacities); `synth-18` unchanged ("easy").
+
+**Done when:** on 20 D2 draws of synth-18-hard no game is blocked, max_i P_i under C1
+takes at least two values, league-rest penalties occur under C0, C1 beats C0 on
+max_i P_i; a C0 / C1 / C1-sum table for both seasons is in the Status.
+
 ## Step 5 — Public API and CLI
 
 - `api.py` per `docs/ARCHITECTURE.md` §3 (without SA, reschedule, R1 yet), `cli.py`:
@@ -83,7 +95,7 @@ constraints (capacity, S_3 stadium, European same date) never violated.
 - `draw/design_sa.py` (MODEL §5), options: iterations, start temperature, cooling, K draws,
   seed.
 
-**Done when:** same seed → same result; on synth-18 D3 has a lower mean max_i P_i than D2
+**Done when:** same seed → same result; on synth-18-hard D3 has a lower mean max_i P_i than D2
 over 1,000 evaluation draws (independent of the K training draws) or the result is
 reported honestly if not; surrogate-vs-ILP correlation computed.
 
@@ -150,6 +162,31 @@ sources; E7 tables/figures exist; the pipeline runs unchanged on both seasons.
 
 ---
 
+## Step 4b tables (20 D2 draws, mean (range); breaks are not part of P_i)
+
+synth-18 ("easy", C1 strong):
+
+| Method | max_i P_i | Σ_i P_i | breaks (total) |
+| --- | --- | --- | --- |
+| C0 | 2.00 (1–3) | 4.10 (2–6) | 16.0 |
+| C1 | 1.05 (1–2) | 3.35 (2–5) | 16.0 |
+| C1-sum | 1.60 (1–3) | 3.35 (2–5) | 16.0 |
+
+C1 < C0 on max in 13/20 draws; C1-sum max > C1 max in 10/20. League rest: 0 in every
+schedule.
+
+synth-18-hard (C1 weak, all step 1 proven):
+
+| Method | max_i P_i | Σ_i P_i | breaks (total) |
+| --- | --- | --- | --- |
+| C0 | 8.75 (5–14) | 31.80 (25–43) | 16.0 |
+| C1 | 4.65 (4–5) | 24.95 (21–31) | 16.0 |
+| C1-sum | 6.40 (4–10) | 24.95 (21–31) | 16.0 |
+
+C1 < C0 on max in 20/20 draws; C1-sum max > C1 max in 15/20. League rest: 1 point in 1 of
+20 C0 schedules, 0 under C1 and C1-sum. Breaks are 16 = n − 2 in every draw (identity
+round order).
+
 ## Open points
 
 - Ask the instructor early whether the topic counts as a "computer engineering problem"
@@ -165,5 +202,6 @@ sources; E7 tables/figures exist; the pipeline runs unchanged on both seasons.
 | 1 fix | done (2026-12-06) | S_2 pair with equal memberships = one class of size 2 (a_{k,p} = a_{k,comp(p)}, the draw decides who gets which slot), split only if memberships differ; MODEL §2: P^L over chronologically consecutive league games (by date), breaks on consecutive weeks |
 | 2 | done (2026-12-06) | `template.py` (circle method, `reorder(π)`, breaks per slot, complements, `check_template`; properties tested for every even n in 4..30, round-order break counts by hand for n = 4), `calendar.py` (`rest_eu`, `eu_cost`, `league_rest_cost`, `break_cost`), `domain.py` (`Game`, `Fixture`, `Schedule` with dates, `TeamPenalty`, `Violation`, `FairnessReport`), `fairness.py` (`penalties` from dates only + hard-rule checks: two games one date/week, European same date, capacity, S_3, S_2, big-team spacing, city cap; `off_week` as information); 19 hand-computed penalty cases incl. postponed game and BYE; 157 tests |
 | 3 | done (2026-12-06) | decision #25: the slot layout is drawn too (draw k = Stage A with random objective max Σ w_{kp} a_{kp}, w ~ U(0,1) from `random.Random(k)`, then shuffle inside classes with the same rng; city-cap weeks only reported); classes per design (`DrawRules`, D0 one class, D1 big / non-big, D2 full); `fairness.fixture_violations` (draw-level rules, also used by `penalties`); `solver.py` basic (true status from CBC log, no `-threads 1`); `draw/design_ilp.py` (π as input), `draw/lottery.py`, `draw/enumerate.py` (independent oracle via `fixture_violations`), `draw/diagnose.py`. Found by the enumeration check: the complementary-slot S_2 constraint was stricter than the rule (6 of 38 feasible synth-8 D2 layouts excluded) → replaced by the rule itself (DECISIONS #11). Results: no violation in 500 (synth-8) / 200 (synth-18) draws per design and in 5,000 per design (`-m slow`, 6 tests, ≈ 16 min); synth-8 feasible layouts D1 8, D2 38, ILP optimum = enumeration optimum for 20 random weight vectors each, 500 D2 draws hit all 38 layouts, every team gets 7–8 of 8 slots (former singletons Team 01, Team 02: 7); synth-18 D2: 200 distinct layouts in 200 draws, every team 17–18 slots; diagnose: synth-18 City 1 cap 3 → "4 would work"; ~40–60 ms per draw, normal suite ≈ 64 s, 183 tests (+ 6 slow) |
-| 4 | done (2026-12-06) | `fairness.fixture_breaks` (P^BR of a fixture, used by `penalties` and as constant in Stage C); `days/data.py` (dates, allowed days, c^EU and ℓ from `calendar.py`, rest pairs only where ℓ > 0, blocked games with reason, `DayAssignment` result), `days/greedy.py` (C0), `days/ilp.py` (C1 lexicographic with rounded Z*, C1-sum, weak/strong, `lp_bound` for step 1 and for the total). Tests on 20 synth-18 D2 draws (weak = strong on 5; all 50 in `-m slow`): model objectives = `fairness.penalties`, C1 max ≤ C0 and ≤ C1-sum, C1-sum total ≤ C1, no hard violations; hand examples (European rest, game without allowed day, S_3). Results on 20 draws: max C0 2.7 (2–4) vs C1 2 (always), C1 better than C0 in 11/20; total C0 20.1, C1 = C1-sum 19.35, but C1-sum max worse than C1 in 10/20 (up to 4); league-rest penalty 0 in every C0 and C1 schedule of synth-18 (Fri capacity 1, Mon→Fri is the only short gap). LP bounds, draws 0–4, weak / strong: step 1 1.600/1.600, 1.200/1.200, 1.500/1.500, 1.667/1.667, 1.500/1.500 (integer Z* = 2, so ⌈LP⌉ certifies it); total 20/20, 19/19, 19/19, 19/19, 19/19 (= integer optimum). Weak and strong do not differ on synth-18 because league rest never binds there; an instance where it binds is needed for the paper's ablation. C1 ≈ 1 s per draw (strong), normal suite ≈ 100 s, 208 tests (+ 7 slow) |
+| 4 | done (2026-12-06) | (numbers in this row still include breaks in P_i; superseded by step 4b) `fairness.fixture_breaks` (P^BR of a fixture, used by `penalties` and as constant in Stage C); `days/data.py` (dates, allowed days, c^EU and ℓ from `calendar.py`, rest pairs only where ℓ > 0, blocked games with reason, `DayAssignment` result), `days/greedy.py` (C0), `days/ilp.py` (C1 lexicographic with rounded Z*, C1-sum, weak/strong, `lp_bound` for step 1 and for the total). Tests on 20 synth-18 D2 draws (weak = strong on 5; all 50 in `-m slow`): model objectives = `fairness.penalties`, C1 max ≤ C0 and ≤ C1-sum, C1-sum total ≤ C1, no hard violations; hand examples (European rest, game without allowed day, S_3). Results on 20 draws: max C0 2.7 (2–4) vs C1 2 (always), C1 better than C0 in 11/20; total C0 20.1, C1 = C1-sum 19.35, but C1-sum max worse than C1 in 10/20 (up to 4); league-rest penalty 0 in every C0 and C1 schedule of synth-18 (Fri capacity 1, Mon→Fri is the only short gap). LP bounds, draws 0–4, weak / strong: step 1 1.600/1.600, 1.200/1.200, 1.500/1.500, 1.667/1.667, 1.500/1.500 (integer Z* = 2, so ⌈LP⌉ certifies it); total 20/20, 19/19, 19/19, 19/19, 19/19 (= integer optimum). Weak and strong do not differ on synth-18 because league rest never binds there; an instance where it binds is needed for the paper's ablation. C1 ≈ 1 s per draw (strong), normal suite ≈ 100 s, 208 tests (+ 7 slow) |
+| 4b | done (2026-12-06) | DECISIONS #26: breaks are no longer a penalty (P_i = P_i^EU + P_i^L; `FairnessReport.breaks` / `total_breaks` reported separately; β removed; no break term in Stage C); MODEL §1/§2/§7/§9/§11, EXPERIMENTS, ARCHITECTURE updated; R1 break variables and the n − 2 cut left to step 8. `SynthParams.qualifier_weeks` (q = 0 keeps synth-18 byte-identical); preset `synth-18-hard`: 7 European teams (4 big), 4 qualifier midweeks, UCL Tue, UEL/UECL Thu, capacities Fri 2 / Sat 3 / Sun 3 / Mon 1 (= 9 = n/2). Tables below: 20 D2 draws each, C1 / C1-sum strong on synth-18 and weak on synth-18-hard (all 20 C1 step 1 proven optimal). Done-when holds on synth-18-hard: no blocked game, C1 max ∈ {4, 5}, league rest under C0 in 1 of 20 draws (1 point), C1 < C0 in 20 of 20. Findings: (1) on synth-18-hard, step 1 of the **strong** form hit the 60 s limit on the draws tried while the **weak** form proved the same Z* in 3–77 s → default linearisation to be revisited (step 5/9); (2) league rest is still rare even on the hard season (Fri capacity 2, Mon 1: Mon → Fri is the only short gap) and never occurs under C1, so the weak/strong ablation needs another instance or calendar (step 9). Normal suite 2 draws of synth-18-hard (weak), 20 in `-m slow` |
 | 5–12 | not started | plan written 2026-12-06 |

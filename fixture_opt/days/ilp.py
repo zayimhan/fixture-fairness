@@ -12,7 +12,8 @@ z ≥ 0 for league-rest day pairs; Z ≥ 0.
     weak:   z_{p,d,d'} ≥ y_{m d} + y_{m' d'} − 1           for ℓ(d,d') > 0
     strong: Σ_{d'} z_{p,d,d'} = y_{md},  Σ_d z_{p,d,d'} = y_{m'd'}   (all allowed pairs)
 
-    P_i(y) = Σ_{m ∈ M_i, d} c^EU_{imd} y_{md} + Σ_{pairs p of i} Σ ℓ(d,d') z_{p,d,d'} + P_i^BR
+    P_i(y) = Σ_{m ∈ M_i, d} c^EU_{imd} y_{md} + Σ_{pairs p of i} Σ ℓ(d,d') z_{p,d,d'}
+    (breaks are not a penalty, DECISIONS #26)
 
 C1:     step 1  min Z  s.t. P_i(y) ≤ Z ∀i                       → Z* (rounded, integer)
         step 2  min Σ_i P_i(y)  s.t. P_i(y) ≤ Z* ∀i              → schedule
@@ -104,7 +105,7 @@ def build_model(data: DayData, linearisation: str = "strong", relax: bool = Fals
                 pair.cost[d1][d2] * v for (d1, d2), v in z.items() if pair.cost[d1][d2]
             ]
 
-    penalty = {t: pulp.lpSum(terms[t]) + data.breaks[t] for t in season.team_names}
+    penalty = {t: pulp.lpSum(terms[t]) for t in season.team_names}
     z_max = pulp.LpVariable("Z", 0)
     return DayModel(data, prob, y, penalty, z_max)
 

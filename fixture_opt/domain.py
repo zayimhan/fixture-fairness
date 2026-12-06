@@ -242,15 +242,14 @@ class Schedule:
 
 @dataclass(frozen=True)
 class TeamPenalty:
-    """P_i and its components (docs/MODEL.md §2)."""
+    """P_i = P_i^EU + P_i^L (docs/MODEL.md §2). Breaks are not a penalty (DECISIONS #26)."""
 
     eu: int = 0  # P_i^EU
     league: int = 0  # P_i^L
-    breaks: int = 0  # P_i^BR
 
     @property
     def total(self) -> int:
-        return self.eu + self.league + self.breaks
+        return self.eu + self.league
 
 
 @dataclass(frozen=True)
@@ -283,13 +282,22 @@ INFO_KINDS: tuple[str, ...] = ("off_week",)
 
 @dataclass(frozen=True)
 class FairnessReport:
-    """Per-team penalties (season team order), max_i P_i, Σ_i P_i and violations."""
+    """Per-team penalties (season team order), max_i P_i, Σ_i P_i, violations, and the
+    breaks per team as a separate metric (not part of P_i, DECISIONS #26)."""
 
     penalties: tuple[tuple[str, TeamPenalty], ...]
     violations: tuple[Violation, ...] = ()
+    breaks: tuple[tuple[str, int], ...] = ()  # breaks per team (season order)
 
     def of(self, team: str) -> TeamPenalty:
         return dict(self.penalties)[team]
+
+    def breaks_of(self, team: str) -> int:
+        return dict(self.breaks)[team]
+
+    @property
+    def total_breaks(self) -> int:
+        return sum(b for _, b in self.breaks)
 
     @property
     def max(self) -> int:
@@ -322,8 +330,14 @@ class FairnessReport:
             "total": self.total,
             "teams_with_penalty": list(self.teams_with_penalty),
             "feasible": self.feasible,
+            "total_breaks": self.total_breaks,
             "teams": {
-                t: {"eu": p.eu, "league": p.league, "breaks": p.breaks, "total": p.total}
+                t: {
+                    "eu": p.eu,
+                    "league": p.league,
+                    "total": p.total,
+                    "breaks": dict(self.breaks).get(t, 0),
+                }
                 for t, p in self.penalties
             },
             "violations": [v.to_dict() for v in self.violations],

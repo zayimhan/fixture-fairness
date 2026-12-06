@@ -11,7 +11,7 @@ fixture-fairness/
   fixture_opt/                 # the library — league- and season-independent
     __init__.py
     domain.py                  # frozen dataclasses: Team, Season, Game, Fixture, Schedule, ...
-    params.py                  # fixed parameters: rest days, penalty table φ, break penalty β
+    params.py                  # fixed parameters: rest days, penalty table φ (breaks are not a penalty, DECISIONS #26)
     inputs/
       schema.py                # pydantic models of the season file (docs/INPUT_SCHEMA.md)
       load.py                  # YAML/JSON -> schema -> validated Season; Season -> YAML
@@ -114,7 +114,7 @@ score_fixture(season, rows) -> FairnessReport     # real fixture (week,date,home
 | `Game` | week, home, away |
 | `Fixture` | games per week (no days), the draw seed and design that produced it |
 | `Schedule` | fixture + **date** of every game (penalties use dates only, so real fixtures with postponed games fit); `Schedule.from_days(season, fixture, days)` for model schedules; helper `date_of(game)` |
-| `FairnessReport` | per team `TeamPenalty` (P^EU, P^L, P^BR, total); max, total, teams with P > 0, `Violation`s (hard rules + informational `off_week`), `feasible`, lexicographic `key()` |
+| `FairnessReport` | per team `TeamPenalty` (P^EU, P^L, total); breaks per team and `total_breaks` (separate metric); max, total, teams with P > 0, `Violation`s (hard rules + informational `off_week`), `feasible`, lexicographic `key()` |
 
 ## 5. Tests (`tests/`)
 

@@ -10,7 +10,7 @@ user.
 | 2 | Earlier attempt | `../superlig-fixture-opt` kept only as a reference | restart with a planned architecture; reuse ideas and verified 2025-26 data |
 | 3 | Draw | Kept and random; optimisation before it (slot reservation, round order) and after it (match days) | matches how the TFF really builds the fixture; a pure optimiser would not be realistic |
 | 4 | Goal | **Fairness**: penalty points per team, spread as equally as possible | user's main idea: e.g. 3 instead of 4 rest days after a European away game is a penalty |
-| 5 | Penalised events | short rest around European games, short rest between league games, breaks | user choice; league rest also affects teams not in Europe |
+| 5 | Penalised events | short rest around European games, short rest between league games (breaks: reported only, see #26) | user choice; league rest also affects teams not in Europe |
 | 6 | Penalty growth | increasing in missing days, φ(k) = k(k+1)/2 | severe cases count disproportionately |
 | 7 | Fairness measure | lexicographic: min max_i P_i, then min Σ P_i | protects the worst-off team and stays linear (ILP, LP bounds); variance would need MIQP |
 | 8 | Where fairness is optimised | in the draw design (SA over round order) and in match days (ILP) | user choice |
@@ -31,6 +31,7 @@ user.
 | 23 | Layer of `synth.py` | same layer as `draw/`, `days/`, `reference`, `certify` (may use `domain`, `inputs`, …; used by `api`) | it was missing from the dependency graph; it builds season objects/files, so it needs `inputs` but nothing above `api` (step 0, 2026-12-06) |
 | 24 | Team name matching | names, not numbers; references (`big_teams`, `city_groups`, `europe`) match the team list by a key: NFC, whitespace trimmed/collapsed, case-folded, Turkish İ/I/ı/i as one letter; the displayed name is the spelling in `teams` | plain `upper()` breaks Turkish names ("Başakşehir".upper() = "BAŞAKŞEHIR" ≠ "BAŞAKŞEHİR"); numeric references make hand-edited YAML unreadable and fragile; the UI will use drop-downs anyway (step 1, 2026-12-06) |
 | 25 | Slot layout is drawn too | draw k = random Stage A layout (ILP with objective max Σ w_{kp} a_{kp}, w ~ U(0,1) from `random.Random(k)`) + shuffle inside classes with the same generator; no team's slot is fixed before the draw; the former tie-break (weeks at the city cap) is only reported | with one fixed layout, singleton classes (e.g. the only big team outside a city group) would get their slot before the draw; every feasible layout now has positive probability (not uniform, stated in MODEL §6) (user, step 3, 2026-12-06) |
+| 26 | Breaks are not a penalty | P_i = P_i^EU + P_i^L (rest only); breaks are counted and reported per team and in total (`FairnessReport.breaks`), but are not in max_i P_i, Σ_i P_i or any Stage C objective; β removed from `params.py`; how breaks enter the draw design is decided in step 6 | a break is not fatigue, and Stage C cannot change it (fixed by the draw); with β = 1 the min–max pushed European penalties onto the two break-free teams (user, step 4b, 2026-12-06) |
 
 ## Lessons from the earlier attempt (`../superlig-fixture-opt`)
 

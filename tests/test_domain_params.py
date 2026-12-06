@@ -20,8 +20,7 @@ def test_default_parameters_match_model():
         p.rest_after_eu_away,
         p.rest_before_eu,
         p.rest_league,
-        p.break_penalty,
-    ) == (3, 4, 3, 5, 1)
+    ) == (3, 4, 3, 5)
     assert p.rest_after_eu("home") == 3 and p.rest_after_eu("away") == 4
 
 

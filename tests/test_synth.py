@@ -68,3 +68,26 @@ def test_odd_team_count_and_three_team_stadium():
     )
     assert s.n == 10 and s.n_weeks == 9
     assert list(s3_stadiums(s).values()) == [("Team 03", "Team 04", "Team 05")]
+
+
+def test_hard_preset_structure():
+    """synth-18-hard: 7 European teams (4 big), 4 qualifier midweeks for every European
+    team, UCL on Tuesday, UEL/UECL on Thursday, capacities Fri 2, Sat 3, Sun 3, Mon 1."""
+    s = make_season(PRESETS["synth-18-hard"])
+    teams = sorted({e.team for e in s.europe})
+    assert len(teams) == 7 and set(s.big_teams) <= set(teams)
+    assert [(m.day, m.capacity) for m in s.match_days] == [
+        ("Fri", 2),
+        ("Sat", 3),
+        ("Sun", 3),
+        ("Mon", 1),
+    ]
+    assert sum(m.capacity for m in s.match_days) == s.n // 2
+    quals = [e for e in s.europe if "qualifier" in e.opponent]
+    assert len(quals) == 7 * 4
+    assert max(e.date for e in quals) < min(
+        e.date for e in s.europe if "qualifier" not in e.opponent
+    )
+    for e in s.europe:
+        expected = "Tue" if e.competition == "UCL" else "Thu"
+        assert e.date.strftime("%a") == expected

@@ -1,7 +1,8 @@
 """Stage C: C0 greedy, C1 lexicographic ILP, C1-sum; weak and strong (docs/MODEL.md §7).
 
-Normal suite: 20 draws of synth-18 (D2), weak = strong on 5 of them; `slow`: 50 draws
-with every check and the LP bounds of weak vs strong (printed, for the paper).
+Normal suite: 20 draws of synth-18 (D2), weak = strong on 5 of them, and 2 draws of
+synth-18-hard; `slow`: 50 draws of synth-18 with every check and the LP bounds of weak vs
+strong (printed, for the paper), and the step 4b criteria on 20 draws of synth-18-hard.
 """
 
 import datetime as dt
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from fixture_opt.days.data import day_data
 from fixture_opt.days.greedy import assign_greedy
 from fixture_opt.days.ilp import assign_ilp, lp_bound
 from fixture_opt.domain import Fixture, Game, weekday_offset
@@ -169,3 +171,61 @@ def test_bad_arguments():
         assign_ilp(s, f, method="C2")
     with pytest.raises(ValueError):
         assign_ilp(s, f, linearisation="medium")
+
+
+# ---- synth-18-hard (step 4b) --------------------------------------------------------------
+# The weak linearisation is used here: on this season step 1 of the strong form often hits
+# the time limit, the weak form proves the optimum in seconds (PLAN status, step 4b).
+
+N_HARD_NORMAL, N_HARD_SLOW = 2, 20
+
+
+@cache
+def hard_season():
+    return load_season(ROOT / "seasons" / "synth-18-hard" / "season.yaml")
+
+
+@cache
+def hard_fixtures() -> tuple[Fixture, ...]:
+    s = hard_season()
+    return tuple(r.fixture for r in draws(s, design_draw(s, "D2"), range(N_HARD_SLOW)))
+
+
+@cache
+def hard_solved(k: int, method: str):
+    s, f = hard_season(), hard_fixtures()[k]
+    if method == "C0":
+        return assign_greedy(s, f)
+    return assign_ilp(s, f, method, "weak", time_limit=120)
+
+
+def check_hard_draw(k: int) -> None:
+    s, f = hard_season(), hard_fixtures()[k]
+    assert not day_data(s, f).blocked  # every game has an allowed day
+    c0, c1, c1sum = (hard_solved(k, m) for m in ("C0", "C1", "C1-sum"))
+    assert c1.z_proven
+    for a in (c1, c1sum):
+        report = penalties(s, a.schedule)
+        assert (a.z_star, a.total) == (report.max, report.total)
+        assert report.feasible
+    assert c1.z_star <= c0.z_star and c1.z_star <= c1sum.z_star
+    assert c1sum.total <= c1.total
+
+
+@pytest.mark.parametrize("k", range(N_HARD_NORMAL))
+def test_hard_season_draws(k):
+    check_hard_draw(k)
+
+
+@pytest.mark.slow
+def test_hard_season_is_a_real_fairness_problem():
+    """Done-when of step 4b on 20 D2 draws: no blocked game, max_i P_i under C1 takes at
+    least two values, league-rest penalties occur under C0, C1 beats C0 on max_i P_i."""
+    s = hard_season()
+    for k in range(N_HARD_SLOW):
+        check_hard_draw(k)
+    c1_max = [hard_solved(k, "C1").z_star for k in range(N_HARD_SLOW)]
+    c0 = [penalties(s, hard_solved(k, "C0").schedule) for k in range(N_HARD_SLOW)]
+    assert len(set(c1_max)) >= 2
+    assert any(p.league > 0 for r in c0 for _, p in r.penalties)
+    assert sum(c1_max) < sum(r.max for r in c0)

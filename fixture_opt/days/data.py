@@ -10,7 +10,7 @@ re-implements a penalty formula:
   for model schedules) with ℓ(d, d') = calendar.league_rest_cost(t(m,d), t(m',d')); pairs
   whose cost is 0 for every allowed day pair (e.g. across a BYE week or an international
   break) are dropped, they need no variables;
-* P_i^BR = fairness.fixture_breaks (constant in Stage C).
+* breaks are not part of P_i (DECISIONS #26), so Stage C has no break term.
 """
 
 from __future__ import annotations
@@ -22,7 +22,6 @@ from typing import Any
 from ..calendar import eu_cost, europe_games_of, league_rest_cost
 from ..classes import s3_stadiums
 from ..domain import Fixture, Game, Schedule, Season
-from ..fairness import fixture_breaks
 from ..params import DEFAULT_PARAMS, Params
 
 
@@ -48,7 +47,6 @@ class DayData:
     allowed: tuple[tuple[int, ...], ...]  # allowed day indices of game m
     eu: tuple[tuple[tuple[int, int], ...], ...]  # eu[m][d] = (c^EU home, c^EU away)
     pairs: tuple[RestPair, ...]
-    breaks: dict[str, int]  # P_i^BR
     s3_groups: tuple[tuple[int, ...], ...]  # games hosted by one S_3 stadium in one week
     blocked: tuple[tuple[int, str], ...] = field(default=())  # (m, reason): no allowed day
 
@@ -125,7 +123,6 @@ def day_data(season: Season, fixture: Fixture, params: Params = DEFAULT_PARAMS) 
         allowed=tuple(allowed),
         eu=eu,
         pairs=tuple(pairs),
-        breaks=fixture_breaks(season, fixture, params),
         s3_groups=tuple(s3_groups),
         blocked=tuple(blocked),
     )

@@ -5,10 +5,11 @@
     r_B      = 3   minimum days from a league game to the next European game
     r_L      = 5   minimum days between two league games of the same team
     φ(k)     = k(k+1)/2   penalty for a rest that is k days short
-    β        = 1   penalty per break
 
-These are not user input (docs/DECISIONS.md #9); they are varied only in the
-sensitivity analysis, by passing another `Params` object. Lowest layer.
+Breaks are not a penalty (docs/DECISIONS.md #26): they are counted and reported, so
+there is no break weight. These are not user input (docs/DECISIONS.md #9); they are
+varied only in the sensitivity analysis, by passing another `Params` object. Lowest
+layer.
 """
 
 from __future__ import annotations
@@ -29,7 +30,6 @@ class Params:
     rest_after_eu_away: int = 4  # r_A^away
     rest_before_eu: int = 3  # r_B
     rest_league: int = 5  # r_L
-    break_penalty: int = 1  # β
 
     def rest_after_eu(self, venue: str) -> int:
         """r_A^v for venue v ∈ {home, away}."""

@@ -5,7 +5,10 @@ Every table and figure of the paper is produced by one script in `experiments/`,
 (gitignored); tables to `paper/tables/*.tex`, figures to `paper/figures/*.pdf`.
 Each script prints the hardware/time summary used in Section V of the paper.
 
-Experiments E1–E6 run on **synthetic seasons** (developed first, no real-data fitting).
+Experiments E1–E6 run on **synthetic seasons** (developed first, no real-data fitting):
+`synth-18` ("easy": rest penalties are rare, C1 reaches max_i P_i = 2 in every draw) and
+`synth-18-hard` (stress season with more European teams, qualifiers and tighter
+capacities, where rest penalties are frequent and the draw matters).
 E7 compares with **real seasons** (2025-26 and 2024-25, step 10).
 
 ## Methods compared
@@ -23,8 +26,9 @@ E7 compares with **real seasons** (2025-26 and 2024-25, step 10).
 ## Metrics (from `fairness.py`)
 
 Per schedule: max_i P_i (main), Σ_i P_i, range max − min, number of teams with P_i > 0,
-components P^EU / P^L / P^BR, hard-rule violations (big spacing, city cap, shared
-stadium; must be 0 for D2/D3), solve time. Over draws: mean, median, 95th percentile,
+components P^EU / P^L, hard-rule violations (big spacing, city cap, shared
+stadium; must be 0 for D2/D3), solve time. **Breaks** are a separate metric (per team and total; not part of P_i,
+DECISIONS #26) and are reported next to the penalty metrics. Over draws: mean, median, 95th percentile,
 worst, and the share of draws reaching the best known value.
 
 ## E1 — Does the method beat manual-like planning?
@@ -48,7 +52,8 @@ team's penalty.
 
 R1 (time limit, warm start from the best D3/C1 schedule) vs the distribution of D3/C1
 over 1,000 draws, same objective. Report incumbent, best bound, gap, and where the draws
-fall relative to the bound. Ablation: with and without the n − 2 break cut.
+fall relative to the bound. Ablation of the n − 2 break cut only if R1 keeps break variables (decided in step 8,
+DECISIONS #26).
 
 ## E5 — Reschedule: fairness vs stability
 

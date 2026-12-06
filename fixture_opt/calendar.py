@@ -50,8 +50,3 @@ def eu_cost(t: dt.date, europe: Iterable[EuropeGame], params: Params = DEFAULT_P
 def league_rest_cost(t1: dt.date, t2: dt.date, params: Params = DEFAULT_PARAMS) -> int:
     """ℓ = φ(max(0, r_L − (t2 − t1))) for two chronologically consecutive league games."""
     return phi(max(0, params.rest_league - (t2 - t1).days))
-
-
-def break_cost(home1: bool, home2: bool, params: Params = DEFAULT_PARAMS) -> int:
-    """β if a team has the same venue in two consecutive weeks, else 0."""
-    return params.break_penalty if home1 == home2 else 0

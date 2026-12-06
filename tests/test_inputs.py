@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SYNTH_FILES = [
     ROOT / "seasons" / "synth-18" / "season.yaml",
     ROOT / "seasons" / "synth-8" / "season.yaml",
+    ROOT / "seasons" / "synth-18-hard" / "season.yaml",
 ]
 
 

@@ -1,12 +1,12 @@
 """THE penalty function (docs/MODEL.md §2): penalties(season, schedule) ->
-FairnessReport with P_i = P_i^EU + P_i^L + P_i^BR per team, max_i P_i, Σ_i P_i and the
-hard-rule checks.
+FairnessReport with P_i = P_i^EU + P_i^L per team, max_i P_i, Σ_i P_i, the hard-rule
+checks and the breaks per team (a separate metric, not a penalty: DECISIONS #26).
 
 * P_i^EU: for every league game of i on date t, Σ_{(e,v) ∈ E_i} rest_EU(t, e, v).
 * P_i^L: φ(max(0, r_L − gap)) over chronologically consecutive league games of i
   (sorted by date, not by week, so postponed real games count where they were played).
-* P_i^BR: β per week w in which i plays in w and w+1 with the same venue
-  (`fixture_breaks`, a property of the undated fixture; Stage C uses it as a constant).
+* breaks (reported only): weeks w in which i plays in w and w+1 with the same venue
+  (`fixture_breaks`, a property of the undated fixture).
 
 Hard rules come in two levels. `fixture_violations(season, fixture, rules)` checks the
 draw-level rules on an undated fixture (one game per team per week, and the design's
@@ -24,7 +24,7 @@ from __future__ import annotations
 import datetime as dt
 from collections import Counter, defaultdict
 
-from .calendar import break_cost, eu_cost, europe_games_of, league_rest_cost
+from .calendar import eu_cost, europe_games_of, league_rest_cost
 from .classes import ALL_RULES, DrawRules, s2_pairs, s3_stadiums
 from .domain import FairnessReport, Fixture, Game, Schedule, Season, TeamPenalty, Violation
 from .params import DEFAULT_PARAMS, Params
@@ -40,12 +40,12 @@ def penalties(
         games_of[g.home].append((d, g))
         games_of[g.away].append((d, g))
 
-    breaks = fixture_breaks(season, schedule.fixture, params)
-    result = tuple(
-        (t, _team_penalty(season, t, games_of[t], breaks[t], params)) for t in season.team_names
-    )
+    breaks = fixture_breaks(season, schedule.fixture)
+    result = tuple((t, _team_penalty(season, t, games_of[t], params)) for t in season.team_names)
     date_level = _team_calendar(season, games_of) + _days(season, schedule)
-    return FairnessReport(result, draw_level + tuple(date_level))
+    return FairnessReport(
+        result, draw_level + tuple(date_level), tuple((t, breaks[t]) for t in season.team_names)
+    )
 
 
 def fixture_violations(
@@ -62,10 +62,9 @@ def fixture_violations(
     return tuple(_one_game_per_week(season, fixture) + _weekly_rules(season, fixture, rules))
 
 
-def fixture_breaks(
-    season: Season, fixture: Fixture, params: Params = DEFAULT_PARAMS
-) -> dict[str, int]:
-    """P_i^BR of every team: β per week w with games of i in w and w+1 at the same venue.
+def fixture_breaks(season: Season, fixture: Fixture) -> dict[str, int]:
+    """Breaks of every team: weeks w with games of i in w and w+1 at the same venue
+    (home–home or away–away). A metric, not a penalty (DECISIONS #26).
 
     Depends only on the weeks and venues of the fixture, not on days; if a team has two
     games in one week (a violation), its first game in fixture order counts.
@@ -74,17 +73,14 @@ def fixture_breaks(
     for g in fixture.games:
         home_in[g.home].setdefault(g.week, True)
         home_in[g.away].setdefault(g.week, False)
-    return {
-        t: sum(break_cost(h[w], h[w + 1], params) for w in h if w + 1 in h)
-        for t, h in home_in.items()
-    }
+    return {t: sum(h[w] == h[w + 1] for w in h if w + 1 in h) for t, h in home_in.items()}
 
 
 # ---- penalty of one team ----------------------------------------------------------------
 
 
 def _team_penalty(
-    season: Season, team: str, games: list[tuple[dt.date, Game]], breaks: int, params: Params
+    season: Season, team: str, games: list[tuple[dt.date, Game]], params: Params
 ) -> TeamPenalty:
     europe = europe_games_of(season, team)
     by_date = sorted(games, key=lambda x: (x[0], x[1].week))
@@ -93,7 +89,7 @@ def _team_penalty(
         league_rest_cost(d1, d2, params)
         for (d1, _), (d2, _) in zip(by_date, by_date[1:], strict=False)
     )
-    return TeamPenalty(eu=eu, league=league, breaks=breaks)
+    return TeamPenalty(eu=eu, league=league)
 
 
 # ---- hard rules -------------------------------------------------------------------------

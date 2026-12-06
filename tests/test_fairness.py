@@ -159,8 +159,9 @@ def test_league_rest_uses_date_order_for_postponed_game():
 
 
 def test_breaks_home_home_and_away_away():
-    """A: home, home, away → 1 break; B: away, away, home → 1 break (β = 1);
-    C: away (week 2), home (week 3) → 0; D: home (week 2), away (week 3) → 0."""
+    """A: home, home, away → 1 break; B: away, away, home → 1 break;
+    C: away (week 2), home (week 3) → 0; D: home (week 2), away (week 3) → 0.
+    Breaks are reported separately and are not part of P_i (DECISIONS #26)."""
     s = make_season()
     r = penalties(
         s,
@@ -174,11 +175,13 @@ def test_breaks_home_home_and_away_away():
             ]
         ),
     )
-    assert r.of("A").breaks == 1  # H H A
-    assert r.of("B").breaks == 1  # A A H
-    assert r.of("C").breaks == 0  # A H
-    assert r.of("D").breaks == 0  # H A
-    assert r.total == 2
+    assert r.breaks_of("A") == 1  # H H A
+    assert r.breaks_of("B") == 1  # A A H
+    assert r.breaks_of("C") == 0  # A H
+    assert r.breaks_of("D") == 0  # H A
+    assert r.total_breaks == 2
+    assert r.total == 0 and r.max == 0  # no rest penalty at all
+    assert r.to_dict()["total_breaks"] == 2
 
 
 def test_bye_week_breaks_no_chain():
@@ -187,7 +190,7 @@ def test_bye_week_breaks_no_chain():
     BYE gets no entry in the report."""
     s = make_season(n_teams=5)
     r = penalties(s, schedule([(1, "E", "A", D(8, 9)), (3, "E", "B", D(8, 30))]))
-    assert r.of("E").total == 0
+    assert r.of("E").total == 0 and r.breaks_of("E") == 0
     assert [t for t, _ in r.penalties] == ["A", "B", "C", "D", "E"]
 
 
@@ -195,18 +198,19 @@ def test_bye_week_breaks_no_chain():
 
 
 def test_report_totals_max_and_key():
-    """A: P^EU = 3 (Thu home → Fri), P^L = 1 (Mon → Fri), P^BR = 1 (home, home) → 5.
-    B: away Mon week 1, away Sat week 3 (not consecutive) → 0. C: away Fri week 2 → 0."""
+    """A: P^EU = 3 (Thu home → Fri), P^L = 1 (Mon → Fri) → P_A = 4; A is at home in
+    weeks 1 and 2 → 1 break, reported but not in P_A. B, C: one game each → 0."""
     s = make_season(europe=[("A", D(8, 14), "home")])
     r = penalties(
         s,
         schedule([(1, "A", "B", D(8, 11)), (2, "A", "C", D(8, 15))]),
     )
     a = r.of("A")
-    assert (a.eu, a.league, a.breaks, a.total) == (3, 1, 1, 5)
-    assert r.max == 5 and r.total == 5 and r.key() == (5, 5)
+    assert (a.eu, a.league, a.total) == (3, 1, 4)
+    assert r.breaks_of("A") == 1 and r.total_breaks == 1
+    assert r.max == 4 and r.total == 4 and r.key() == (4, 4)
     assert r.teams_with_penalty == ("A",)
-    assert r.to_dict()["teams"]["A"] == {"eu": 3, "league": 1, "breaks": 1, "total": 5}
+    assert r.to_dict()["teams"]["A"] == {"eu": 3, "league": 1, "total": 4, "breaks": 1}
 
 
 def test_parameters_change_the_penalty():
@@ -304,7 +308,7 @@ def test_unknown_team_raises():
 
 
 def test_template_fixture_breaks_match_template():
-    """Slot p → p-th team of synth-8 in the identity order: P^BR of every team equals the
+    """Slot p → p-th team of synth-8 in the identity order: the breaks of every team equal the
     template's slot breaks (n − 2 = 6 in total); one game per team and week, no clash."""
     s = load_season(Path(__file__).resolve().parents[1] / "seasons" / "synth-8" / "season.yaml")
     t = circle_template(s.n)
@@ -312,8 +316,8 @@ def test_template_fixture_breaks_match_template():
     games = tuple(Game(w, names[h], names[a]) for w, h, a in t.slot_games())
     days = [s.day_names[1]] * len(games)  # all on Saturday: only capacity can be violated
     r = penalties(s, Schedule.from_days(s, Fixture(games), days))
-    assert [r.of(x).breaks for x in names] == list(t.slot_breaks())
-    assert r.total >= s.n - 2
+    assert [r.breaks_of(x) for x in names] == list(t.slot_breaks())
+    assert r.total_breaks == s.n - 2
     assert {v.kind for v in r.violations} <= {
         "capacity",
         "big_spacing",

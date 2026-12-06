@@ -34,7 +34,9 @@ the gap between the surrounding weeks is long and produces no penalty.
 | r_B | 3 | minimum days from a league game to the next European game |
 | r_L | 5 | minimum days between two league games of the same team |
 | φ(k) | k(k+1)/2 | penalty for a rest that is k days short: φ(1)=1, φ(2)=3, φ(3)=6, … |
-| β | 1 | penalty per break |
+
+There is no break weight: breaks are counted and reported, but they are not a penalty
+(DECISIONS #26).
 
 A "gap" between two games is the difference of their dates in days. Two games of one team
 on the same date are never allowed (hard).
@@ -44,15 +46,26 @@ on the same date are never allowed (hard).
 For a dated schedule, the penalty of team i is
 
 ```
-P_i = P_i^EU + P_i^L + P_i^BR
+P_i = P_i^EU + P_i^L                                   (rest penalties only)
 
 P_i^EU = Σ_{league games of i on date t} Σ_{(e,v) ∈ E_i}  rest_EU(t, e, v)
            rest_EU(t, e, v) = φ(r_A^v − (t − e))   if 0 < t − e < r_A^v        (league after European)
                             = φ(r_B − (e − t))     if 0 < e − t < r_B          (league before European)
                             = 0                    otherwise
 P_i^L  = Σ_{j=1}^{|L_i|−1}  φ(max(0, r_L − (t_{i,(j+1)} − t_{i,(j)})))
-P_i^BR = β · #{w : i plays in w and w+1 and is at home in both or away in both}
 ```
+
+**Breaks (separate metric, not a penalty; DECISIONS #26):**
+
+```
+BR_i = #{w : i plays in w and w+1 and is at home in both or away in both}
+```
+
+BR_i is reported per team and in total (`FairnessReport.breaks`, `total_breaks`) but is
+not part of P_i, max_i P_i, Σ_i P_i or any Stage C objective: a break is not fatigue, and
+Stage C cannot change it (it is fixed by the draw). With a break weight in P_i the
+min–max pushed European penalties onto the two break-free teams. How breaks enter the
+draw design (round orders can increase them) is decided in step 6.
 
 Here t_{i,(1)} ≤ t_{i,(2)} ≤ … are the dates of the league games L_i of team i sorted
 **by date** (chronologically consecutive league games), not by week. For schedules built
@@ -62,8 +75,8 @@ game for i (a `BYE` week) only makes the gap longer (≥ 8 days, no penalty). Fo
 fixtures with postponed games the date order is the correct one (the postponed game is
 rest-relevant where it was actually played).
 
-Breaks stay defined on **consecutive weeks** (the home/away pattern of the fixture):
-P_i^BR counts weeks w with games of i in both w and w+1 and the same venue in both.
+Breaks are defined on **consecutive weeks** (the home/away pattern of the fixture):
+BR_i counts weeks w with games of i in both w and w+1 and the same venue in both.
 
 Penalties are computed from game **dates** only (plus the week of each game for breaks),
 so a real fixture is scored by the same function as a model schedule.
@@ -75,7 +88,8 @@ S_2 pair at home in one week, big-team spacing, city-group home cap. A game whos
 not a match day of its week (e.g. a postponed real game) is reported separately as
 `off_week`, which is information, not an error of the model.
 
-`fairness.penalties(season, schedule)` returns the vector (P_i) with its three components.
+`fairness.penalties(season, schedule)` returns the vector (P_i) with its two components
+and the breaks BR_i.
 It is the single definition of penalty: every model below reproduces it exactly and tests
 assert equality on solved instances. `BYE` has no penalty.
 
@@ -220,8 +234,8 @@ Two linearisations are implemented (ablation in the experiments):
 The weak form lets the LP relaxation set y = 1/K and z = 0 (bound 0 on league rest); the
 strong form is exact for integer y and gives a tighter LP bound.
 
-Breaks are fixed by the draw, so P_i^BR is a constant in Stage C
-(`fairness.fixture_breaks`, the same definition `penalties` uses).
+Breaks are fixed by the draw and are not a penalty (DECISIONS #26), so Stage C has no
+break term; they are reported with `fairness.fixture_breaks`.
 
 Before solving, every game must have an allowed day (C_d > 0 and no European game of
 either team on t(m,d)); otherwise the result is "infeasible" with the game and the reason
@@ -229,7 +243,7 @@ either team on t(m,d)); otherwise the result is "infeasible" with the game and t
 is reported with an explanation as well.
 
 ```
-P_i(y) = Σ_{m ∈ M_i, d} c^EU_{imd} y_{md} + Σ_{w,d,d'} ℓ(d,d') z_{i,w,d,d'} + P_i^BR
+P_i(y) = Σ_{m ∈ M_i, d} c^EU_{imd} y_{md} + Σ_{w,d,d'} ℓ(d,d') z_{i,w,d,d'}
 ```
 
 Objective, solved in two steps (lexicographic):
@@ -279,10 +293,12 @@ Derived: plays_{iwd} = Σ_j (x_{ijwd} + x_{jiwd}), home_{iw} = Σ_{j,d} x_{ijwd}
 Hard: every team plays once per week, every pair meets once, day capacity, big-team
 spacing, city home cap, S_2 pairs (home_{aw} + home_{bw} ≤ 1), S_3 stadium per day,
 European same-date ban. Penalties: European part linear in plays_{iwd}; league rest with
-the strong linearisation on plays; breaks
-br_{iw} ≥ home_{iw} + home_{i,w+1} − 1, br_{iw} ≥ 1 − home_{iw} − home_{i,w+1}.
-Same lexicographic objective as C1. Valid inequality Σ_{i,w} br_{iw} ≥ n − 2 (minimum
-breaks of a round robin with n even, de Werra 1981) lifts the LP bound on breaks.
+the strong linearisation on plays. Same lexicographic objective as C1 (rest penalties
+only). Breaks are reported, not optimised (DECISIONS #26); whether R1 keeps break
+variables br_{iw} ≥ home_{iw} + home_{i,w+1} − 1, br_{iw} ≥ 1 − home_{iw} − home_{i,w+1}
+(e.g. as a constraint "no more breaks than the draw") and the valid inequality
+Σ_{i,w} br_{iw} ≥ n − 2 (de Werra 1981) is decided in step 8, together with the break
+handling of the draw design (step 6).
 
 R1 is large (n = 18: ≈ 20,000 binaries) and solved under a time limit with a warm start
 from the best D3/C1 schedule. It is a reference that measures the **price of the draw**,
@@ -299,8 +315,9 @@ not a production method.
 
 ## 11. Problem class (for the paper)
 
-Stage A: pure 0-1 ILP (feasibility with a linear tie-break). Stage A': combinatorial
+Stage A: pure 0-1 ILP (feasibility; random linear objective per draw). Stage A': combinatorial
 optimisation over permutations with a stochastic objective → metaheuristic (SA).
 Stage C, reschedule, R1: mixed 0-1 linear programs with a min–max (bottleneck) objective,
 solved lexicographically by branch and bound (CBC). The fairness criterion keeps all
-models linear; a variance-based criterion would make them MIQPs.
+models linear; a variance-based criterion would make them MIQPs. Breaks are a separate
+reported metric, not part of the objective (DECISIONS #26).

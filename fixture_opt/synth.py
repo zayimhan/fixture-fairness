@@ -22,7 +22,11 @@ Structure of a generated season:
 * European teams: `europe_big` big teams and the rest drawn from the other teams; each
   competition has `europe_games` match days in the midweeks between two league weeks
   (never across an international break), on the competition's weekdays, alternating
-  home and away.
+  home and away;
+* qualifiers (`qualifier_weeks` = q > 0): the first q such midweeks are reserved for
+  qualifiers, every European team plays one game in each (competition weekdays,
+  alternating venues), and the competition rounds are drawn from the later midweeks.
+  With q = 0 the generator is unchanged (synth-18 stays byte-identical).
 """
 
 from __future__ import annotations
@@ -56,11 +60,27 @@ class SynthParams:
     match_days: tuple[tuple[str, int], ...] = (("Fri", 1), ("Sat", 4), ("Sun", 4), ("Mon", 2))
     start: dt.date = dt.date(2025, 8, 8)  # a Friday
     intl_breaks_after: tuple[int, ...] = (4, 8, 12)  # 1-based weeks followed by a break
+    qualifier_weeks: int = 0  # first midweeks with qualifiers for every European team
     seed: int = 0
 
 
 PRESETS: dict[str, SynthParams] = {
+    # "easy" season: rest penalties are rare, C1 reaches a low max_i P_i in every draw
     "synth-18": SynthParams(name="synth-18", seed=1),
+    # stress season (step 4b): 7 European teams (4 big), 4 qualifier midweeks, UCL always
+    # on Tuesday (short rest before it after a Sunday/Monday game), UEL/UECL on Thursday
+    # (Thursday away → Monday is the only full-rest day), and capacities without slack
+    # (Fri 2, Sat 3, Sun 3, Mon 1 = 9 games = n/2): rest penalties are frequent, max_i P_i
+    # under C1 varies between draws, so the draw design (step 6) has a signal
+    "synth-18-hard": SynthParams(
+        name="synth-18-hard",
+        competitions=("UCL", "UCL", "UEL", "UEL", "UECL", "UECL", "UEL"),
+        europe_big=4,
+        competition_days=(("UCL", ("Tue",)), ("UEL", ("Thu",)), ("UECL", ("Thu",))),
+        match_days=(("Fri", 2), ("Sat", 3), ("Sun", 3), ("Mon", 1)),
+        qualifier_weeks=4,
+        seed=1,
+    ),
     "synth-8": SynthParams(
         name="synth-8",
         n_teams=8,
@@ -132,30 +152,66 @@ def _europe(
     weekdays = dict(p.competition_days)
     # dict.fromkeys keeps first-appearance order; a set's order changes between processes
     # (string hashing is randomised), which would make the same seed give another season
+    main_gaps = gaps[p.qualifier_weeks :]
     rounds = {
-        c: sorted(rng.sample(gaps, min(p.europe_games, len(gaps))))
+        c: sorted(rng.sample(main_gaps, min(p.europe_games, len(main_gaps))))
         for c in dict.fromkeys(p.competitions)
     }
     games = []
     for team, comp in zip(teams, p.competitions, strict=False):
         venue = rng.choice(("home", "away"))
         for j, w in enumerate(rounds[comp]):
-            day = rng.choice(weekdays[comp])
-            after_last = weeks[w] + dt.timedelta(days=span + 1)
-            date = after_last + dt.timedelta(days=(WEEKDAYS.index(day) - after_last.weekday()) % 7)
-            if date >= weeks[w + 1]:
-                continue
-            games.append(
-                {
-                    "team": team,
-                    "date": date,
-                    "venue": venue,
-                    "competition": comp,
-                    "opponent": f"{comp} opponent {j + 1}",
-                }
+            game = _midweek_game(
+                team,
+                comp,
+                f"{comp} opponent {j + 1}",
+                venue,
+                w,
+                weeks,
+                span,
+                rng.choice(weekdays[comp]),
             )
+            if game is None:
+                continue
+            games.append(game)
             venue = "away" if venue == "home" else "home"
+    # qualifiers last, so that q = 0 consumes exactly the random numbers of before
+    for team, comp in zip(teams, p.competitions, strict=False):
+        venue = rng.choice(("home", "away"))
+        for j, w in enumerate(gaps[: p.qualifier_weeks]):
+            game = _midweek_game(
+                team,
+                comp,
+                f"{comp} qualifier {j + 1}",
+                venue,
+                w,
+                weeks,
+                span,
+                rng.choice(weekdays[comp]),
+            )
+            if game is not None:
+                games.append(game)
+                venue = "away" if venue == "home" else "home"
     return sorted(games, key=lambda g: (g["date"], g["team"]))
+
+
+def _midweek_game(
+    team: str,
+    comp: str,
+    opponent: str,
+    venue: str,
+    w: int,
+    weeks: list[dt.date],
+    span: int,
+    day: str,
+) -> dict | None:
+    """European game on the first `day` after the last match day of week w (None if it
+    would fall into week w + 1)."""
+    after_last = weeks[w] + dt.timedelta(days=span + 1)
+    date = after_last + dt.timedelta(days=(WEEKDAYS.index(day) - after_last.weekday()) % 7)
+    if date >= weeks[w + 1]:
+        return None
+    return {"team": team, "date": date, "venue": venue, "competition": comp, "opponent": opponent}
 
 
 def make_season(params: SynthParams) -> Season:
