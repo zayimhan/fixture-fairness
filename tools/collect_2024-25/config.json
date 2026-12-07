@@ -1,0 +1,66 @@
+{
+  "season": "2024-25",
+  "tff_page": 1730,
+  "weeks": 19,
+  "n_teams": 19,
+  "uefa_season_year": 2025,
+  "league_window": [
+    "2024-08-01",
+    "2025-02-28"
+  ],
+  "europe_window": [
+    "2024-07-01",
+    "2025-02-28"
+  ],
+  "names": {
+    "tff": {
+      "3604": "Galatasaray",
+      "3592": "Fenerbahçe",
+      "3590": "Beşiktaş",
+      "3596": "Trabzonspor",
+      "3665": "Başakşehir",
+      "39": "Kasımpaşa",
+      "3610": "Eyüpspor",
+      "3597": "Samsunspor",
+      "3688": "Göztepe",
+      "3672": "Gaziantep FK",
+      "3631": "Rizespor",
+      "51": "Alanyaspor",
+      "52": "Antalyaspor",
+      "72": "Kayserispor",
+      "3600": "Konyaspor",
+      "74": "Sivasspor",
+      "3603": "Adana Demirspor",
+      "121": "Hatayspor",
+      "4824": "Bodrum FK"
+    },
+    "espn": {
+      "Galatasaray": "Galatasaray",
+      "Fenerbahce": "Fenerbahçe",
+      "Besiktas": "Beşiktaş",
+      "Trabzonspor": "Trabzonspor",
+      "Istanbul Basaksehir": "Başakşehir",
+      "Kasimpasa": "Kasımpaşa",
+      "Eyupspor": "Eyüpspor",
+      "Samsunspor": "Samsunspor",
+      "Goztepe": "Göztepe",
+      "Gaziantep FK": "Gaziantep FK",
+      "Caykur Rizespor": "Rizespor",
+      "Alanyaspor": "Alanyaspor",
+      "Antalyaspor": "Antalyaspor",
+      "Kayserispor": "Kayserispor",
+      "Konyaspor": "Konyaspor",
+      "Sivasspor": "Sivasspor",
+      "Adana Demirspor": "Adana Demirspor",
+      "Hatayspor": "Hatayspor",
+      "Bodrum FK": "Bodrum FK"
+    },
+    "uefa": {
+      "Galatasaray": "Galatasaray",
+      "Fenerbahçe": "Fenerbahçe",
+      "Beşiktaş": "Beşiktaş",
+      "Trabzonspor": "Trabzonspor",
+      "Başakşehir": "Başakşehir"
+    }
+  }
+}

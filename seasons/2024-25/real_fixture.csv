@@ -1,0 +1,172 @@
+week,date,home,away
+1,2024-08-09,Galatasaray,Hatayspor
+1,2024-08-10,Antalyaspor,Göztepe
+1,2024-08-10,Fenerbahçe,Adana Demirspor
+1,2024-08-10,Kasımpaşa,Konyaspor
+1,2024-08-11,Alanyaspor,Eyüpspor
+1,2024-08-11,Samsunspor,Beşiktaş
+1,2024-08-11,Sivasspor,Trabzonspor
+1,2024-08-12,Bodrum FK,Gaziantep FK
+1,2024-08-12,Rizespor,Başakşehir
+2,2024-08-16,Konyaspor,Galatasaray
+2,2024-08-17,Adana Demirspor,Rizespor
+2,2024-08-17,Göztepe,Fenerbahçe
+2,2024-08-17,Kayserispor,Sivasspor
+2,2024-08-18,Başakşehir,Alanyaspor
+2,2024-08-18,Beşiktaş,Antalyaspor
+2,2024-08-18,Gaziantep FK,Samsunspor
+2,2024-08-19,Eyüpspor,Bodrum FK
+2,2024-08-19,Hatayspor,Kasımpaşa
+3,2024-08-23,Alanyaspor,Göztepe
+3,2024-08-24,Bodrum FK,Konyaspor
+3,2024-08-24,Sivasspor,Eyüpspor
+3,2024-08-25,Antalyaspor,Hatayspor
+3,2024-08-25,Kasımpaşa,Adana Demirspor
+3,2024-08-25,Rizespor,Fenerbahçe
+3,2024-09-17,Galatasaray,Gaziantep FK
+3,2024-09-18,Samsunspor,Başakşehir
+3,2024-09-19,Trabzonspor,Kayserispor
+4,2024-08-30,Fenerbahçe,Alanyaspor
+4,2024-08-31,Adana Demirspor,Galatasaray
+4,2024-08-31,Göztepe,Bodrum FK
+4,2024-08-31,Konyaspor,Kayserispor
+4,2024-08-31,Rizespor,Kasımpaşa
+4,2024-09-01,Başakşehir,Antalyaspor
+4,2024-09-01,Beşiktaş,Sivasspor
+4,2024-09-01,Eyüpspor,Trabzonspor
+4,2024-09-01,Hatayspor,Samsunspor
+5,2024-09-14,Bodrum FK,Başakşehir
+5,2024-09-14,Galatasaray,Rizespor
+5,2024-09-14,Samsunspor,Konyaspor
+5,2024-09-14,Sivasspor,Gaziantep FK
+5,2024-09-15,Alanyaspor,Hatayspor
+5,2024-09-15,Kasımpaşa,Fenerbahçe
+5,2024-09-15,Kayserispor,Eyüpspor
+5,2024-09-15,Trabzonspor,Beşiktaş
+5,2024-09-16,Antalyaspor,Adana Demirspor
+6,2024-09-20,Hatayspor,Bodrum FK
+6,2024-09-21,Fenerbahçe,Galatasaray
+6,2024-09-21,Konyaspor,Sivasspor
+6,2024-09-22,Adana Demirspor,Alanyaspor
+6,2024-09-22,Beşiktaş,Eyüpspor
+6,2024-09-22,Kasımpaşa,Antalyaspor
+6,2024-09-22,Rizespor,Samsunspor
+6,2024-09-23,Gaziantep FK,Trabzonspor
+6,2024-09-23,Göztepe,Kayserispor
+7,2024-09-27,Sivasspor,Başakşehir
+7,2024-09-28,Alanyaspor,Rizespor
+7,2024-09-28,Galatasaray,Kasımpaşa
+7,2024-09-28,Samsunspor,Göztepe
+7,2024-09-29,Antalyaspor,Fenerbahçe
+7,2024-09-29,Bodrum FK,Adana Demirspor
+7,2024-09-29,Eyüpspor,Gaziantep FK
+7,2024-09-29,Trabzonspor,Konyaspor
+7,2024-09-30,Kayserispor,Beşiktaş
+8,2024-10-04,Rizespor,Antalyaspor
+8,2024-10-05,Başakşehir,Kayserispor
+8,2024-10-05,Göztepe,Sivasspor
+8,2024-10-05,Hatayspor,Trabzonspor
+8,2024-10-05,Kasımpaşa,Bodrum FK
+8,2024-10-06,Adana Demirspor,Samsunspor
+8,2024-10-06,Galatasaray,Alanyaspor
+8,2024-10-06,Gaziantep FK,Beşiktaş
+8,2024-10-06,Konyaspor,Eyüpspor
+9,2024-10-19,Antalyaspor,Galatasaray
+9,2024-10-19,Eyüpspor,Göztepe
+9,2024-10-19,Kayserispor,Gaziantep FK
+9,2024-10-19,Trabzonspor,Başakşehir
+9,2024-10-20,Alanyaspor,Kasımpaşa
+9,2024-10-20,Beşiktaş,Konyaspor
+9,2024-10-20,Samsunspor,Fenerbahçe
+9,2024-10-20,Sivasspor,Hatayspor
+9,2024-10-21,Bodrum FK,Rizespor
+10,2024-10-25,Adana Demirspor,Sivasspor
+10,2024-10-26,Göztepe,Trabzonspor
+10,2024-10-26,Hatayspor,Kayserispor
+10,2024-10-26,Kasımpaşa,Samsunspor
+10,2024-10-27,Alanyaspor,Antalyaspor
+10,2024-10-27,Fenerbahçe,Bodrum FK
+10,2024-10-27,Gaziantep FK,Konyaspor
+10,2024-10-28,Başakşehir,Eyüpspor
+10,2024-10-28,Galatasaray,Beşiktaş
+11,2024-11-01,Gaziantep FK,Göztepe
+11,2024-11-02,Beşiktaş,Kasımpaşa
+11,2024-11-02,Kayserispor,Adana Demirspor
+11,2024-11-02,Sivasspor,Rizespor
+11,2024-11-03,Bodrum FK,Alanyaspor
+11,2024-11-03,Eyüpspor,Hatayspor
+11,2024-11-03,Konyaspor,Başakşehir
+11,2024-11-03,Trabzonspor,Fenerbahçe
+11,2024-11-04,Samsunspor,Antalyaspor
+12,2024-11-08,Kasımpaşa,Kayserispor
+12,2024-11-09,Adana Demirspor,Eyüpspor
+12,2024-11-09,Antalyaspor,Bodrum FK
+12,2024-11-09,Hatayspor,Gaziantep FK
+12,2024-11-09,Rizespor,Trabzonspor
+12,2024-11-10,Başakşehir,Beşiktaş
+12,2024-11-10,Fenerbahçe,Sivasspor
+12,2024-11-10,Galatasaray,Samsunspor
+12,2024-11-10,Göztepe,Konyaspor
+13,2024-11-23,Bodrum FK,Galatasaray
+13,2024-11-23,Eyüpspor,Rizespor
+13,2024-11-23,Gaziantep FK,Başakşehir
+13,2024-11-23,Kayserispor,Fenerbahçe
+13,2024-11-24,Beşiktaş,Göztepe
+13,2024-11-24,Konyaspor,Hatayspor
+13,2024-11-24,Samsunspor,Alanyaspor
+13,2024-11-24,Sivasspor,Kasımpaşa
+13,2024-11-25,Trabzonspor,Adana Demirspor
+14,2024-11-29,Antalyaspor,Sivasspor
+14,2024-11-30,Adana Demirspor,Konyaspor
+14,2024-11-30,Alanyaspor,Trabzonspor
+14,2024-11-30,Başakşehir,Göztepe
+14,2024-11-30,Samsunspor,Bodrum FK
+14,2024-12-01,Galatasaray,Eyüpspor
+14,2024-12-01,Rizespor,Kayserispor
+14,2024-12-02,Fenerbahçe,Gaziantep FK
+14,2024-12-02,Hatayspor,Beşiktaş
+15,2024-12-06,Trabzonspor,Kasımpaşa
+15,2024-12-07,Beşiktaş,Fenerbahçe
+15,2024-12-07,Göztepe,Adana Demirspor
+15,2024-12-07,Konyaspor,Antalyaspor
+15,2024-12-08,Başakşehir,Hatayspor
+15,2024-12-08,Eyüpspor,Samsunspor
+15,2024-12-08,Kayserispor,Alanyaspor
+15,2024-12-08,Sivasspor,Galatasaray
+15,2024-12-09,Gaziantep FK,Rizespor
+16,2024-12-13,Bodrum FK,Sivasspor
+16,2024-12-13,Kasımpaşa,Eyüpspor
+16,2024-12-14,Alanyaspor,Gaziantep FK
+16,2024-12-14,Rizespor,Konyaspor
+16,2024-12-15,Antalyaspor,Kayserispor
+16,2024-12-15,Fenerbahçe,Başakşehir
+16,2024-12-15,Hatayspor,Göztepe
+16,2024-12-16,Adana Demirspor,Beşiktaş
+16,2024-12-16,Galatasaray,Trabzonspor
+17,2024-12-20,Eyüpspor,Fenerbahçe
+17,2024-12-21,Beşiktaş,Alanyaspor
+17,2024-12-21,Sivasspor,Samsunspor
+17,2024-12-22,Gaziantep FK,Antalyaspor
+17,2024-12-22,Göztepe,Rizespor
+17,2024-12-22,Kayserispor,Galatasaray
+17,2024-12-22,Trabzonspor,Bodrum FK
+17,2024-12-23,Başakşehir,Kasımpaşa
+17,2024-12-23,Hatayspor,Adana Demirspor
+18,2025-01-03,Alanyaspor,Konyaspor
+18,2025-01-03,Rizespor,Beşiktaş
+18,2025-01-04,Adana Demirspor,Başakşehir
+18,2025-01-04,Antalyaspor,Eyüpspor
+18,2025-01-04,Galatasaray,Göztepe
+18,2025-01-04,Samsunspor,Trabzonspor
+18,2025-01-05,Bodrum FK,Kayserispor
+18,2025-01-05,Fenerbahçe,Hatayspor
+18,2025-01-05,Kasımpaşa,Gaziantep FK
+19,2025-01-11,Beşiktaş,Bodrum FK
+19,2025-01-11,Hatayspor,Rizespor
+19,2025-01-11,Kayserispor,Samsunspor
+19,2025-01-12,Başakşehir,Galatasaray
+19,2025-01-12,Gaziantep FK,Adana Demirspor
+19,2025-01-12,Sivasspor,Alanyaspor
+19,2025-01-12,Trabzonspor,Antalyaspor
+19,2025-01-13,Göztepe,Kasımpaşa
+19,2025-01-13,Konyaspor,Fenerbahçe

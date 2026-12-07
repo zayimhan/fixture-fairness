@@ -1,0 +1,154 @@
+week,date,home,away
+1,2025-08-08,Gaziantep FK,Galatasaray
+1,2025-08-09,Antalyaspor,Kasımpaşa
+1,2025-08-09,Samsunspor,Gençlerbirliği
+1,2025-08-10,Eyüpspor,Konyaspor
+1,2025-08-10,Rizespor,Göztepe
+1,2025-08-11,Trabzonspor,Kocaelispor
+1,2025-09-17,Fenerbahçe,Alanyaspor
+1,2025-09-17,Karagümrük,Başakşehir
+1,2025-09-24,Kayserispor,Beşiktaş
+2,2025-08-15,Galatasaray,Karagümrük
+2,2025-08-16,Alanyaspor,Rizespor
+2,2025-08-16,Göztepe,Fenerbahçe
+2,2025-08-16,Kocaelispor,Samsunspor
+2,2025-08-17,Başakşehir,Kayserispor
+2,2025-08-17,Beşiktaş,Eyüpspor
+2,2025-08-17,Gençlerbirliği,Antalyaspor
+2,2025-08-17,Konyaspor,Gaziantep FK
+2,2025-08-18,Kasımpaşa,Trabzonspor
+3,2025-08-22,Karagümrük,Göztepe
+3,2025-08-23,Fenerbahçe,Kocaelispor
+3,2025-08-23,Gaziantep FK,Gençlerbirliği
+3,2025-08-24,Kayserispor,Galatasaray
+3,2025-08-24,Trabzonspor,Antalyaspor
+3,2025-08-25,Eyüpspor,Alanyaspor
+3,2025-09-17,Samsunspor,Kasımpaşa
+3,2025-10-22,Konyaspor,Beşiktaş
+3,2025-10-22,Rizespor,Başakşehir
+4,2025-08-29,Göztepe,Konyaspor
+4,2025-08-30,Antalyaspor,Karagümrük
+4,2025-08-30,Galatasaray,Rizespor
+4,2025-08-30,Kasımpaşa,Gaziantep FK
+4,2025-08-30,Kocaelispor,Kayserispor
+4,2025-08-31,Alanyaspor,Beşiktaş
+4,2025-08-31,Başakşehir,Eyüpspor
+4,2025-08-31,Gençlerbirliği,Fenerbahçe
+4,2025-08-31,Trabzonspor,Samsunspor
+5,2025-09-13,Beşiktaş,Başakşehir
+5,2025-09-13,Eyüpspor,Galatasaray
+5,2025-09-13,Karagümrük,Kasımpaşa
+5,2025-09-13,Konyaspor,Alanyaspor
+5,2025-09-13,Samsunspor,Antalyaspor
+5,2025-09-14,Fenerbahçe,Trabzonspor
+5,2025-09-14,Gaziantep FK,Kocaelispor
+5,2025-09-14,Kayserispor,Göztepe
+5,2025-09-15,Rizespor,Gençlerbirliği
+6,2025-09-19,Göztepe,Beşiktaş
+6,2025-09-20,Antalyaspor,Kayserispor
+6,2025-09-20,Gençlerbirliği,Eyüpspor
+6,2025-09-20,Trabzonspor,Gaziantep FK
+6,2025-09-21,Başakşehir,Alanyaspor
+6,2025-09-21,Kasımpaşa,Fenerbahçe
+6,2025-09-21,Kocaelispor,Rizespor
+6,2025-09-21,Samsunspor,Karagümrük
+6,2025-09-22,Galatasaray,Konyaspor
+7,2025-09-26,Alanyaspor,Galatasaray
+7,2025-09-27,Eyüpspor,Göztepe
+7,2025-09-27,Gaziantep FK,Samsunspor
+7,2025-09-27,Karagümrük,Trabzonspor
+7,2025-09-28,Fenerbahçe,Antalyaspor
+7,2025-09-28,Kayserispor,Gençlerbirliği
+7,2025-09-28,Konyaspor,Başakşehir
+7,2025-09-28,Rizespor,Kasımpaşa
+7,2025-09-29,Beşiktaş,Kocaelispor
+8,2025-10-03,Antalyaspor,Rizespor
+8,2025-10-03,Trabzonspor,Kayserispor
+8,2025-10-04,Galatasaray,Beşiktaş
+8,2025-10-04,Gençlerbirliği,Alanyaspor
+8,2025-10-04,Kocaelispor,Eyüpspor
+8,2025-10-05,Göztepe,Başakşehir
+8,2025-10-05,Karagümrük,Gaziantep FK
+8,2025-10-05,Kasımpaşa,Konyaspor
+8,2025-10-05,Samsunspor,Fenerbahçe
+9,2025-10-18,Başakşehir,Galatasaray
+9,2025-10-18,Beşiktaş,Gençlerbirliği
+9,2025-10-18,Konyaspor,Kocaelispor
+9,2025-10-18,Rizespor,Trabzonspor
+9,2025-10-19,Alanyaspor,Göztepe
+9,2025-10-19,Fenerbahçe,Karagümrük
+9,2025-10-19,Gaziantep FK,Antalyaspor
+9,2025-10-19,Kayserispor,Samsunspor
+9,2025-10-20,Eyüpspor,Kasımpaşa
+10,2025-10-24,Karagümrük,Kayserispor
+10,2025-10-25,Kocaelispor,Alanyaspor
+10,2025-10-25,Trabzonspor,Eyüpspor
+10,2025-10-26,Antalyaspor,Başakşehir
+10,2025-10-26,Galatasaray,Göztepe
+10,2025-10-26,Gençlerbirliği,Konyaspor
+10,2025-10-26,Kasımpaşa,Beşiktaş
+10,2025-10-27,Gaziantep FK,Fenerbahçe
+10,2025-10-27,Samsunspor,Rizespor
+11,2025-10-31,Başakşehir,Kocaelispor
+11,2025-11-01,Galatasaray,Trabzonspor
+11,2025-11-01,Göztepe,Gençlerbirliği
+11,2025-11-02,Beşiktaş,Fenerbahçe
+11,2025-11-02,Kayserispor,Kasımpaşa
+11,2025-11-02,Konyaspor,Samsunspor
+11,2025-11-03,Alanyaspor,Gaziantep FK
+11,2025-11-03,Eyüpspor,Antalyaspor
+11,2025-11-03,Rizespor,Karagümrük
+12,2025-11-07,Gençlerbirliği,Başakşehir
+12,2025-11-08,Antalyaspor,Beşiktaş
+12,2025-11-08,Gaziantep FK,Rizespor
+12,2025-11-08,Kasımpaşa,Göztepe
+12,2025-11-08,Trabzonspor,Alanyaspor
+12,2025-11-09,Fenerbahçe,Kayserispor
+12,2025-11-09,Karagümrük,Konyaspor
+12,2025-11-09,Kocaelispor,Galatasaray
+12,2025-11-09,Samsunspor,Eyüpspor
+13,2025-11-22,Eyüpspor,Karagümrük
+13,2025-11-22,Galatasaray,Gençlerbirliği
+13,2025-11-22,Kayserispor,Gaziantep FK
+13,2025-11-23,Alanyaspor,Kasımpaşa
+13,2025-11-23,Beşiktaş,Samsunspor
+13,2025-11-23,Göztepe,Kocaelispor
+13,2025-11-23,Rizespor,Fenerbahçe
+13,2025-11-24,Başakşehir,Trabzonspor
+13,2025-11-24,Konyaspor,Antalyaspor
+14,2025-11-28,Kocaelispor,Gençlerbirliği
+14,2025-11-29,Gaziantep FK,Eyüpspor
+14,2025-11-29,Kasımpaşa,Başakşehir
+14,2025-11-29,Rizespor,Kayserispor
+14,2025-11-29,Trabzonspor,Konyaspor
+14,2025-11-30,Antalyaspor,Göztepe
+14,2025-11-30,Karagümrük,Beşiktaş
+14,2025-12-01,Fenerbahçe,Galatasaray
+14,2025-12-01,Samsunspor,Alanyaspor
+15,2025-12-05,Galatasaray,Samsunspor
+15,2025-12-06,Başakşehir,Fenerbahçe
+15,2025-12-06,Eyüpspor,Kayserispor
+15,2025-12-06,Konyaspor,Rizespor
+15,2025-12-07,Gençlerbirliği,Karagümrük
+15,2025-12-07,Göztepe,Trabzonspor
+15,2025-12-07,Kocaelispor,Kasımpaşa
+15,2025-12-08,Alanyaspor,Antalyaspor
+15,2025-12-08,Beşiktaş,Gaziantep FK
+16,2025-12-12,Kasımpaşa,Gençlerbirliği
+16,2025-12-13,Antalyaspor,Galatasaray
+16,2025-12-13,Kayserispor,Alanyaspor
+16,2025-12-13,Rizespor,Eyüpspor
+16,2025-12-14,Gaziantep FK,Göztepe
+16,2025-12-14,Karagümrük,Kocaelispor
+16,2025-12-14,Samsunspor,Başakşehir
+16,2025-12-14,Trabzonspor,Beşiktaş
+16,2025-12-15,Fenerbahçe,Konyaspor
+17,2025-12-19,Kocaelispor,Antalyaspor
+17,2025-12-20,Beşiktaş,Rizespor
+17,2025-12-20,Eyüpspor,Fenerbahçe
+17,2025-12-20,Konyaspor,Kayserispor
+17,2025-12-21,Alanyaspor,Karagümrük
+17,2025-12-21,Galatasaray,Kasımpaşa
+17,2025-12-21,Göztepe,Samsunspor
+17,2025-12-22,Başakşehir,Gaziantep FK
+17,2025-12-22,Gençlerbirliği,Trabzonspor

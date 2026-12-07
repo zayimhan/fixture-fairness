@@ -1,0 +1,64 @@
+{
+  "season": "2025-26",
+  "tff_page": 1768,
+  "weeks": 17,
+  "n_teams": 18,
+  "uefa_season_year": 2026,
+  "league_window": [
+    "2025-08-01",
+    "2026-01-31"
+  ],
+  "europe_window": [
+    "2025-07-01",
+    "2026-01-31"
+  ],
+  "names": {
+    "tff": {
+      "3604": "Galatasaray",
+      "3592": "Fenerbahçe",
+      "3590": "Beşiktaş",
+      "3596": "Trabzonspor",
+      "3665": "Başakşehir",
+      "39": "Kasımpaşa",
+      "3610": "Eyüpspor",
+      "3611": "Karagümrük",
+      "3597": "Samsunspor",
+      "3688": "Göztepe",
+      "3672": "Gaziantep FK",
+      "3631": "Rizespor",
+      "51": "Alanyaspor",
+      "52": "Antalyaspor",
+      "72": "Kayserispor",
+      "3600": "Konyaspor",
+      "3606": "Gençlerbirliği",
+      "132": "Kocaelispor"
+    },
+    "espn": {
+      "Galatasaray": "Galatasaray",
+      "Fenerbahce": "Fenerbahçe",
+      "Besiktas": "Beşiktaş",
+      "Trabzonspor": "Trabzonspor",
+      "Istanbul Basaksehir": "Başakşehir",
+      "Kasimpasa": "Kasımpaşa",
+      "Eyupspor": "Eyüpspor",
+      "Fatih Karagümrük": "Karagümrük",
+      "Samsunspor": "Samsunspor",
+      "Goztepe": "Göztepe",
+      "Gaziantep FK": "Gaziantep FK",
+      "Caykur Rizespor": "Rizespor",
+      "Alanyaspor": "Alanyaspor",
+      "Antalyaspor": "Antalyaspor",
+      "Kayserispor": "Kayserispor",
+      "Konyaspor": "Konyaspor",
+      "Genclerbirligi": "Gençlerbirliği",
+      "Kocaelispor": "Kocaelispor"
+    },
+    "uefa": {
+      "Galatasaray": "Galatasaray",
+      "Fenerbahçe": "Fenerbahçe",
+      "Beşiktaş": "Beşiktaş",
+      "Başakşehir": "Başakşehir",
+      "Samsunspor": "Samsunspor"
+    }
+  }
+}
