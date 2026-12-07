@@ -6,8 +6,8 @@ Applications (Akdeniz University).
 
 The tool keeps the random draw. It guarantees user-defined hard rules for every draw
 outcome, then assigns match days so that penalty points (short rest around European
-games and between league games, breaks) are distributed as fairly as possible across
-teams. When a European date changes, it re-optimises the remaining match days while
+games and between league games) are distributed as fairly as possible across
+teams; breaks (two home or two away games in a row) are reported separately. When a European date changes, it re-optimises the remaining match days while
 changing as few published days as possible.
 
 Nothing in the code is specific to a league or season: a season is one input file.
@@ -33,7 +33,37 @@ python -m pytest -q
 python -m ruff check .
 ```
 
-Run instructions are added in step 5 of `docs/PLAN.md`.
+The slow tests (thousands of draws, LP bounds) run with `python -m pytest -q -m slow`.
+
+## Run
+
+Check a season file (prints every error and warning; exit code 1 on errors):
+
+```bash
+python -m fixture_opt.cli validate seasons/synth-18/season.yaml
+```
+
+Plan one draw: draw design (Stage A) → draw `--seed` k (Stage B) → match days (Stage C):
+
+```bash
+python -m fixture_opt.cli plan seasons/synth-18-hard/season.yaml --design D2 --seed 1
+python -m fixture_opt.cli plan seasons/synth-18-hard/season.yaml --method C0 --json plan.json
+```
+
+Options: `--design D0|D1|D2` (default D2; D3 comes with step 6), `--seed k`,
+`--method C0|C1|C1-sum` (greedy, lexicographic min-max then sum, sum only; default C1),
+`--linearisation weak|strong` (default weak), `--time-limit` seconds per solver step,
+`--json PATH` (`-` = standard output) writes the full result.
+
+The output lists the fixture week by week with the day and date of every game, then a
+per-team table: P^EU (short rest around European games), P^L (short rest between league
+games), P = P^EU + P^L, and the number of breaks in a separate column (not part of P).
+Below it: max_i P_i, sum_i P_i, total breaks, hard-rule violations and the solver status.
+If the draw design is infeasible, the message says which rule to relax (e.g. "cap 3 is too
+small, 4 would work"). Exit codes: 0 plan found, 1 invalid season file, 2 no plan.
+
+From Python, use `fixture_opt.api` (`plan`, `design_draw`, `run_draw`, `assign_days`,
+`evaluate`; see `docs/ARCHITECTURE.md` §3).
 
 ## AI usage
 

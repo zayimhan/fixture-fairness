@@ -88,18 +88,22 @@ keyword arguments; existing ones do not change without updating this document.
 ```python
 load_season(path) -> Season                        # raises InputError(issues)
 validate(raw: dict) -> list[Issue]                 # for the UI: check before saving
+validate_file(path) -> list[Issue]                 # also reports unreadable / bad YAML
 
-design_draw(season, design="D2", seed=0, sa_options=None) -> DrawDesign
-    # D0 | D1 | D2 | D3; contains rules, round order, classes, Stage A feasibility
-    # (solve info); the slot layout itself is drawn per draw (DECISIONS #25)
+design_draw(season, design="D2", seed=0, sa_options=None, order=None) -> DrawDesign
+    # D0 | D1 | D2 (D3 from step 6); contains rules, round order, classes, Stage A
+    # feasibility (solve info); the slot layout itself is drawn per draw (DECISIONS #25)
 run_draw(season, design, draw_seed) -> Fixture     # random layout (Stage A) + lottery (Stage B)
-assign_days(season, fixture, method="C1", linearisation="strong",
-            time_limit=60) -> Schedule              # C0 | C1 | C1-sum
+assign_days(season, fixture, method="C1", linearisation="weak",
+            time_limit=60) -> DayAssignment         # C0 | C1 | C1-sum; .schedule, z_star,
+                                                   # total, steps (solve info), feasible/reason
 evaluate(season, schedule) -> FairnessReport       # per-team P_i and components,
-                                                   # max, total, hard-rule checks
+                                                   # max, total, breaks, hard-rule checks
 reschedule(season_new, published: Schedule, last_played_week,
            max_changes=None) -> RescheduleResult   # new schedule + list of moved games
-plan(season, design="D3", draw_seed=0, method="C1") -> PlanResult   # A -> B -> C in one call
+plan(season, design="D2", draw_seed=0, method="C1", linearisation="weak",
+     time_limit=60) -> PlanResult                  # A -> B -> C in one call; ok, message,
+                                                   # fixture, assignment, report, diagnosis
 solve_reference(season, time_limit=600, warm_start=None) -> Schedule  # R1
 score_fixture(season, rows) -> FairnessReport     # real fixture (week,date,home,away)
 ```
