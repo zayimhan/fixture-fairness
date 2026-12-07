@@ -15,11 +15,15 @@ i (the previous game is in an earlier week, so its day is already fixed).
   max(A_h, A_a) first (A_i = penalty of team i from the games placed so far); the day
   that minimises max(A_h + a_h, A_a + a_a), then a_h + a_a, then the earliest day.
 
+Postponed games (season file) have their fixed date as the only day; they use no
+capacity and are placed in date order, after the week that precedes their date.
+
 No method proves anything about max_i P_i; they are the baselines C1 is compared with.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import time
 from collections import Counter
 
@@ -78,8 +82,28 @@ def greedy_days(data: DayData, method: str = "C0") -> tuple[list[int], list[str]
             out.append(cost)
         return out[0], out[1]
 
+    K = len(data.day_names)  # day index of a postponed game's fixed date
+    postponed = sorted(
+        (m for m in range(len(games)) if data.allowed[m] and data.allowed[m][0] >= K),
+        key=lambda m: data.dates[m][K],
+    )
+    postponed_set = set(postponed)
+
+    def place_fixed(m: int, d: int) -> None:
+        ah, aa = added(m, d)
+        acc[games[m].home] += ah
+        acc[games[m].away] += aa
+        choice[m] = d
+
+    def place_postponed(before: dt.date | None) -> None:
+        """Postponed games dated before `before` (all remaining ones if None)."""
+        while postponed and (before is None or data.dates[postponed[0]][K] < before):
+            m = postponed.pop(0)
+            place_fixed(m, data.allowed[m][0])
+
     for w in range(season.n_weeks):
-        week = [m for m, g in enumerate(games) if g.week == w]
+        place_postponed(season.weeks[w])
+        week = [m for m, g in enumerate(games) if g.week == w and m not in postponed_set]
         if method != "C0":
             zero = {m: sum(sum(added(m, d)) == 0 for d in data.allowed[m]) for m in week}
             if method == "C0-prio":
@@ -90,11 +114,7 @@ def greedy_days(data: DayData, method: str = "C0") -> tuple[list[int], list[str]
         s3_used: set[tuple[int, int]] = set()  # (S_3 group, day)
         for m in week:
             g = games[m]
-            free = [
-                d
-                for d in range(len(data.day_names))
-                if used[d] < season.capacity(data.day_names[d])
-            ]
+            free = [d for d in range(K) if used[d] < season.capacity(data.day_names[d], w)]
             ok = [d for d in free if d in data.allowed[m] and (s3_of.get(m), d) not in s3_used]
             if ok:
                 if method == "C0-fair":
@@ -119,4 +139,5 @@ def greedy_days(data: DayData, method: str = "C0") -> tuple[list[int], list[str]
             used[d] += 1
             if m in s3_of:
                 s3_used.add((s3_of[m], d))
+    place_postponed(None)
     return choice, fallbacks

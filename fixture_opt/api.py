@@ -7,8 +7,9 @@ whole-flow tests, the CLI and the future UI.
     design_draw(season, design="D2", ...) -> DrawDesign          Stage A (feasibility)
     run_draw(season, design, draw_seed) -> Fixture               Stage A layout + Stage B
     assign_days(season, fixture, method="C1", linearisation="weak",
-                time_limit=60, params=None) -> DayAssignment
+                time_limit=60, params=None, postponed=True) -> DayAssignment
                                  Stage C (C0 | C0-prio | C0-fair | C1 | C1-sum)
+    without_postponed(season) -> Season          the season for a new draw
     evaluate(season, schedule, params=None) -> FairnessReport    MODEL §2
     plan(season, design="D2", draw_seed=0, method="C1", ...) -> PlanResult   A → B → C
     load_published(path) -> (Season, Schedule)                   JSON of `plan --json`
@@ -103,6 +104,7 @@ __all__ = [
     "synth_season",
     "validate",
     "validate_file",
+    "without_postponed",
 ]
 
 DESIGNS = ("D0", "D1", "D2")
@@ -153,12 +155,17 @@ def assign_days(
     linearisation: str = DEFAULT_LINEARISATION,
     time_limit: float | None = 60,
     params: Params | None = None,
+    postponed: bool = True,
 ) -> DayAssignment:
     """Stage C: greedy baselines C0 | C0-prio | C0-fair, the lexicographic fairness ILP C1
-    or C1-sum (MODEL §7); `params` only for the sensitivity analysis."""
+    or C1-sum (MODEL §7); `params` only for the sensitivity analysis. Games listed in the
+    season's `postponed` are fixed to their dates; `postponed=False` ignores the list
+    (it describes the published fixture, not a new draw)."""
     if method not in METHODS:
         raise ValueError(f"method must be one of {METHODS}, got {method!r}")
     params = params or DEFAULT_PARAMS
+    if not postponed:
+        season = without_postponed(season)
     if method.startswith("C0"):
         return assign_greedy(season, fixture, params, method=method)
     return assign_ilp(season, fixture, method, linearisation, time_limit, params)
@@ -225,7 +232,9 @@ def plan(
     time_limit: float | None = 60,
     params: Params | None = None,
 ) -> PlanResult:
-    """Stage A → B → C in one call, for one draw."""
+    """Stage A → B → C in one call, for one draw. The season's `postponed` list is
+    ignored: it describes the published fixture, not a new draw."""
+    season = without_postponed(season)
     d = design_draw(season, design)
     if not d.feasible:
         return PlanResult(season, d, draw_seed, diagnosis=diagnose(season, design, d.order))
@@ -289,9 +298,14 @@ def solve_reference(
     template's break structure (DECISIONS #31); lexicographic min max_i P_i, then
     Σ_i P_i, `time_limit` seconds per step. `warm_start` (e.g. the best D2/C1 schedule)
     is passed to CBC as a MIP start. The result has the schedule and, per step,
-    incumbent, best bound, gap and whether it is proven optimal. Even n only (BYE: step
-    10)."""
+    incumbent, best bound, gap and whether it is proven optimal. Odd n: BYE is added as
+    in the draw. The season's `postponed` list is ignored."""
     return _solve_reference(season, time_limit, warm_start)
+
+
+def without_postponed(season: Season) -> Season:
+    """The season without its `postponed` list (for new draws)."""
+    return dataclasses.replace(season, postponed=()) if season.postponed else season
 
 
 # ---- synthetic seasons (experiments) ------------------------------------------------------

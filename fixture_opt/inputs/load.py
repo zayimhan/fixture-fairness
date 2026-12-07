@@ -29,8 +29,10 @@ from ..domain import (
     VENUES,
     WEEKDAYS,
     CityGroup,
+    ClosedDay,
     EuropeGame,
     MatchDay,
+    PostponedGame,
     Season,
     Team,
     name_key,
@@ -365,6 +367,133 @@ def _check_europe_on_match_days(
             )
 
 
+def _check_closed_days(
+    s: SeasonIn, days: list[MatchDay] | None, issues: list[Issue]
+) -> list[ClosedDay]:
+    """Match days without league games in one week (week 1-based in the file)."""
+    out: list[ClosedDay] = []
+    names = [d.day for d in days] if days is not None else None
+    seen: set[tuple[int, str]] = set()
+    for i, c in enumerate(s.closed_days):
+        path = f"closed_days[{i}]"
+        ok = True
+        if not 1 <= c.week <= len(s.weeks):
+            issues.append(_err(f"{path}.week", f"week {c.week} is not in 1..{len(s.weeks)}"))
+            ok = False
+        day = normalise_day(c.day)
+        if day is None:
+            issues.append(
+                _err(
+                    f"{path}.day",
+                    f"{c.day!r} is not a weekday",
+                    f"use one of {', '.join(WEEKDAYS)}",
+                )
+            )
+            ok = False
+        elif names is not None and day not in names:
+            issues.append(
+                _err(f"{path}.day", f"{day} is not a match day", f"use one of {', '.join(names)}")
+            )
+            ok = False
+        if not ok:
+            continue
+        if (c.week, day) in seen:
+            issues.append(_err(path, f"{day} of week {c.week} is closed twice"))
+            continue
+        seen.add((c.week, day))
+        out.append(ClosedDay(c.week - 1, day, c.note))
+    return out
+
+
+def _check_postponed(
+    s: SeasonIn,
+    teams: _Teams,
+    days: list[MatchDay] | None,
+    europe: list[EuropeGame],
+    issues: list[Issue],
+) -> list[PostponedGame]:
+    """Games played on a fixed date outside the match days of their week (week 1-based
+    in the file). The date must lie between league weeks, so the order of every team's
+    games is known before the match days are chosen."""
+    out: list[PostponedGame] = []
+    spans = []
+    if days is not None:
+        span = weekday_offset(days[0].day, days[-1].day)
+        spans = [(w, d, d + dt.timedelta(days=span)) for w, d in enumerate(s.weeks)]
+    eu = {(e.team, e.date): e for e in europe}
+    seen: dict[tuple[int, str], int] = {}
+    for i, g in enumerate(s.postponed):
+        path = f"postponed[{i}]"
+        home = teams.resolve(g.home, f"{path}.home", issues)
+        away = teams.resolve(g.away, f"{path}.away", issues)
+        ok = home is not None and away is not None
+        if ok and home == away:
+            issues.append(_err(path, f"{home} cannot play itself"))
+            ok = False
+        if not 1 <= g.week <= len(s.weeks):
+            issues.append(_err(f"{path}.week", f"week {g.week} is not in 1..{len(s.weeks)}"))
+            ok = False
+        for w, first, last in spans:
+            if first <= g.date <= last:
+                issues.append(
+                    _err(
+                        f"{path}.date",
+                        f"{g.date} lies on the match days of week {w + 1} ({first}..{last})",
+                        "a postponed game is played between league weeks (e.g. midweek)",
+                    )
+                )
+                ok = False
+        if not ok:
+            continue
+        for t in (home, away):
+            if (g.week, t) in seen:
+                issues.append(
+                    _err(
+                        path,
+                        f"{t} has two postponed games in week {g.week}",
+                        f"see postponed[{seen[g.week, t]}]",
+                    )
+                )
+                ok = False
+            seen.setdefault((g.week, t), i)
+            if (t, g.date) in eu:
+                issues.append(
+                    _warn(
+                        f"{path}.date",
+                        f"{t} plays in Europe on {g.date}, the date of its postponed game",
+                    )
+                )
+        if ok:
+            out.append(PostponedGame(home, away, g.week - 1, g.date, g.note))
+    return out
+
+
+def _check_week_capacity(
+    s: SeasonIn,
+    days: list[MatchDay] | None,
+    closed: list[ClosedDay],
+    postponed: list[PostponedGame],
+    issues: list[Issue],
+) -> None:
+    """With closed days, every week must still have room for its games (postponed games
+    are outside the capacity)."""
+    if days is None or not closed:
+        return
+    shut = {(c.week, c.day) for c in closed}
+    games = len(s.teams) // 2
+    for w in range(len(s.weeks)):
+        room = sum(max(0, d.capacity) for d in days if (w, d.day) not in shut)
+        need = games - sum(p.week == w for p in postponed)
+        if room < need:
+            issues.append(
+                _err(
+                    "closed_days",
+                    f"week {w + 1}: capacity {room} of the open days is below {need} games",
+                    "open a day or raise a capacity",
+                )
+            )
+
+
 # ---- public functions ------------------------------------------------------------------
 
 
@@ -388,6 +517,9 @@ def _check(s: SeasonIn) -> tuple[list[Issue], Season | None]:
     days = _check_match_days(s, issues)
     _check_weeks(s, days, issues)
     europe = _check_europe(s, teams, days, issues)
+    closed = _check_closed_days(s, days, issues)
+    postponed = _check_postponed(s, teams, days, europe, issues)
+    _check_week_capacity(s, days, closed, postponed, issues)
     if errors(issues) or days is None:
         return issues, None
     season = Season(
@@ -399,6 +531,8 @@ def _check(s: SeasonIn) -> tuple[list[Issue], Season | None]:
         match_days=tuple(days),
         weeks=tuple(s.weeks),
         europe=tuple(sorted(europe, key=lambda e: (e.date, e.team))),
+        closed=tuple(sorted(closed, key=lambda c: (c.week, WEEKDAYS.index(c.day)))),
+        postponed=tuple(sorted(postponed, key=lambda p: (p.week, p.date, p.home))),
     )
     return issues, season
 
@@ -444,6 +578,8 @@ def season_to_yaml(season: Season, header: str = "") -> str:
     d["weeks"] = list(season.weeks)
     for e, src in zip(d["europe"], season.europe, strict=True):
         e["date"] = src.date
+    for g, src in zip(d.get("postponed", []), season.postponed, strict=True):
+        g["date"] = src.date
     text = yaml.safe_dump(
         d, sort_keys=False, allow_unicode=True, default_flow_style=None, width=120
     )

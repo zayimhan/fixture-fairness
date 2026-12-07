@@ -36,6 +36,11 @@ weeks:                         # date of the FIRST match day of each league week
 europe:                        # every European game of the league's teams in the period
   - {team: Team 03, date: 2025-09-16, venue: away, competition: UCL, opponent: Club X}
   # ...
+closed_days:                   # optional: a match day without league games in one week
+  - {week: 4, day: Mon, note: week before an international break}
+postponed:                     # optional: games of the PUBLISHED fixture played on a
+                               # fixed date between league weeks (entered by hand)
+  - {home: Team 03, away: Team 09, week: 1, date: 2025-09-17, note: European play-off}
 ```
 
 ## Fields and validation rules
@@ -53,6 +58,8 @@ Validation collects **all** problems and returns them as a list of readable mess
 | `match_days` | list of {day, capacity} | day ∈ Mon..Sun, no duplicates, in calendar order starting from the first match day; capacity ≥ 0; Σ capacity ≥ ⌊n/2⌋ games per week |
 | `weeks` | list of dates | exactly n − 1 dates, n = number of teams after BYE padding (17 for 18 teams, 19 for 19 teams); strictly increasing; consecutive weeks do not overlap; weekday of each date = first match day |
 | `europe` | list of {team, date, venue, competition?, opponent?} | team in `teams`; venue ∈ {home, away}; date not equal to any match-day date of a week (warning, not error: such a team simply cannot play that day); no team with two European games on one date |
+| `closed_days` | optional list of {week, day, note?} | week in 1..number of weeks (1-based); day is one of `match_days`; no (week, day) twice; every week keeps room for its games: Σ capacity of its open days ≥ ⌊n/2⌋ − postponed games of that week |
+| `postponed` | optional list of {home, away, week, date, note?} | teams in `teams`, different; week in 1..number of weeks (1-based); date **not** on the match days of any week (it lies between weeks, e.g. a Wednesday); a team at most once per week; a European game of either team on that date is a warning |
 
 General rules:
 
@@ -64,6 +71,13 @@ General rules:
 - **Match days** may be written `Fri`, `fri` or `Friday`; venues `home`/`HOME`.
 - **Unknown fields** are errors (catches typos such as `big_team`).
 - Validation returns all issues at once; warnings do not stop loading.
+- **Closed days** give a match day capacity 0 in one week only (e.g. no Monday games in
+  the week before an international break, no Friday games in the week after one).
+- **Postponed games** belong to a published fixture (e.g. the real one). Stage C fixes
+  such a game to its date when the fixture contains it (same week, home, away); it counts
+  in the penalties where it is played and is outside the day capacity. A new draw
+  ignores the list. When Stage C finds a game with no allowed match day, its message
+  says to postpone that game here.
 
 Derived automatically, never entered:
 
@@ -83,6 +97,7 @@ Feasibility pre-checks (warnings with explanation, the models report the details
 | File | Used for |
 | --- | --- |
 | `real_fixture.csv` | `week,date,home,away` — the real first half, only for comparison (experiment E7) |
+| `teams.csv`, `europe.csv`, `weeks.csv`, `report.md` | collected real data and its report (step 10a, `tools/collect_common.py`); `season.yaml` of a real season is written from them by `tools/season_yaml.py` |
 | `sources.csv` | `file,key,field,value,source1,source2,source3,status,note` — provenance of real data (step 10); `status` ∈ verified / conflict / single-source |
 
 Synthetic seasons (`python -m fixture_opt.synth ...`) are written in exactly the same

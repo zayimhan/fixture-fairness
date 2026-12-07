@@ -7,7 +7,8 @@ of either team and on days with C_d = 0 is enforced by not creating the variable
 z ≥ 0 for league-rest day pairs; Z ≥ 0.
 
     Σ_d y_{md} = 1                                       ∀m           (one day per game)
-    Σ_{m ∈ M_w} y_{md} ≤ C_d                             ∀w, d        (day capacity)
+    Σ_{m ∈ M_w} y_{md} ≤ C_{wd}                          ∀w, d        (day capacity;
+                                     C_{wd} = 0 on a closed day, postponed games excluded)
     Σ_{m ∈ M_w : σ(h(m)) = s} y_{md} ≤ 1                 ∀s ∈ S_3, w, d
     weak:   z_{p,d,d'} ≥ y_{m d} + y_{m' d'} − 1           for ℓ(d,d') > 0
     strong: Σ_{d'} z_{p,d,d'} = y_{md},  Σ_d z_{p,d,d'} = y_{m'd'}   (all allowed pairs)
@@ -74,10 +75,10 @@ def build_model(data: DayData, linearisation: str = "strong", relax: bool = Fals
         prob += pulp.lpSum(y[m, d] for d in data.allowed[m]) == 1, f"one_{m}"
     for w in range(season.n_weeks):
         week = [m for m, g in enumerate(games) if g.week == w]
-        for d, day in enumerate(data.day_names):
+        for d, day in enumerate(data.day_names):  # a postponed game's day K is in no row
             on_day = [y[m, d] for m in week if (m, d) in y]
-            if len(on_day) > season.capacity(day):
-                prob += pulp.lpSum(on_day) <= season.capacity(day), f"cap_{w}_{d}"
+            if len(on_day) > season.capacity(day, w):
+                prob += pulp.lpSum(on_day) <= season.capacity(day, w), f"cap_{w}_{d}"
     for i, group in enumerate(data.s3_groups):
         for d in range(len(data.day_names)):
             on_day = [y[m, d] for m in group if (m, d) in y]

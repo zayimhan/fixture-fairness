@@ -149,17 +149,20 @@ def _team_calendar(
 
 
 def _days(season: Season, schedule: Schedule) -> list[Violation]:
-    """Off-week games, day capacity C_d, S_3 stadium at most once per date."""
+    """Off-week games (postponed ones marked), day capacity C_d of the week (0 on a
+    closed day; off-week games are outside it), S_3 stadium at most once per date."""
     out = []
     on_day: Counter[tuple[int, str]] = Counter()
     for g, d in schedule.dated_games():
         day = next((x for x in season.day_names if season.date(g.week, x) == d), None)
         if day is None:
+            declared = season.postponed_date(g) == d
             out.append(
                 Violation(
                     "off_week",
                     f"{g.home}–{g.away} of week {g.week + 1} is played on {d}, "
-                    f"not on a match day of that week",
+                    f"not on a match day of that week"
+                    + (" (postponed in the season file)" if declared else ""),
                     (g.home, g.away),
                     g.week,
                     d,
@@ -168,7 +171,7 @@ def _days(season: Season, schedule: Schedule) -> list[Violation]:
         else:
             on_day[(g.week, day)] += 1
     for (w, day), k in sorted(on_day.items()):
-        cap = season.capacity(day)
+        cap = season.capacity(day, w)
         if k > cap:
             out.append(
                 Violation(

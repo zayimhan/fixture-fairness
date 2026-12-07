@@ -14,6 +14,7 @@ All data except the fixed parameters comes from the season input file
 | W = {1, …, n−1} | league weeks of the first half, in calendar order |
 | D = (d_1, …, d_K) | match days of a week in calendar order, e.g. (Fri, Sat, Sun, Mon) |
 | C_d | capacity: maximum number of games on day d of a week |
+| C_{wd} | capacity of day d in week w: C_d, or 0 if (w, d) is a **closed day** (e.g. no Monday games in the week before an international break) |
 | date(w, d) | calendar date of day d in week w (week start date + weekday offset) |
 | B ⊆ T | big teams |
 | G | city groups; group g has teams T_g ⊆ T and weekly home cap c_g |
@@ -21,6 +22,7 @@ All data except the fixed parameters comes from the season input file
 | S_2 | stadiums shared by exactly two teams (handled in the draw) |
 | S_3 | stadiums shared by three or more teams (handled on match days) |
 | E_i | European games of team i: pairs (e, v), date e, venue v ∈ {home, away} |
+| Π | **postponed games** of the published fixture: (h, a, w, t) = game h–a of week w is played on the fixed date t, which lies between league weeks (entered by hand, like E_i) |
 
 International breaks need no symbol: those weekends are simply not in the week list, so
 the gap between the surrounding weeks is long and produces no penalty.
@@ -83,10 +85,11 @@ so a real fixture is scored by the same function as a model schedule.
 
 Hard rules checked by `fairness.py` and reported as violations (not penalty points): a
 team with two games on one date or two games in one week, a league game on the date of a
-European game of that team, day capacity, S_3 stadium twice on one date, both teams of an
-S_2 pair at home in one week, big-team spacing, city-group home cap. A game whose date is
-not a match day of its week (e.g. a postponed real game) is reported separately as
-`off_week`, which is information, not an error of the model.
+European game of that team, day capacity C_{wd} (0 on a closed day), S_3 stadium twice on
+one date, both teams of an S_2 pair at home in one week, big-team spacing, city-group home
+cap. A game whose date is not a match day of its week (e.g. a postponed real game) is
+reported separately as `off_week` (marked "postponed in the season file" if it is in Π),
+which is information, not an error of the model; it is outside the day capacity.
 
 `fairness.penalties(season, schedule)` returns the vector (P_i) with its two components
 and the breaks BR_i.
@@ -206,6 +209,12 @@ likely); the experiments report how many distinct layouts and slots per team app
 Input: a fixture (games m with week w(m), home h(m), away a(m)). M_w = games of week w.
 M_i = games of team i.
 
+**Postponed games.** A game m ∈ Π (same week, home and away as an entry of the season
+file) gets one extra day index K+1 with t(m, K+1) = its fixed date, and only that day is
+allowed (y_{m,K+1} = 1). It is in no capacity or S_3 row (outside the day capacity), and
+its costs c^EU and ℓ count in P_i like those of any other game. Π describes the published
+fixture: a new draw (`plan`, or `assign_days(postponed=False)`) ignores it.
+
 ### C1 — fairness ILP (all weeks in one model)
 
 Variables: y_{md} ∈ {0,1}, game m on day d. Let t(m,d) = date(w(m), d).
@@ -214,7 +223,7 @@ Hard constraints:
 
 ```
 Σ_d y_{md} = 1                                         ∀m             (one day per game)
-Σ_{m ∈ M_w} y_{md} ≤ C_d                               ∀w, d          (day capacity)
+Σ_{m ∈ M_w \ Π} y_{md} ≤ C_{wd}                        ∀w, d          (day capacity)
 Σ_{m ∈ M_w : σ(h(m)) = s} y_{md} ≤ 1                   ∀s ∈ S_3, w, d (shared stadium, 3+ teams)
 y_{md} = 0      if t(m,d) is the date of a European game of h(m) or a(m)
 ```
@@ -225,8 +234,9 @@ constant, contributing Σ_{m ∈ M_i, d} c^EU_{imd} y_{md} to P_i.
 All costs are taken from `calendar.py` (`eu_cost`, `league_rest_cost`) on the dates
 t(m,d); the model re-implements no penalty formula.
 
-League rest needs the pair of days of two consecutive games m, m' of team i in week order
-(= date order for model schedules). Only day pairs with a positive cost
+League rest needs the pair of days of two consecutive games m, m' of team i in date
+order: a week is ordered by its first match day, a postponed game by its fixed date
+(which lies between weeks, so the order is known before the days are chosen). Only day pairs with a positive cost
 ℓ(d,d') = φ(max(0, r_L − (t(m',d') − t(m,d)))) need a variable; a pair whose cost is 0 for
 every allowed day pair (a `BYE` week or an international break in between) gets none.
 Two linearisations are implemented (ablation in the experiments):
@@ -243,8 +253,9 @@ strong form is exact for integer y and gives a tighter LP bound.
 Breaks are fixed by the draw and are not a penalty (DECISIONS #26), so Stage C has no
 break term; they are reported with `fairness.fixture_breaks`.
 
-Before solving, every game must have an allowed day (C_d > 0 and no European game of
-either team on t(m,d)); otherwise the result is "infeasible" with the game and the reason
+Before solving, every game must have an allowed day (C_{wd} > 0 and no European game
+of either team on t(m,d)); otherwise the result is "infeasible" with the game, the reason
+per day and the advice "Postpone this game: add it to `postponed` in the season file"
 (no solver call). An infeasible ILP (e.g. more S_3 home games in a week than match days)
 is reported with an explanation as well.
 
@@ -273,7 +284,9 @@ what the fairness objective changes.
 
 ### Greedy baselines C0, C0-prio, C0-fair
 
-All three go week by week and give each game one day among the days with capacity left,
+All three go week by week (postponed games: their fixed date, placed in date order after
+the week before it, outside the capacity) and give each game one day among the days with
+capacity left,
 no S_3 clash and no European same-date clash; if there is none, the first day with
 capacity left, and the game is listed as a hard-rule fallback. The **added penalty** of
 day d for game m and its team i ∈ {h(m), a(m)} is
@@ -326,16 +339,21 @@ infeasible budget is explained, not hidden: if the forced changes alone exceed k
 are listed with the European game that blocks them; otherwise one more model
 (min changes subject to the hard rules only) gives the smallest feasible k.
 
+A postponed game (Π) keeps its fixed date: its only day is K+1, so it is never moved.
+
 Input errors: a published schedule that does not belong to the new season (unknown team,
-a team twice in a week, a pair met twice, a date that is not a match day of its week),
+a team twice in a week, a pair met twice, a date that is not a match day of its week nor
+the fixed date of a postponed game),
 and — when the published season is given, as the CLI always does — a European game added,
 removed or moved on or before the last match day of week w₀.
 
 ## 9. R1 — no-draw reference model
 
-Fixture and days decided together (n even; odd n with `BYE` is added in step 10):
-x_{ijwd} ∈ {0,1} (i hosts j in week w on day d, i ≠ j), not created on a European date of
-i or j (same-date ban) or a day with C_d = 0. Derived: plays_{iwd} = Σ_j (x_{ijwd} +
+Fixture and days decided together: x_{ijwd} ∈ {0,1} (i hosts j in week w on day d,
+i ≠ j), not created on a European date of i or j (same-date ban) or a day with
+C_{wd} = 0. For odd n, `BYE` is a team of R1 as in the draw: a game against `BYE` has
+one variable x_{ijw} per week and no day, no capacity and no penalty; the indices i, j
+below run over the n + 1 teams. Π is ignored (it belongs to a published fixture). Derived: plays_{iwd} = Σ_j (x_{ijwd} +
 x_{jiwd}), home_{iw} = Σ_{j,d} x_{ijwd}.
 
 ```
@@ -356,6 +374,15 @@ total is exactly n − 2 and every team has at most one break — the structure 
 circle template. Every D2 draw satisfies all constraints of R1, hence R1's optimum is a
 bound for every draw, and R1 cannot buy rest with extra breaks (which DECISIONS #26
 does not count as a penalty).
+
+**Odd n (BYE).** home_{iw} counts hosting `BYE`, and the break rows include `BYE`
+(Σ br = (n+1) − 2): the structure of the (n+1)-team circle template that every D2 draw
+comes from. The city cap, S_2 and big-team rows count real games only, a relaxation of D2
+(whose slot rules also count games against `BYE`), so R1 stays a bound for every draw.
+Every team has exactly one bye; the real breaks (`fairness.fixture_breaks`, which skips
+the bye week) are at most the template breaks. A warm start from a D2 schedule needs the
+venues of the dropped games against `BYE`; `reference.bye_venues` finds them with a small
+feasibility ILP over the break rows.
 
 Penalty (rest only, DECISIONS #26), from the cost helpers of `calendar.py`:
 

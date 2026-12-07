@@ -3,11 +3,16 @@
 Every cost comes from `calendar.py` on the dates t(m, d) = date(w(m), d); nothing here
 re-implements a penalty formula:
 
-* allowed days of game m: capacity C_d > 0 and t(m, d) is not the date of a European
-  game of h(m) or a(m) (hard rule y_{md} = 0);
+* allowed days of game m: capacity C_d > 0 in week w(m) (a closed day of that week has
+  capacity 0) and t(m, d) is not the date of a European game of h(m) or a(m) (hard rule
+  y_{md} = 0);
+* a postponed game m (season file, MODEL §7) gets one extra day index K = |D| with
+  t(m, K) = its fixed date, and only that day is allowed. K is in no capacity or S_3
+  row, so the game is outside the day capacity; its costs count in P_i like any other;
 * c^EU_{i,m,d} = calendar.eu_cost(t(m, d), E_i) for both teams of m;
-* league-rest pairs: for every team, consecutive games m, m' in week order (= date order
-  for model schedules) with ℓ(d, d') = calendar.league_rest_cost(t(m,d), t(m',d')); pairs
+* league-rest pairs: for every team, consecutive games m, m' in date order (a week is
+  ordered by its first match day, a postponed game by its fixed date, which lies between
+  league weeks) with ℓ(d, d') = calendar.league_rest_cost(t(m,d), t(m',d')); pairs
   whose cost is 0 for every allowed day pair (e.g. across a BYE week or an international
   break) are dropped, they need no variables;
 * breaks are not part of P_i (DECISIONS #26), so Stage C has no break term;
@@ -68,6 +73,20 @@ class DayData:
         return self.eu[m][d][0] if team == g.home else self.eu[m][d][1]
 
 
+def game_dates(season: Season, g: Game) -> tuple[dt.date, ...]:
+    """t(m, d) for the match days d of week w(m); a postponed game gets its fixed date
+    as an extra last entry (day index K = |D|)."""
+    dates = tuple(season.date(g.week, d) for d in season.day_names)
+    fixed = season.postponed_date(g)
+    return dates if fixed is None else (*dates, fixed)
+
+
+def day_index(season: Season, g: Game, t: dt.date) -> int | None:
+    """Day index of game g on date t (K for a postponed game on its date), else None."""
+    dates = game_dates(season, g)
+    return dates.index(t) if t in dates else None
+
+
 def day_data(
     season: Season,
     fixture: Fixture,
@@ -76,20 +95,23 @@ def day_data(
 ) -> DayData:
     days = season.day_names
     games = fixture.games
-    dates = tuple(tuple(season.date(g.week, d) for d in days) for g in games)
+    dates = tuple(game_dates(season, g) for g in games)
     europe = {t: europe_games_of(season, t) for t in season.team_names}
     eu_dates = {t: {e.date: e for e in es} for t, es in europe.items()}
 
     allowed, blocked = [], []
     for m, g in enumerate(games):
-        ok = tuple(
-            d
-            for d, day in enumerate(days)
-            if season.capacity(day) > 0
-            and dates[m][d] not in eu_dates[g.home]
-            and dates[m][d] not in eu_dates[g.away]
-            and (fixed is None or m not in fixed or fixed[m] == d)
-        )
+        if len(dates[m]) > len(days):  # postponed: only its fixed date
+            ok: tuple[int, ...] = (len(days),)
+        else:
+            ok = tuple(
+                d
+                for d, day in enumerate(days)
+                if season.capacity(day, g.week) > 0
+                and dates[m][d] not in eu_dates[g.home]
+                and dates[m][d] not in eu_dates[g.away]
+            )
+        ok = tuple(d for d in ok if fixed is None or m not in fixed or fixed[m] == d)
         allowed.append(ok)
         if not ok:
             blocked.append((m, _blocked_reason(season, g, dates[m], eu_dates)))
@@ -102,12 +124,13 @@ def day_data(
         for m, g in enumerate(games)
     )
 
+    def order(m: int) -> tuple[dt.date, int]:
+        """Date order of a team's games: postponed ones at their fixed date."""
+        return (dates[m][-1] if len(dates[m]) > len(days) else dates[m][0], games[m].week)
+
     pairs = []
     for team in season.team_names:
-        ms = sorted(
-            (m for m, g in enumerate(games) if team in (g.home, g.away)),
-            key=lambda m: games[m].week,
-        )
+        ms = sorted((m for m, g in enumerate(games) if team in (g.home, g.away)), key=order)
         for m1, m2 in zip(ms, ms[1:], strict=False):
             cost = tuple(
                 tuple(league_rest_cost(t1, t2, params) for t2 in dates[m2]) for t1 in dates[m1]
@@ -137,16 +160,27 @@ def day_data(
 
 
 def _blocked_reason(season: Season, g: Game, dates, eu_dates) -> str:
+    """Why game g has no allowed day, and what to do: postpone it (season file)."""
+    if len(dates) > len(season.day_names):
+        return (
+            f"{g.home}–{g.away} (week {g.week + 1}) is postponed to {dates[-1]}, which is "
+            "fixed in a reschedule to another day"
+        )
     why = []
     for day, t in zip(season.day_names, dates, strict=True):
-        if season.capacity(day) == 0:
-            why.append(f"{day} has capacity 0")
+        if season.capacity(day, g.week) == 0:
+            why.append(f"{day} {t} is closed" if season.capacity(day) else f"{day} has capacity 0")
             continue
         for team in (g.home, g.away):
             if t in eu_dates[team]:
                 e = eu_dates[team][t]
                 why.append(f"{team} plays {e.competition or 'a European game'} on {day} {t}")
-    return f"{g.home}–{g.away} (week {g.week + 1}) has no allowed match day: " + "; ".join(why)
+    return (
+        f"{g.home}–{g.away} (week {g.week + 1}) has no allowed match day: "
+        + "; ".join(why)
+        + ". Postpone this game: add it to `postponed` in the season file with the date "
+        "it is played on."
+    )
 
 
 # ---- result -------------------------------------------------------------------------------

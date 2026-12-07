@@ -4,10 +4,12 @@ Fixture and match days are decided together, without a draw. R1 is not a product
 method: it measures the **price of the draw** (how far the best draw is from the best
 schedule that obeys the same rules).
 
-Variables (n even; odd n with BYE is added in step 10):
+Variables (odd n: the dummy team BYE is added as in the draw, so n is even below):
 
     x_{ijwd} ∈ {0,1}   i hosts j in week w on match day d (i ≠ j); not created on a
-                       European date of i or j (same-date ban) or on a day with C_d = 0
+                       European date of i or j (same-date ban) or on a day with C_{wd} = 0
+                       (closed days included); a game against BYE has no day (one
+                       variable x_{ijw} per week, no capacity, no penalty)
     plays_{iwd} = Σ_j (x_{ijwd} + x_{jiwd}),   home_{iw} = Σ_{j,d} x_{ijwd}
     br_{iw} ≥ 0        break of i between w and w+1
     z_{iwdd'} ≥ 0      league-rest pair (weak linearisation), only where ℓ(d, d') > 0
@@ -22,6 +24,7 @@ Hard constraints:
     big_{iw} + big_{i,w+1} ≤ 1, big_{iw} = Σ_{b∈B, d} (x_{ibwd} + x_{biwd})   (big spacing)
     Σ_{i∈T_g} home_{iw} ≤ c_g                                ∀g, w      (city cap)
     home_{aw} + home_{bw} ≤ 1                                ∀{a,b} ∈ S_2, w
+    (city cap and S_2 count real home games only; big_{iw} only real big opponents)
     br_{iw} ≥ home_{iw} + home_{i,w+1} − 1,  br_{iw} ≥ 1 − home_{iw} − home_{i,w+1}
     Σ_w br_{iw} ≤ 1  ∀i,   Σ_{i,w} br_{iw} = n − 2                (break structure)
 
@@ -29,7 +32,12 @@ The break constraints keep the structure of the circle template (DECISIONS #31):
 exceed the real breaks, but a single round robin of even n has at least n − 2 breaks (de
 Werra 1981), so the real total is exactly n − 2 and every team has at most one. Every D2
 draw satisfies all constraints, hence R1's optimum is a bound for every draw, and R1
-cannot buy rest with extra breaks.
+cannot buy rest with extra breaks. With BYE the break rows include BYE and the games
+against it (home_{iw} counts hosting BYE): this is the structure of the (n+1)-team circle
+template that every D2 draw comes from, while the hard rules above count real games only
+(a relaxation of D2, which also counts games against BYE in its slot rules).
+
+Postponed games of the season file belong to a published fixture and are ignored here.
 
 Penalty (rest only, DECISIONS #26), from the cost helpers of `calendar.py`:
 
@@ -49,7 +57,7 @@ from typing import Any
 import pulp
 
 from .calendar import eu_cost, europe_games_of, league_rest_cost
-from .classes import s2_pairs, s3_stadiums
+from .classes import BYE, padded_teams, s2_pairs, s3_stadiums
 from .domain import Fixture, Game, Schedule, Season
 from .params import DEFAULT_PARAMS, Params
 from .solver import SolveInfo, solve
@@ -150,6 +158,8 @@ class ReferenceModel:
     penalty: dict[str, pulp.LpAffineExpression]
     z_max: pulp.LpVariable
 
+    bye: dict[tuple[str, str, int], pulp.LpVariable]  # (home, away, w), one of them BYE
+
     def schedule(self) -> Schedule:
         s = self.season
         chosen = sorted(
@@ -163,9 +173,8 @@ class ReferenceModel:
 def build_model(season: Season, params: Params = DEFAULT_PARAMS) -> ReferenceModel:
     """The R1 constraints and P_i expressions (no objective yet)."""
     teams = season.team_names
-    n = len(teams)
-    if n % 2:
-        raise ValueError(f"R1 needs an even number of teams, {season.name} has {n} (step 10)")
+    slots = padded_teams(season)  # + BYE for odd n
+    n = len(slots)
     weeks = range(season.n_weeks)
     days = season.day_names
     dates = {(w, d): season.date(w, day) for w in weeks for d, day in enumerate(days)}
@@ -174,7 +183,7 @@ def build_model(season: Season, params: Params = DEFAULT_PARAMS) -> ReferenceMod
 
     def open_(i: str, j: str, w: int, d: int) -> bool:
         t = dates[w, d]
-        return season.capacity(days[d]) > 0 and t not in eu_dates[i] and t not in eu_dates[j]
+        return season.capacity(days[d], w) > 0 and t not in eu_dates[i] and t not in eu_dates[j]
 
     prob = pulp.LpProblem("R1", pulp.LpMinimize)
     x = {
@@ -186,9 +195,16 @@ def build_model(season: Season, params: Params = DEFAULT_PARAMS) -> ReferenceMod
         for d in range(len(days))
         if open_(i, j, w, d)
     }
-    by_team_week: dict[tuple[str, int], list] = {(t, w): [] for t in teams for w in weeks}
+    bye = {
+        (i, j, w): pulp.LpVariable(f"b_{slots.index(i)}_{slots.index(j)}_{w}", cat="Binary")
+        for t in teams
+        if n > len(teams)
+        for i, j in ((t, BYE), (BYE, t))
+        for w in weeks
+    }
+    by_team_week: dict[tuple[str, int], list] = {(t, w): [] for t in slots for w in weeks}
     plays: dict[tuple[str, int, int], list] = {}
-    home: dict[tuple[str, int], list] = {(t, w): [] for t in teams for w in weeks}
+    home: dict[tuple[str, int], list] = {(t, w): [] for t in slots for w in weeks}
     on_date: dict[tuple[int, int], list] = {}
     pair: dict[frozenset[str], list] = {}
     big = set(season.big_teams)
@@ -205,12 +221,18 @@ def build_model(season: Season, params: Params = DEFAULT_PARAMS) -> ReferenceMod
             meets_big[i, w].append(v)
         if i in big:
             meets_big[j, w].append(v)
+    real_home = {key: pulp.lpSum(vs) for key, vs in home.items()}  # real games only
+    for (i, j, w), v in bye.items():
+        by_team_week[i, w].append(v)
+        by_team_week[j, w].append(v)
+        home[i, w].append(v)
+        pair.setdefault(frozenset((i, j)), []).append(v)
 
     for (t, w), vs in by_team_week.items():
-        prob += pulp.lpSum(vs) == 1, f"week_{teams.index(t)}_{w}"
-    for a, i in enumerate(teams):
-        for j in teams[a + 1 :]:
-            prob += pulp.lpSum(pair.get(frozenset((i, j)), [])) == 1, f"pair_{a}_{teams.index(j)}"
+        prob += pulp.lpSum(vs) == 1, f"week_{slots.index(t)}_{w}"
+    for a, i in enumerate(slots):
+        for j in slots[a + 1 :]:
+            prob += pulp.lpSum(pair.get(frozenset((i, j)), [])) == 1, f"pair_{a}_{slots.index(j)}"
     for (w, d), hosts in on_date.items():
         if len(hosts) > season.capacity(days[d]):
             prob += pulp.lpSum(v for _, v in hosts) <= season.capacity(days[d]), f"cap_{w}_{d}"
@@ -220,7 +242,7 @@ def build_model(season: Season, params: Params = DEFAULT_PARAMS) -> ReferenceMod
             if len(on) > 1:
                 prob += pulp.lpSum(on) <= 1, f"s3_{k}_{w}_{d}"
 
-    home_of = {key: pulp.lpSum(vs) for key, vs in home.items()}
+    home_of = {key: pulp.lpSum(vs) for key, vs in home.items()}  # with games against BYE
     for a, t in enumerate(teams if big else ()):
         for w in weeks[:-1]:
             both = meets_big[t, w] + meets_big[t, w + 1]
@@ -229,21 +251,21 @@ def build_model(season: Season, params: Params = DEFAULT_PARAMS) -> ReferenceMod
     for g, group in enumerate(season.city_groups):
         for w in weeks:
             prob += (
-                pulp.lpSum(home_of[t, w] for t in group.teams) <= group.max_home_per_week,
+                pulp.lpSum(real_home[t, w] for t in group.teams) <= group.max_home_per_week,
                 f"city_{g}_{w}",
             )
     for k, (p, q) in enumerate(s2_pairs(season)):
         for w in weeks:
-            prob += home_of[p, w] + home_of[q, w] <= 1, f"s2_{k}_{w}"
+            prob += real_home[p, w] + real_home[q, w] <= 1, f"s2_{k}_{w}"
 
     br = {
-        (t, w): pulp.LpVariable(f"br_{a}_{w}", 0) for a, t in enumerate(teams) for w in weeks[:-1]
+        (t, w): pulp.LpVariable(f"br_{a}_{w}", 0) for a, t in enumerate(slots) for w in weeks[:-1]
     }
     for (t, w), b in br.items():
-        a = teams.index(t)
+        a = slots.index(t)
         prob += b >= home_of[t, w] + home_of[t, w + 1] - 1, f"brh_{a}_{w}"
         prob += b >= 1 - home_of[t, w] - home_of[t, w + 1], f"bra_{a}_{w}"
-    for a, t in enumerate(teams):
+    for a, t in enumerate(slots):
         prob += pulp.lpSum(br[t, w] for w in weeks[:-1]) <= 1, f"br_team_{a}"
     prob += pulp.lpSum(br.values()) == n - 2, "br_total"
 
@@ -268,7 +290,7 @@ def build_model(season: Season, params: Params = DEFAULT_PARAMS) -> ReferenceMod
                         terms[t].append(cost * v)
     penalty = {t: pulp.lpSum(terms[t]) for t in teams}
     z_max = pulp.LpVariable("Z", 0, cat="Integer")
-    return ReferenceModel(season, prob, x, br, z, penalty, z_max)
+    return ReferenceModel(season, prob, x, br, z, penalty, z_max, bye)
 
 
 def set_warm_start(model: ReferenceModel, schedule: Schedule, params: Params = DEFAULT_PARAMS):
@@ -281,19 +303,63 @@ def set_warm_start(model: ReferenceModel, schedule: Schedule, params: Params = D
         if d is None or (g.home, g.away, g.week, d) not in model.x:
             raise ValueError(f"warm start: {g.home}–{g.away} on {t} is not an R1 variable")
         day_of[g] = d
-    for v in model.x.values():
+    for v in (*model.x.values(), *model.bye.values()):
         v.setInitialValue(0)
     on = {(g.home, g.away, g.week, d) for g, d in day_of.items()}
     for key in on:
         model.x[key].setInitialValue(1)
     plays = {(t, g.week, d) for g, d in day_of.items() for t in (g.home, g.away)}
     home = {(g.home, g.week): 1 for g in day_of} | {(g.away, g.week): 0 for g in day_of}
+    if model.bye:
+        for (t, w), h in bye_venues(s, schedule).items():
+            model.bye[(t, BYE, w) if h else (BYE, t, w)].setInitialValue(1)
+            home[t, w], home[BYE, w] = h, 1 - h
     for (t, w), b in model.br.items():
         b.setInitialValue(int(home[t, w] == home[t, w + 1]))
     for (t, w, d1, d2), v in model.z.items():
         v.setInitialValue(int((t, w, d1) in plays and (t, w + 1, d2) in plays))
     values = [pulp.value(p) or 0 for p in model.penalty.values()]
     model.z_max.setInitialValue(round(max(values, default=0)))
+
+
+def bye_venues(season: Season, schedule: Schedule) -> dict[tuple[str, int], int]:
+    """Venue of every team's game against BYE (1 = hosts BYE) in a schedule with byes,
+    chosen so that the break structure of R1 holds (≤ 1 break per slot, n − 2 in all, n
+    with BYE): a small feasibility ILP. Raises ValueError if there is none (the
+    schedule is not an R1 solution). Used for the warm start."""
+    slots = padded_teams(season)
+    weeks = range(season.n_weeks)
+    home: dict[tuple[str, int], Any] = {}
+    for g in schedule.games:
+        home[g.home, g.week], home[g.away, g.week] = 1, 0
+    prob = pulp.LpProblem("bye_venues", pulp.LpMinimize)
+    h = {
+        (t, w): pulp.LpVariable(f"h_{slots.index(t)}_{w}", cat="Binary")
+        for t in season.team_names
+        for w in weeks
+        if (t, w) not in home
+    }
+    for (t, w), v in h.items():
+        home[t, w] = v
+    for w in weeks:
+        byes = [v for (t, x), v in h.items() if x == w]
+        if len(byes) != 1:
+            raise ValueError(f"week {w + 1} has {len(byes)} teams without a game, expected 1")
+        home[BYE, w] = 1 - byes[0]
+    br = {
+        (t, w): pulp.LpVariable(f"br_{a}_{w}", 0) for a, t in enumerate(slots) for w in weeks[:-1]
+    }
+    for (t, w), b in br.items():
+        prob += b >= home[t, w] + home[t, w + 1] - 1
+        prob += b >= 1 - home[t, w] - home[t, w + 1]
+    for t in slots:
+        prob += pulp.lpSum(br[t, w] for w in weeks[:-1]) <= 1
+    prob += pulp.lpSum(br.values()) == len(slots) - 2
+    prob.setObjective(pulp.lpSum(br.values()))
+    info = solve(prob)
+    if not info.feasible:
+        raise ValueError("warm start: no venues against BYE give the R1 break structure")
+    return {key: round(v.varValue) for key, v in h.items()}
 
 
 def solve_reference(

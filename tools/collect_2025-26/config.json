@@ -60,5 +60,67 @@
       "Başakşehir": "Başakşehir",
       "Samsunspor": "Samsunspor"
     }
+  },
+  "season_file": {
+    "name": "superlig-2025-26",
+    "league": "Süper Lig 2025-26, first half",
+    "big_teams": [
+      "Galatasaray",
+      "Fenerbahçe",
+      "Beşiktaş",
+      "Trabzonspor"
+    ],
+    "city_groups": [
+      {
+        "name": "İstanbul",
+        "city": "istanbul",
+        "max_home_per_week": 4
+      }
+    ],
+    "match_days": [
+      [
+        "Fri",
+        2
+      ],
+      [
+        "Sat",
+        5
+      ],
+      [
+        "Sun",
+        4
+      ],
+      [
+        "Mon",
+        3
+      ]
+    ],
+    "closed_days": [
+      [
+        4,
+        "Mon"
+      ],
+      [
+        5,
+        "Fri"
+      ],
+      [
+        8,
+        "Mon"
+      ],
+      [
+        9,
+        "Fri"
+      ],
+      [
+        12,
+        "Mon"
+      ],
+      [
+        13,
+        "Fri"
+      ]
+    ],
+    "europe_venue": []
   }
 }

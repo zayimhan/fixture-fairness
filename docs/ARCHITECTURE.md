@@ -38,6 +38,9 @@ fixture-fairness/
     api.py                     # public facade — see section 3
     cli.py                     # command line on top of api.py
   experiments/                 # one script per experiment (docs/EXPERIMENTS.md); use api.py
+  tools/                       # real-data collection (stdlib, `python -I`): collect_common.py,
+                               # collect_<season>/config.json, season_yaml.py (season.yaml
+                               # from the verified csv files + the modelling decisions)
   seasons/                     # season input folders (synthetic + real)
   results/                     # generated, gitignored
   paper/                       # tables/*.tex and figures/*.pdf written by experiments/
@@ -96,9 +99,13 @@ design_draw(season, design="D2", order=None) -> DrawDesign
     # feasibility (solve info); the slot layout itself is drawn per draw (DECISIONS #25)
 run_draw(season, design, draw_seed) -> Fixture     # random layout (Stage A) + lottery (Stage B)
 assign_days(season, fixture, method="C1", linearisation="weak",
-            time_limit=60, params=None) -> DayAssignment   # C0[-prio|-fair] | C1 | C1-sum;
+            time_limit=60, params=None, postponed=True) -> DayAssignment
+                                                   # C0[-prio|-fair] | C1 | C1-sum;
                                                    # .schedule, z_star, total, steps (status,
-                                                   # objective, seconds, nodes), feasible/reason
+                                                   # objective, seconds, nodes), feasible/reason;
+                                                   # postponed games fixed to their dates
+                                                   # (postponed=False: ignored, for new draws)
+without_postponed(season) -> Season                # the season without its postponed list
 evaluate(season, schedule, params=None) -> FairnessReport   # per-team P_i and components,
                                                    # max, total, breaks, hard-rule checks
 load_published(path) -> (Season, Schedule)       # JSON of `plan --json` / `reschedule --json`
@@ -109,10 +116,11 @@ reschedule(season_new, published: Schedule, last_played_week, max_changes=None,
     # InputError if `published` does not fit or a played week's European games changed
 plan(season, design="D2", draw_seed=0, method="C1", linearisation="weak",
      time_limit=60, params=None) -> PlanResult     # A -> B -> C in one call; ok, message,
-                                                   # fixture, assignment, report, diagnosis
+                                                   # fixture, assignment, report, diagnosis;
+                                                   # a new draw ignores the postponed list
 solve_reference(season, time_limit=600, warm_start=None) -> ReferenceResult
     # R1 (MODEL §9): schedule, Z*, Σ P, model size, per step incumbent / bound / gap /
-    # proven / warm start used; even n only until step 10
+    # proven / warm start used; odd n with BYE as a template team (MODEL §9)
 certify_days(season, fixture, params=None) -> dict          # MODEL §10 (a): Z*, LP bounds
                                                    # weak/strong, ⌈LP⌉ = Z* certified
 certify_draw(season, design="D2", ks=range(5)) -> list[dict] # §10 (b): LP / ILP / enumerated
@@ -131,7 +139,9 @@ score_fixture(season, rows) -> FairnessReport     # real fixture (week,date,home
 | --- | --- |
 | `Team` | name, stadium |
 | `EuropeGame` | team, date, venue, competition, opponent |
-| `Season` | name, teams, big_teams, city_groups, match_days (day, capacity), weeks, europe; helpers `date(w, d)`, `n`, `n_weeks` |
+| `ClosedDay` | week, day, note: no league games on that day in that week |
+| `PostponedGame` | home, away, week, date, note: a game of the published fixture played on a fixed date between weeks |
+| `Season` | name, teams, big_teams, city_groups, match_days (day, capacity), weeks, europe, closed, postponed; helpers `date(w, d)`, `capacity(day, week=None)` (0 on a closed day), `postponed_date(game)`, `n`, `n_weeks` |
 | `Game` | week, home, away |
 | `Fixture` | games per week (no days), the draw seed and design that produced it |
 | `Schedule` | fixture + **date** of every game (penalties use dates only, so real fixtures with postponed games fit); `Schedule.from_days(season, fixture, days)` for model schedules; helper `date_of(game)` |

@@ -24,8 +24,9 @@ number of changes (one more solve: min changes subject to the hard rules only).
 
 Input errors (raised as InputError): a published schedule that does not belong to the
 season (unknown team, week out of range, a team twice in one week, a pair met twice, a
-date that is not a match day of its week) and, when the published season is given, any
-European change on or before the last match day of week w₀.
+date that is not a match day of its week nor the date of a postponed game) and, when
+the published season is given, any European change on or before the last match day of
+week w₀.
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ import pulp
 from ..domain import Game, Schedule, Season
 from ..inputs.issues import InputError, Issue
 from ..params import DEFAULT_PARAMS, Params
-from .data import DayData, StepInfo, day_data
+from .data import DayData, StepInfo, day_data, day_index
 from .ilp import (
     DEFAULT_LINEARISATION,
     DayModel,
@@ -121,7 +122,6 @@ def check_published(season: Season, published: Schedule, last_played_week: int) 
     teams = set(season.team_names)
     if not 0 <= last_played_week <= season.n_weeks:
         issues.append(_err("last_played_week", f"{last_played_week} is not in 0..{season.n_weeks}"))
-    match_dates = {w: {season.date(w, d) for d in season.day_names} for w in range(season.n_weeks)}
     seen_week: set[tuple[str, int]] = set()
     seen_pair: dict[frozenset[str], int] = {}
     for j, (g, t) in enumerate(published.dated_games()):
@@ -143,12 +143,13 @@ def check_published(season: Season, published: Schedule, last_played_week: int) 
                 _err(path, f"{g.home} and {g.away} meet twice", f"see games[{seen_pair[pair]}]")
             )
         seen_pair.setdefault(pair, j)
-        if t not in match_dates[g.week]:
+        if day_index(season, g, t) is None:
             issues.append(
                 _err(
                     f"{path}.date",
                     f"{g.home}–{g.away} on {t} is not a match day of week {g.week + 1}",
-                    "the week dates or match days of the season changed",
+                    "the week dates or match days of the season changed (a game played "
+                    "outside its week must be listed in `postponed`)",
                 )
             )
     return issues
@@ -291,10 +292,10 @@ def reschedule(
 
 
 def _day_index(season: Season, g: Game, t: dt.date) -> int:
-    for d, day in enumerate(season.day_names):
-        if season.date(g.week, day) == t:
-            return d
-    raise ValueError(f"{t} is not a match day of week {g.week + 1}")  # checked before
+    d = day_index(season, g, t)
+    if d is None:
+        raise ValueError(f"{t} is not a match day of week {g.week + 1}")  # checked before
+    return d
 
 
 def _changes(model: DayModel, d0: list[int], played: dict[int, int]):
@@ -308,7 +309,7 @@ def _changes(model: DayModel, d0: list[int], played: dict[int, int]):
 
 def _forced_reason(data: DayData, m: int, d: int) -> str:
     g, t = data.games[m], data.dates[m][d]
-    day = data.day_names[d]
+    day = data.day_names[d] if d < len(data.day_names) else "postponed date"
     who = [
         f"{e.team} plays {e.competition or 'in Europe'}"
         for e in data.season.europe

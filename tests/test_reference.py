@@ -24,11 +24,8 @@ def synth8():
     return api.load_season(ROOT / "seasons" / "synth-8" / "season.yaml")
 
 
-@cache
-def synth8_hard():
-    """synth-8 with 4 European teams (UCL on Tuesday), 2 qualifier midweeks and one game
-    per match day (Fri, Sat, Sun, Mon = 4 = n/2): rest penalties cannot all be avoided."""
-    p = dataclasses.replace(
+def synth8_hard_params():
+    return dataclasses.replace(
         PRESETS["synth-8"],
         name="synth-8-hard",
         competitions=("UCL", "UCL", "UEL", "UECL"),
@@ -37,7 +34,13 @@ def synth8_hard():
         match_days=(("Fri", 1), ("Sat", 1), ("Sun", 1), ("Mon", 1)),
         qualifier_weeks=2,
     )
-    return make_season(p)
+
+
+@cache
+def synth8_hard():
+    """synth-8 with 4 European teams (UCL on Tuesday), 2 qualifier midweeks and one game
+    per match day (Fri, Sat, Sun, Mon = 4 = n/2): rest penalties cannot all be avoided."""
+    return make_season(synth8_hard_params())
 
 
 @cache
@@ -95,11 +98,44 @@ def test_r1_warm_start_is_used():
     check_r1(synth8(), r)
 
 
-def test_r1_needs_an_even_number_of_teams():
-    s = synth8()
-    odd = dataclasses.replace(s, teams=s.teams[:-1], big_teams=(), city_groups=(), europe=())
-    with pytest.raises(ValueError, match="even number of teams"):
-        api.solve_reference(odd)
+@cache
+def synth7_hard():
+    """synth-8-hard with 7 teams: a BYE every week."""
+    return make_season(dataclasses.replace(synth8_hard_params(), name="synth-7-hard", n_teams=7))
+
+
+def test_r1_with_an_odd_number_of_teams():
+    """Odd n: BYE is a template team of R1, so the (n+1)-team break structure holds, every
+    D2 draw is R1-feasible (bound) and a D2/C1 schedule is accepted as a warm start."""
+    season = synth7_hard()
+    plans = [api.plan(season, draw_seed=k) for k in range(10)]
+    best = min((p for p in plans if p.ok), key=lambda p: p.report.key())
+    r = api.solve_reference(season, time_limit=120, warm_start=best.schedule)
+    assert r.feasible and r.proven_optimal
+    assert r.steps[0].warm_start_used and r.steps[0].warm_start_objective == best.report.max
+    report = api.evaluate(season, r.schedule)
+    assert (r.z_star, r.total) == (report.max, report.total)
+    assert not report.violations
+    assert len(r.schedule.games) == 3 * season.n_weeks  # one team rests every week
+    rests = {
+        t: season.n_weeks - sum(t in (g.home, g.away) for g in r.schedule.games)
+        for t in season.team_names
+    }
+    assert set(rests.values()) == {1}  # every team has exactly one bye
+    breaks = fixture_breaks(season, r.schedule.fixture)
+    assert max(breaks.values()) <= 1 and sum(breaks.values()) <= 6  # ≤ (n+1) − 2
+    assert (r.z_star, r.total) <= (best.report.max, best.report.total)
+
+
+def test_bye_venues_rebuild_the_template_structure():
+    """The warm start infers the venue of every game against BYE from a D2 schedule."""
+    from fixture_opt.reference import bye_venues
+
+    season = synth7_hard()
+    p = api.plan(season, draw_seed=0)
+    venues = bye_venues(season, p.schedule)
+    assert len(venues) == season.n_weeks  # one team without a game per week
+    assert {w for _, w in venues} == set(range(season.n_weeks))
 
 
 @pytest.mark.slow

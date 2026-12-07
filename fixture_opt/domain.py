@@ -69,11 +69,36 @@ class EuropeGame:
 
 
 @dataclass(frozen=True)
+class ClosedDay:
+    """Match day `day` has no league games in week `week` (0-based), e.g. the Monday
+    before an international break; its capacity in that week is 0."""
+
+    week: int
+    day: str
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class PostponedGame:
+    """Game `home`–`away` of week `week` (0-based) is played on `date`, outside the match
+    days of its week (entered by hand, like European games). Stage C fixes it to `date`;
+    it counts in P_i where it is played and is outside the day capacity C_d."""
+
+    home: str
+    away: str
+    week: int
+    date: dt.date
+    note: str = ""
+
+
+@dataclass(frozen=True)
 class Season:
     """A validated season (built by `fixture_opt.inputs.load`, never by hand in the models).
 
     `weeks[w]` is the date of the first match day of week w (0-based); the match days of a
     week are `match_days` in calendar order, so day d of week w is on `date(w, d)`.
+    `closed` lists (week, day) without league games (capacity 0 in that week only);
+    `postponed` lists games played on a fixed date outside their week.
     """
 
     name: str
@@ -84,10 +109,18 @@ class Season:
     weeks: tuple[dt.date, ...]
     europe: tuple[EuropeGame, ...] = ()
     league: str = ""
+    closed: tuple[ClosedDay, ...] = ()
+    postponed: tuple[PostponedGame, ...] = ()
     _stadium: dict[str, str] = field(init=False, repr=False, compare=False)
+    _closed: frozenset[tuple[int, str]] = field(init=False, repr=False, compare=False)
+    _postponed: dict[tuple[int, str, str], dt.date] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "_stadium", {t.name: t.stadium for t in self.teams})
+        object.__setattr__(self, "_closed", frozenset((c.week, c.day) for c in self.closed))
+        object.__setattr__(
+            self, "_postponed", {(p.week, p.home, p.away): p.date for p in self.postponed}
+        )
 
     # ---- sizes ---------------------------------------------------------------------
     @property
@@ -113,8 +146,15 @@ class Season:
     def day_names(self) -> tuple[str, ...]:
         return tuple(m.day for m in self.match_days)
 
-    def capacity(self, day: str) -> int:
+    def capacity(self, day: str, week: int | None = None) -> int:
+        """C_d; 0 in a week (0-based) in which `day` is closed."""
+        if week is not None and (week, day) in self._closed:
+            return 0
         return next(m.capacity for m in self.match_days if m.day == day)
+
+    def postponed_date(self, game: Game) -> dt.date | None:
+        """Fixed date of a postponed game (None if `game` is not postponed)."""
+        return self._postponed.get((game.week, game.home, game.away))
 
     def day_offset(self, day: str) -> int:
         """Days from the first match day of a week to `day`."""
@@ -130,8 +170,9 @@ class Season:
 
     # ---- serialisation -------------------------------------------------------------
     def to_dict(self) -> dict[str, Any]:
-        """JSON-safe dict in the season-file layout (docs/INPUT_SCHEMA.md); dates as ISO."""
-        return {
+        """JSON-safe dict in the season-file layout (docs/INPUT_SCHEMA.md); dates as ISO.
+        The optional `closed_days` and `postponed` are left out when empty."""
+        d = {
             "name": self.name,
             "league": self.league,
             "teams": [{"name": t.name, "stadium": t.stadium} for t in self.teams],
@@ -152,7 +193,21 @@ class Season:
                 }
                 for e in self.europe
             ],
+            "closed_days": [
+                {"week": c.week + 1, "day": c.day, "note": c.note} for c in self.closed
+            ],
+            "postponed": [
+                {
+                    "home": p.home,
+                    "away": p.away,
+                    "week": p.week + 1,
+                    "date": p.date.isoformat(),
+                    "note": p.note,
+                }
+                for p in self.postponed
+            ],
         }
+        return {k: v for k, v in d.items() if v or k not in ("closed_days", "postponed")}
 
 
 # ---- fixtures and schedules ----------------------------------------------------------

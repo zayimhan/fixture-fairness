@@ -23,8 +23,16 @@ python -I tools/collect_common.py build tools/collect_2025-26/config.json $DL/20
 Output in `seasons/2025-26/`: `real_fixture.csv` (week,date,home,away), `teams.csv`,
 `europe.csv`, `weeks.csv`, `sources.csv` (every fact with both sources and status
 verified / conflict / single-source) and `report.md` (match days per week, games without
-an allowed day, postponed games, conflicts, notes). `season.yaml` is written by hand
-(step 10b): it holds modelling decisions (match days, capacities, groups).
+an allowed day, postponed games, conflicts, notes).
+
+`season.yaml` (step 10b) holds modelling decisions as well as facts. It is written by
+`tools/season_yaml.py` from the csv files above and the key `season_file` of
+`config.json` (big teams, city group and cap, match days and capacities, closed days,
+European venue overrides with their two sources; docs/DECISIONS.md #32–#35):
+
+```bash
+python -I tools/season_yaml.py tools/collect_2025-26/config.json seasons/2025-26
+```
 
 Build rules:
 - A league game is verified if TFF and ESPN give the same date and score (dates in Turkish

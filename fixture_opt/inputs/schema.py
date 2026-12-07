@@ -44,6 +44,20 @@ class EuropeGameIn(_Model):
     opponent: str = ""
 
 
+class ClosedDayIn(_Model):
+    week: int  # 1-based
+    day: str
+    note: str = ""
+
+
+class PostponedIn(_Model):
+    home: str
+    away: str
+    week: int  # 1-based
+    date: dt.date
+    note: str = ""
+
+
 class SeasonIn(_Model):
     name: str
     league: str = ""
@@ -53,3 +67,5 @@ class SeasonIn(_Model):
     match_days: list[MatchDayIn]
     weeks: list[dt.date]
     europe: list[EuropeGameIn] = Field(default_factory=list)
+    closed_days: list[ClosedDayIn] = Field(default_factory=list)
+    postponed: list[PostponedIn] = Field(default_factory=list)

@@ -62,5 +62,76 @@
       "Trabzonspor": "Trabzonspor",
       "Başakşehir": "Başakşehir"
     }
+  },
+  "season_file": {
+    "name": "superlig-2024-25",
+    "league": "Süper Lig 2024-25, first half",
+    "big_teams": [
+      "Galatasaray",
+      "Fenerbahçe",
+      "Beşiktaş",
+      "Trabzonspor"
+    ],
+    "city_groups": [
+      {
+        "name": "İstanbul",
+        "city": "istanbul",
+        "max_home_per_week": 4
+      }
+    ],
+    "match_days": [
+      [
+        "Fri",
+        2
+      ],
+      [
+        "Sat",
+        4
+      ],
+      [
+        "Sun",
+        4
+      ],
+      [
+        "Mon",
+        2
+      ]
+    ],
+    "closed_days": [
+      [
+        4,
+        "Mon"
+      ],
+      [
+        5,
+        "Fri"
+      ],
+      [
+        8,
+        "Mon"
+      ],
+      [
+        9,
+        "Fri"
+      ],
+      [
+        12,
+        "Mon"
+      ],
+      [
+        13,
+        "Fri"
+      ]
+    ],
+    "europe_venue": [
+      {
+        "team": "Beşiktaş",
+        "date": "2024-11-28",
+        "venue": "away",
+        "note": "home game vs M. Tel-Aviv played at a neutral venue (Nagyerdei Stadion, Debrecen): the team travels, as for an away game",
+        "source1": "https://match.uefa.com/v5/matches?competitionId=14&seasonYear=2025 (match id 2042166: stadium Nagyerdei Stadion, Debrecen)",
+        "source2": "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa/scoreboard?dates=20241128 (event 720583: venue Nagyerdei Stadium, Debrecen, Hungary)"
+      }
+    ]
   }
 }
