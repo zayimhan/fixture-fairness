@@ -177,7 +177,7 @@ class DayAssignment:
     `reason` explains why (e.g. a game without an allowed match day).
     """
 
-    method: str  # "C0" | "C1" | "C1-sum"
+    method: str  # "C0" | "C0-prio" | "C0-fair" | "C1" | "C1-sum"
     linearisation: str  # "strong" | "weak" | "" (C0)
     schedule: Schedule | None
     z_star: int | None
@@ -186,7 +186,7 @@ class DayAssignment:
     z_proven: bool = False
     feasible: bool = True
     reason: str = ""
-    hard_fallbacks: tuple[str, ...] = ()  # C0: games placed on a day breaking a hard rule
+    hard_fallbacks: tuple[str, ...] = ()  # greedy: games placed on a day breaking a hard rule
 
     def to_dict(self) -> dict[str, Any]:
         return {

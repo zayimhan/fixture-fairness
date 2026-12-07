@@ -15,6 +15,7 @@ SCRIPTS = {
         [
             "tables/e1_main.tex",
             "tables/e1_europe.tex",
+            "tables/e1_paired.tex",
             "figures/e1_box_max.pdf",
             "figures/e1_europe.pdf",
         ],
@@ -23,6 +24,7 @@ SCRIPTS = {
         e2_draw_design,
         [
             "tables/e2_designs.tex",
+            "tables/e2_paired.tex",
             "tables/e2_round_order.tex",
             "figures/e2_team_penalties.pdf",
             "figures/e2_round_order.pdf",
@@ -73,3 +75,19 @@ def test_experiments_use_only_the_public_api():
             for n in names:
                 if n.startswith("fixture_opt"):
                     assert n == "fixture_opt.api", f"{path.name} imports {n}"
+
+
+def test_paired_statistics():
+    """Paired differences on matched draws: mean, bootstrap CI around it, Wilcoxon p."""
+    from experiments.common import paired
+
+    rows = [
+        {"setting": "s", "draw": k, "method": m, "max": v}
+        for k in range(40)
+        for m, v in (("A", 3 + (k % 2)), ("B", 5 + (k % 3)))
+    ]
+    r = paired(pd.DataFrame(rows), "A", "B")
+    assert r["n"] == 40 and r["lo"] <= r["mean"] <= r["hi"] < 0
+    assert r["p"] < 1e-6 and r["lower"] == 1.0
+    same = paired(pd.DataFrame([{**x, "max": 1} for x in rows]), "A", "B")
+    assert same["mean"] == 0 and same["p"] == 1.0 and same["tie"] == 1.0

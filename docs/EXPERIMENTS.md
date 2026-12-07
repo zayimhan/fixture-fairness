@@ -16,14 +16,20 @@ step 10).
    and every metric. Tables (`paper/tables/*.tex`, booktabs) and figures
    (`paper/figures/*.pdf`, IEEE single-column width 3.5 in, readable in grayscale) are
    made from the raw CSV by a separate `report` function, without re-solving
-   (`--report-only`).
+   (`--report-only`). The generated `paper/tables/` and `paper/figures/` are committed
+   (small; the paper is built from the repo), `results/` is not.
 2. **Resumable and parallel.** A rerun skips rows already in raw.csv; rows are appended
    as they finish. `--workers N` runs draws in N processes (one CBC process each).
 3. **Quick mode.** `--quick` (a few draws, short time limits) runs in under a minute; the
    test suite runs every script in quick mode into a temp dir and checks that the tables
    and figures are produced. Full runs are started by the user; every script prints an
    estimate of the full run time at start.
-4. **Provenance.** `results/<experiment>/summary.json` records machine, Python, PuLP,
+4. **Paired statistics.** Methods are compared on the same draw seeds. Every "D2/C1 vs
+   X" comparison reports the paired mean difference of max_i P_i with a 95 % percentile
+   bootstrap CI (10,000 resamples, seed 0) and the two-sided Wilcoxon signed-rank
+   p-value (scipy, pinned in `requirements.txt`; zero differences dropped), plus the
+   shares of draws where D2/C1 is lower / equal / higher.
+5. **Provenance.** `results/<experiment>/summary.json` records machine, Python, PuLP,
    git commit, arguments and total time (Section V of the paper).
 
 Full run of one experiment (example):
@@ -37,7 +43,10 @@ python -m experiments.e1_manual_vs_method --report-only
 
 | Name | Draw design | Match days |
 | --- | --- | --- |
-| D0/C0 | plain lottery | greedy (manual-like) — main baseline |
+| D0/C0 | plain lottery | greedy in fixture order (today's manual practice) |
+| D2/C0 | all hard rules | greedy in fixture order |
+| D2/C0-prio | all hard rules | greedy, constrained games first (careful planner) |
+| D2/C0-fair | all hard rules | greedy, constrained games first, day keeping the worse-off team lowest (fairness-aware planner) — strongest baseline |
 | D0/C1 | plain lottery | fairness ILP |
 | D1/C1 | big-team rule only | fairness ILP |
 | D2/C1 | all hard rules | fairness ILP — **proposed method** |
@@ -45,7 +54,8 @@ python -m experiments.e1_manual_vs_method --report-only
 | R1 | no draw | joint ILP — reference / bound (MODEL §9) |
 
 The draw is not optimised for fairness (DECISIONS #29): every design uses the identity
-round order. Stage C uses the weak linearisation (DECISIONS #28) unless stated.
+round order. Stage C uses the weak linearisation (DECISIONS #28) unless stated. The
+greedy rules are in MODEL §7.
 
 ## Metrics (from `fairness.py`)
 
@@ -58,21 +68,31 @@ worst, and the share of draws reaching the best known value.
 
 ## E1 — Does the method beat manual-like planning? (step 9a)
 
-D0/C0 vs D2/C1, 1,000 draws each on synth-18 and synth-18-hard. Sweep over the number of
-European teams m ∈ {3, …, 7} (synth-18-hard with the first m of its competitions, season
-seeds 1–3), 200 draws per setting. Output: table (mean (worst) of the metrics, share of
-draws where D2/C1 beats D0/C0), box plot of max_i P_i, mean max_i P_i vs m.
+D0/C0, D2/C0, D2/C0-prio, D2/C0-fair vs D2/C1 on the same draw seeds, 1,000 draws each
+on synth-18 and synth-18-hard. Sweep over the number of European teams m ∈ {3, …, 7}
+(synth-18-hard with the first m of its competitions, season seeds 1–3), 200 draws per
+setting. Output: table (mean (worst) of the metrics), paired table (D2/C1 vs each
+baseline, rule 4), box plot of max_i P_i per method, mean max_i P_i vs m.
+
+Story: today's practice (C0 in fixture order) is far off; a smart planner (C0-prio)
+gets close on the total Σ_i P_i but not on the worst-off team; a fairness-aware planner
+(C0-fair) gets close on average, yet C1 is never worse on max_i P_i, is strictly better
+in a large share of the draws and has a lower total — and C1 *proves* its max_i P_i is
+the best possible for the drawn fixture, which no greedy rule can.
 
 ## E2 — What does each part of the draw design contribute? (step 9a)
 
 D0/C1, D1/C1, D2/C1 on the same draw seeds, 1,000 draws each on both seasons. Output:
 table (fairness metrics and hard-rule violations: the rules D2 guarantees and what they
-cost in fairness) + distribution of the per-team penalties on synth-18-hard.
+cost in fairness), paired table (D2 vs D0 and D1, rule 4) + distribution of the
+per-team penalties on synth-18-hard.
 
 **Round order check** (MODEL §5, DECISIONS #29): D2/C1 with the identity order vs all
 cyclic shifts and their reversals (2 · (n − 1) = 34 orders for n = 18) on synth-18-hard,
 200 draws each: Stage A feasibility, total breaks, mean / worst max_i P_i and mean
-Σ_i P_i per order. Shows why the round order is not optimised.
+Σ_i P_i per order; the figure shows each mean with its 95 % bootstrap CI on an axis from
+0, so differences of about 0.1 are not exaggerated. Shows why the round order is not
+optimised.
 
 ## E3 — Fairness objective vs total objective (step 9b)
 

@@ -1,8 +1,13 @@
 """E1 — does the method beat manual-like planning? (docs/EXPERIMENTS.md)
 
-D0/C0 (plain lottery, greedy days) vs D2/C1 (proposed: all hard rules, fairness ILP) on
-synth-18 and synth-18-hard (1,000 draws each), and a sweep over the number of European
-teams m = 3..7 (synth-18-hard with its first m competitions, season seeds 1-3, 200 draws).
+Baselines vs the proposed D2/C1 (all hard rules, fairness ILP) on the same draw seeds:
+D0/C0 (plain lottery, greedy days in fixture order: today's practice), D2/C0 (the same
+greedy on the D2 draw), D2/C0-prio (constrained games first) and D2/C0-fair (constrained
+games first, day that keeps the worse-off team lowest), MODEL §7. Synth-18 and
+synth-18-hard (1,000 draws each), and a sweep over the number of European teams m = 3..7
+(synth-18-hard with its first m competitions, season seeds 1-3, 200 draws each). Every
+"D2/C1 vs X" comparison is paired: mean difference of max_i P_i with a 95 % bootstrap CI
+and the Wilcoxon signed-rank p-value.
 
     python -m experiments.e1_manual_vs_method [--workers 4] [--quick] [--report-only]
 """
@@ -13,16 +18,17 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pandas as pd
+from matplotlib.ticker import MaxNLocator
 
 from experiments.common import (
-    GRAYS,
-    LINESTYLES,
-    MARKERS,
     METRICS,
     Task,
     figure,
     file_season,
+    fmt_ci,
+    fmt_p,
     latex_table,
+    paired,
     run_experiment,
     save,
     solve_draw,
@@ -32,7 +38,17 @@ from experiments.common import (
 from fixture_opt import api
 
 NAME = "e1"
-METHODS = ("D0/C0", "D2/C1")
+METHODS = ("D0/C0", "D2/C0", "D2/C0-prio", "D2/C0-fair", "D2/C1")
+PROPOSED = "D2/C1"
+BASELINES = METHODS[:-1]
+# grayscale plot style per method: (gray, line style, marker, marker face)
+STYLE = {
+    "D0/C0": ("0.0", ":", "x", "0.0"),
+    "D2/C0": ("0.5", ":", "+", "0.5"),
+    "D2/C0-prio": ("0.45", "--", "s", "white"),
+    "D2/C0-fair": ("0.3", "-.", "^", "white"),
+    "D2/C1": ("0.0", "-", "o", "0.0"),
+}
 SEASONS = ("synth-18", "synth-18-hard")
 EUROPE_TEAMS = (3, 4, 5, 6, 7)
 SEASON_SEEDS = (1, 2, 3)
@@ -89,14 +105,8 @@ def report(raw: pd.DataFrame, paper: Path) -> list[Path]:
     europe = ok[ok.group == "europe"]
     if not europe.empty:
         out += [europe_table(europe, paper), europe_plot(europe, paper)]
+    out.append(paired_table(main, europe, paper))
     return out
-
-
-def _better_share(df: pd.DataFrame) -> float:
-    """Share of draws where D2/C1 has a lower max_i P_i than D0/C0 (same draw seed)."""
-    p = df.pivot_table(index=["setting", "draw"], columns="method", values="max")
-    p = p.dropna()
-    return float((p["D2/C1"] < p["D0/C0"]).mean()) if len(p) else float("nan")
 
 
 def main_table(main: pd.DataFrame, paper: Path) -> Path:
@@ -120,7 +130,6 @@ def main_table(main: pd.DataFrame, paper: Path) -> Path:
                     d["league"].mean(),
                     100 * (d["v_draw"] > 0).mean(),
                     d["breaks"].mean(),
-                    100 * _better_share(df) if m == "D2/C1" else None,
                 ]
             )
     n = main.groupby("method").size().min() // max(1, main.season.nunique())
@@ -137,32 +146,84 @@ def main_table(main: pd.DataFrame, paper: Path) -> Path:
             "$\\Sigma P^L$",
             "viol.\\,\\%",
             "breaks",
-            "better\\,\\%",
         ],
         rows,
-        f"E1: manual-like planning (D0/C0) vs the proposed method (D2/C1), {n} draws per "
-        "season. viol.\\,\\%: draws breaking a draw rule (big spacing, city cap, shared "
-        "stadium); better\\,\\%: draws where D2/C1 has a lower $\\max_i P_i$ than D0/C0.",
+        f"E1: manual-like planning (D0/C0), greedy baselines on the D2 draw (C0 in fixture "
+        f"order, C0-prio: constrained games first, C0-fair: constrained games first and the "
+        f"day that keeps the worse-off team lowest) and the proposed D2/C1, {n} draws per "
+        "season, same draw seeds. viol.\\,\\%: draws breaking a draw rule (big spacing, city "
+        "cap, shared stadium). Paired tests: Table~\\ref{tab:e1-paired}.",
         "tab:e1",
-        align="llrrrrrrrrr",
+        align="llrrrrrrrr",
     )
 
 
+def paired_table(main: pd.DataFrame, europe: pd.DataFrame, paper: Path) -> Path:
+    """D2/C1 vs every baseline on the same draws: mean difference of max_i P_i (negative:
+    D2/C1 lower) with 95 % bootstrap CI, Wilcoxon p, shares lower / equal / higher."""
+    groups = [(s, main[main.season == s]) for s in SEASONS]
+    if not europe.empty:
+        groups.append(("sweep $m{=}3..7$", europe))
+    rows = []
+    for name, df in groups:
+        for other in BASELINES:
+            r = paired(df, PROPOSED, other)
+            if not r["n"]:
+                continue
+            rows.append(
+                [
+                    name,
+                    other,
+                    r["n"],
+                    fmt_ci(r),
+                    fmt_p(r["p"]),
+                    f"{100 * r['lower']:.1f}/{100 * r['tie']:.1f}/{100 * r['higher']:.1f}",
+                ]
+            )
+    return latex_table(
+        paper / "tables" / "e1_paired.tex",
+        ["Draws", "vs", "$n$", "$\\Delta$ max [95\\,\\% CI]", "$p$", "lower/eq./higher \\%"],
+        rows,
+        "E1: D2/C1 vs each baseline on the same draws. $\\Delta$ max: mean of "
+        "$\\max_i P_i(\\mathrm{D2/C1}) - \\max_i P_i(X)$ with a 95\\,\\% bootstrap CI "
+        "(10{,}000 resamples); $p$: Wilcoxon signed-rank test (two-sided); last column: "
+        "share of draws where D2/C1 is lower / equal / higher.",
+        "tab:e1-paired",
+        align="llrlrr",
+    )
+
+
+def short(method: str) -> str:
+    return {"D0/C0": "D0/C0", "D2/C1": "C1"}.get(method, method.split("/")[1])
+
+
 def box_plot(main: pd.DataFrame, paper: Path) -> Path:
-    fig, ax = figure(2.2)
-    data, labels = [], []
-    for season in SEASONS:
+    """max_i P_i per method, one panel per season."""
+    fig, axes = figure(2.4, ncols=len(SEASONS))
+    for ax, season in zip(axes, SEASONS, strict=True):
+        data, labels, faces = [], [], []
         for m in METHODS:
             d = main[(main.season == season) & (main.method == m)]["max"]
             if len(d):
                 data.append(d.to_numpy())
-                labels.append(f"{season.replace('synth-', '')}\n{m}")
-    bp = ax.boxplot(data, patch_artist=True, widths=0.55, medianprops={"color": "black"})
-    for i, box in enumerate(bp["boxes"]):
-        box.set_facecolor(GRAYS[2] if i % 2 == 0 else "white")
-        box.set_edgecolor("black")
-    ax.set_xticks(range(1, len(labels) + 1), labels)
-    ax.set_ylabel("$\\max_i P_i$")
+                labels.append(short(m))
+                faces.append("0.7" if m == PROPOSED else "white")
+        if not data:
+            continue
+        bp = ax.boxplot(
+            data,
+            patch_artist=True,
+            widths=0.6,
+            medianprops={"color": "black"},
+            flierprops={"markersize": 2},
+        )
+        for box, face in zip(bp["boxes"], faces, strict=True):
+            box.set_facecolor(face)
+            box.set_edgecolor("black")
+        ax.set_xticks(range(1, len(labels) + 1), labels, rotation=40, ha="right")
+        ax.set_title(season)
+    axes[0].set_ylabel(r"$\mathrm{max}_i\,P_i$")
+    axes[0].yaxis.set_major_locator(MaxNLocator(integer=True))
     return save(fig, paper / "figures" / "e1_box_max.pdf")
 
 
@@ -170,54 +231,58 @@ def europe_table(europe: pd.DataFrame, paper: Path) -> Path:
     rows = []
     for m in sorted(europe.n_europe.unique()):
         d = europe[europe.n_europe == m]
-        c0, c1 = d[d.method == "D0/C0"], d[d.method == "D2/C1"]
+        mx = {k: d[d.method == k]["max"] for k in METHODS}
+        tot = {k: d[d.method == k]["total"] for k in METHODS}
         rows.append(
-            [
-                int(m),
-                c0["max"].mean(),
-                c1["max"].mean(),
-                c0["max"].max(),
-                c1["max"].max(),
-                c0["total"].mean(),
-                c1["total"].mean(),
-                100 * _better_share(d),
-            ]
+            [int(m)]
+            + [mx[k].mean() for k in METHODS]
+            + [mx[k].max() for k in ("D2/C0-fair", PROPOSED)]
+            + [tot[k].mean() for k in ("D2/C0-fair", PROPOSED)]
         )
     return latex_table(
         paper / "tables" / "e1_europe.tex",
         [
             "$m$",
-            "C0 max",
-            "C1 max",
-            "C0 worst",
-            "C1 worst",
-            "C0 $\\Sigma$",
+            "D0/C0",
+            "C0",
+            "prio",
+            "fair",
+            "C1",
+            "fair w.",
+            "C1 w.",
+            "fair $\\Sigma$",
             "C1 $\\Sigma$",
-            "better\\,\\%",
         ],
         rows,
-        "E1: number of European teams $m$ (synth-18-hard calendar, season seeds 1--3); "
-        "D0/C0 vs D2/C1, mean over seeds and draws.",
+        "E1: number of European teams $m$ (synth-18-hard calendar, season seeds 1--3, same "
+        "draws for every method): mean $\\max_i P_i$ per method, worst $\\max_i P_i$ (w.) "
+        "and mean $\\Sigma_i P_i$ of D2/C0-fair and D2/C1.",
         "tab:e1-europe",
     )
 
 
 def europe_plot(europe: pd.DataFrame, paper: Path) -> Path:
-    fig, ax = figure(2.0)
-    for i, m in enumerate(METHODS):
+    fig, ax = figure(2.2)
+    ms = sorted(int(m) for m in europe.n_europe.unique())
+    for m in METHODS:
         d = europe[europe.method == m].groupby("n_europe")["max"].mean()
+        if d.empty:
+            continue
+        gray, ls, marker, face = STYLE[m]
         ax.plot(
             d.index.astype(int),
             d.to_numpy(),
-            color=GRAYS[i],
-            linestyle=LINESTYLES[i],
-            marker=MARKERS[i],
+            color=gray,
+            linestyle=ls,
+            marker=marker,
             markersize=3.5,
+            markerfacecolor=face,
             label=m,
         )
+    ax.set_xticks(ms)
     ax.set_xlabel("teams in European competitions $m$")
-    ax.set_ylabel("mean $\\max_i P_i$")
-    ax.legend(frameon=False)
+    ax.set_ylabel(r"mean $\mathrm{max}_i\,P_i$")
+    ax.legend(frameon=False, ncols=2)
     return save(fig, paper / "figures" / "e1_europe.pdf")
 
 

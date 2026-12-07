@@ -7,7 +7,7 @@ whole-flow tests, the CLI and the future UI.
     design_draw(season, design="D2", ...) -> DrawDesign          Stage A (feasibility)
     run_draw(season, design, draw_seed) -> Fixture               Stage A layout + Stage B
     assign_days(season, fixture, method="C1", linearisation="weak",
-                time_limit=60) -> DayAssignment                  Stage C (C0 | C1 | C1-sum)
+                time_limit=60) -> DayAssignment   Stage C (C0 | C0-prio | C0-fair | C1 | C1-sum)
     evaluate(season, schedule) -> FairnessReport                 MODEL §2
     plan(season, design="D2", draw_seed=0, method="C1", ...) -> PlanResult   A → B → C
     load_published(path) -> (Season, Schedule)                   JSON of `plan --json`
@@ -91,7 +91,7 @@ __all__ = [
 ]
 
 DESIGNS = ("D0", "D1", "D2")
-METHODS = ("C0", "C1", "C1-sum")
+METHODS = ("C0", "C0-prio", "C0-fair", "C1", "C1-sum")
 LINEARISATIONS = ("weak", "strong")
 
 
@@ -138,11 +138,12 @@ def assign_days(
     linearisation: str = DEFAULT_LINEARISATION,
     time_limit: float | None = 60,
 ) -> DayAssignment:
-    """Stage C: C0 greedy, C1 lexicographic fairness ILP or C1-sum (MODEL §7)."""
+    """Stage C: greedy baselines C0 | C0-prio | C0-fair, the lexicographic fairness ILP C1
+    or C1-sum (MODEL §7)."""
     if method not in METHODS:
         raise ValueError(f"method must be one of {METHODS}, got {method!r}")
-    if method == "C0":
-        return assign_greedy(season, fixture)
+    if method.startswith("C0"):
+        return assign_greedy(season, fixture, method=method)
     return assign_ilp(season, fixture, method, linearisation, time_limit)
 
 

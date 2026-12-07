@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from matplotlib.ticker import MaxNLocator
 
 from experiments.common import (
     GRAYS,
@@ -26,7 +27,11 @@ from experiments.common import (
     Task,
     figure,
     file_season,
+    fmt_ci,
+    fmt_p,
     latex_table,
+    mean_ci,
+    paired,
     penalty_values,
     run_experiment,
     save,
@@ -100,7 +105,11 @@ def report(raw: pd.DataFrame, paper: Path) -> list[Path]:
     out = []
     design = raw[raw.part == "design"]
     if not design.empty:
-        out += [design_table(design, paper), penalty_plot(design, paper)]
+        out += [
+            design_table(design, paper),
+            design_paired_table(design, paper),
+            penalty_plot(design, paper),
+        ]
     order = raw[raw.part == "order"]
     if not order.empty:
         out += order_outputs(order, paper)
@@ -153,6 +162,39 @@ def design_table(df: pd.DataFrame, paper: Path) -> Path:
     )
 
 
+def design_paired_table(df: pd.DataFrame, paper: Path) -> Path:
+    """D2/C1 vs D0/C1 and D1/C1 on the same draws: mean difference of max_i P_i (95 %
+    bootstrap CI) and the Wilcoxon p-value; draws where a design is infeasible are left out."""
+    ok = df[df.status == "optimal"]
+    rows = []
+    for season in SEASONS:
+        d = ok[ok.season == season]
+        for other in DESIGNS[:-1]:
+            r = paired(d, "D2/C1", other)
+            if not r["n"]:
+                continue
+            rows.append(
+                [
+                    season,
+                    other.split("/")[0],
+                    r["n"],
+                    fmt_ci(r),
+                    fmt_p(r["p"]),
+                    f"{100 * r['lower']:.1f}/{100 * r['tie']:.1f}/{100 * r['higher']:.1f}",
+                ]
+            )
+    return latex_table(
+        paper / "tables" / "e2_paired.tex",
+        ["Season", "vs", "$n$", r"$\Delta$ max [95\,\% CI]", "$p$", r"lower/eq./higher \%"],
+        rows,
+        "E2: D2 vs the designs without draw rules, both with C1 days, same draws. "
+        r"$\Delta$ max: mean of $\max_i P_i(\mathrm{D2}) - \max_i P_i(X)$ with a "
+        r"95\,\% bootstrap CI; $p$: Wilcoxon signed-rank test (two-sided).",
+        "tab:e2-paired",
+        align="llrlrr",
+    )
+
+
 def penalty_plot(df: pd.DataFrame, paper: Path) -> Path:
     """Share of (team, draw) pairs with P_i = v, per design, on synth-18-hard."""
     hard = df[(df.season == "synth-18-hard") & (df.status == "optimal")]
@@ -185,6 +227,7 @@ def order_summary(df: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for (shift, rev), d in df.groupby(["shift", "reversed"]):
         ok = d[d.status == "optimal"]
+        mean, lo, hi = mean_ci(ok["max"])
         rows.append(
             {
                 "shift": int(shift),
@@ -192,7 +235,9 @@ def order_summary(df: pd.DataFrame) -> pd.DataFrame:
                 "feasible": not d.status.eq("infeasible_design").all(),
                 "draws": len(ok),
                 "breaks": ok["breaks"].mean() if len(ok) else np.nan,
-                "max_mean": ok["max"].mean() if len(ok) else np.nan,
+                "max_mean": mean,
+                "max_lo": lo,
+                "max_hi": hi,
                 "max_worst": ok["max"].max() if len(ok) else np.nan,
                 "total_mean": ok["total"].mean() if len(ok) else np.nan,
             }
@@ -217,6 +262,7 @@ def order_outputs(df: pd.DataFrame, paper: Path) -> list[Path]:
     if len(feas):
         best, worst = feas.loc[feas.max_mean.idxmin()], feas.loc[feas.max_mean.idxmax()]
         picks += [(f"best: {label(best)}", best), (f"worst: {label(worst)}", worst)]
+    half = float(np.nanmean((feas.max_hi - feas.max_lo) / 2)) if len(feas) else float("nan")
     rows = [
         [name, "yes" if r.feasible else "no", r.breaks, r.max_mean, r.max_worst, r.total_mean]
         for name, r in picks
@@ -236,25 +282,36 @@ def order_outputs(df: pd.DataFrame, paper: Path) -> list[Path]:
         ["Round order", "feasible", "breaks", "mean max", "worst max", "mean $\\Sigma P$"],
         rows,
         "E2: round order check on synth-18-hard (D2/C1, same draws per order): identity "
-        "vs all cyclic shifts and their reversals.",
+        r"vs all cyclic shifts and their reversals. The 95\,\% CI of a mean max over the "
+        rf"draws of one order is about $\pm${half:.2f}: differences of about 0.1 between "
+        r"orders are of the order of the sampling noise (Fig.~\ref{fig:e2-order}).",
         "tab:e2-order",
     )
     fig, ax = figure(2.0)
     for i, rev in enumerate((False, True)):
         d = feas[feas.reversed == rev]
-        ax.plot(
-            d["shift"],
+        x = d["shift"] + (0.2 if rev else -0.2)  # side by side, CIs do not overlap visually
+        ax.errorbar(
+            x,
             d.max_mean,
+            yerr=[d.max_mean - d.max_lo, d.max_hi - d.max_mean],
             linestyle="none",
             marker=MARKERS[i],
-            markersize=3.5,
+            markersize=3,
             color=GRAYS[i],
             markerfacecolor=GRAYS[i] if i == 0 else "white",
+            elinewidth=0.6,
+            capsize=1.2,
             label="reversed" if rev else "cyclic shift",
         )
+    # an honest scale: from 0 to one above the largest worst case, integer ticks
+    top = float(np.nanmax(feas.max_worst)) if len(feas) else 1.0
+    ax.set_ylim(0, top + 1)
+    ax.yaxis.set_major_locator(MaxNLocator(integer=True))
     ax.set_xlabel("cyclic shift of the round order")
-    ax.set_ylabel("mean $\\max_i P_i$")
-    ax.legend(frameon=False)
+    ax.set_ylabel(r"mean $\mathrm{max}_i\,P_i$ (95 % CI)")
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.legend(frameon=False, loc="lower right", ncols=2)
     return [table, save(fig, paper / "figures" / "e2_round_order.pdf")]
 
 

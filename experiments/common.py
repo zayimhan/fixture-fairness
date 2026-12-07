@@ -37,8 +37,16 @@ from fixture_opt import api
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# measured on the development laptop (step 9a), seconds per draw and method incl. the draw
-SECONDS = {"C0": 0.01, "C1": 0.21, "C1-sum": 0.14, "design": 0.02}
+# measured on the development laptop with 10 workers (step 9a fix, E1 full run): seconds
+# per draw and method; "draw" = Stage A layout + lottery, repeated for every method
+SECONDS = {
+    "C0": 0.03,
+    "C0-prio": 0.03,
+    "C0-fair": 0.03,
+    "C1": 0.6,
+    "C1-sum": 0.4,
+    "draw": 0.24,
+}
 
 
 # ---- tasks and seasons ----------------------------------------------------------------------
@@ -169,6 +177,76 @@ def stats(x: Iterable[float]) -> dict[str, float]:
     }
 
 
+BOOTSTRAP = 10_000  # resamples of every bootstrap CI (seed 0)
+
+
+def mean_ci(x: Iterable[float], level: float = 0.95) -> tuple[float, float, float]:
+    """Mean and its percentile bootstrap CI (BOOTSTRAP resamples, seed 0)."""
+    a = np.asarray(list(x), dtype=float)
+    if a.size == 0:
+        return np.nan, np.nan, np.nan
+    rng = np.random.default_rng(0)
+    chunk = max(1, 2_000_000 // a.size)  # resamples per batch (bounded memory)
+    means = np.concatenate(
+        [
+            a[rng.integers(0, a.size, size=(min(chunk, BOOTSTRAP - i), a.size))].mean(axis=1)
+            for i in range(0, BOOTSTRAP, chunk)
+        ]
+    )
+    lo, hi = np.percentile(means, [50 * (1 - level), 50 * (1 + level)])
+    return float(a.mean()), float(lo), float(hi)
+
+
+def paired(
+    df: pd.DataFrame,
+    method: str,
+    other: str,
+    value: str = "max",
+    keys: Sequence[str] = ("setting", "draw"),
+) -> dict[str, float]:
+    """Paired comparison of `method` vs `other` on the same draws (rows matched on `keys`):
+    differences δ = value(method) − value(other) (negative: `method` is lower), their mean
+    with a 95 % bootstrap CI, the Wilcoxon signed-rank p-value (two-sided, zero
+    differences dropped; p = 1 if all are zero) and the shares of draws with δ < 0, = 0, > 0.
+    """
+    from scipy.stats import wilcoxon
+
+    p = df.pivot_table(index=list(keys), columns="method", values=value).dropna()
+    if method not in p or other not in p or p.empty:
+        return {"n": 0}
+    delta = (p[method] - p[other]).to_numpy(dtype=float)
+    mean, lo, hi = mean_ci(delta)
+    pvalue = 1.0 if not np.any(delta) else float(wilcoxon(delta).pvalue)
+    return {
+        "n": int(delta.size),
+        "mean": mean,
+        "lo": lo,
+        "hi": hi,
+        "p": pvalue,
+        "lower": float((delta < 0).mean()),
+        "tie": float((delta == 0).mean()),
+        "higher": float((delta > 0).mean()),
+    }
+
+
+def fmt_p(p: float) -> str:
+    """p-value for a table: $<10^{-4}$ below 0.0001, else three significant digits."""
+    if p is None or np.isnan(p):
+        return "--"
+    return "$<10^{-4}$" if p < 1e-4 else f"{p:.3g}"
+
+
+def fmt_ci(r: dict[str, float]) -> str:
+    """Mean difference with its CI: `-4.20 [-4.38, -4.02]`."""
+    if not r.get("n"):
+        return "--"
+
+    def num(x: float) -> str:
+        return f"{x:.2f}".replace("-0.00", "0.00")
+
+    return f"{num(r['mean'])} [{num(r['lo'])}, {num(r['hi'])}]"
+
+
 def penalty_values(raw: pd.DataFrame) -> np.ndarray:
     """All per-team penalties of the rows (for distribution plots)."""
     out = [int(v) for s in raw["penalties"].dropna() for v in str(s).split(";") if v != ""]
@@ -226,8 +304,9 @@ MARKERS = ("o", "s", "^", "D")
 LINESTYLES = ("-", "--", ":", "-.")
 
 
-def figure(height: float = 2.3, width: float = 3.5):
-    """A figure in the paper style: IEEE single column (3.5 in), 8 pt serif, grayscale."""
+def figure(height: float = 2.3, width: float = 3.5, ncols: int = 1, sharey: bool = True):
+    """A figure in the paper style: IEEE single column (3.5 in), 8 pt serif, grayscale.
+    With `ncols` > 1 the axes are returned as an array."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -248,9 +327,10 @@ def figure(height: float = 2.3, width: float = 3.5):
             "pdf.fonttype": 42,
         }
     )
-    fig, ax = plt.subplots(figsize=(width, height))
-    ax.grid(axis="y", color="0.85", linewidth=0.5)
-    ax.set_axisbelow(True)
+    fig, ax = plt.subplots(1, ncols, figsize=(width, height), sharey=sharey and ncols > 1)
+    for a in np.atleast_1d(ax):
+        a.grid(axis="y", color="0.85", linewidth=0.5)
+        a.set_axisbelow(True)
     return fig, ax
 
 
@@ -296,7 +376,7 @@ def estimate_seconds(tasks: Sequence[Task]) -> float:
     total = 0.0
     for t in tasks:
         for m in t.methods:
-            total += SECONDS.get(m.split("/")[-1], SECONDS["C1"]) + SECONDS["design"]
+            total += SECONDS.get(m.split("/")[-1], SECONDS["C1"]) + SECONDS["draw"]
     return total
 
 

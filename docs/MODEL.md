@@ -271,13 +271,30 @@ Z* is not proven (`z_proven = False`).
 Ablation **C1-sum**: only step 2 without the Z* bound (minimise total penalty). It shows
 what the fairness objective changes.
 
-### C0 — greedy baseline (imitates manual planning)
+### Greedy baselines C0, C0-prio, C0-fair
 
-Weeks in order; inside a week games in fixture order; each game gets the day with
-capacity left (and no S_3 clash, no European same-date clash) that adds the least penalty
-for its two teams given the days already fixed (c^EU of the day plus ℓ to each team's
-previous game); ties → earliest day. If no day is free of hard conflicts, the first day
-with capacity, and the game is listed as a hard-rule fallback.
+All three go week by week and give each game one day among the days with capacity left,
+no S_3 clash and no European same-date clash; if there is none, the first day with
+capacity left, and the game is listed as a hard-rule fallback. The **added penalty** of
+day d for game m and its team i ∈ {h(m), a(m)} is
+
+    a_i(m, d) = c^EU_{i,m,d} + ℓ(d', d)   (d' = day of the previous game of i, already fixed)
+
+and A_i is the penalty of team i accumulated over the games placed so far, so after the
+last game A_i = P_i.
+
+- **C0 — manual planning as done in practice:** games in fixture order; the day with the
+  least a_h + a_a, ties → earliest day. Myopic: early games of a week take the scarce
+  days (e.g. Monday) before the constrained games of the European teams come.
+- **C0-prio — a careful planner:** inside each week, games ordered by the number of
+  allowed days with a_h + a_a = 0 at the start of the week (fewest first, ties → fixture
+  order); then the day rule of C0.
+- **C0-fair — a fairness-aware planner:** the same order, ties → the game whose teams
+  have the higher max(A_h, A_a) first; the day that minimises max(A_h + a_h, A_a + a_a),
+  then a_h + a_a, then the earliest day.
+
+None of them proves anything about max_i P_i; they are the baselines C1 is compared
+with (E1).
 
 ## 8. Reschedule — European date changes after publication
 

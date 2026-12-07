@@ -51,7 +51,7 @@ python -m fixture_opt.cli plan seasons/synth-18-hard/season.yaml --method C0 --j
 ```
 
 Options: `--design D0|D1|D2` (default D2), `--seed k`,
-`--method C0|C1|C1-sum` (greedy, lexicographic min-max then sum, sum only; default C1),
+`--method C0|C0-prio|C0-fair|C1|C1-sum` (greedy baselines, lexicographic min-max then sum, sum only; default C1),
 `--linearisation weak|strong` (default weak), `--time-limit` seconds per solver step,
 `--json PATH` (`-` = standard output) writes the full result.
 

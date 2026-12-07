@@ -29,7 +29,7 @@ fixture-fairness/
       diagnose.py              # why Stage A is infeasible
       lottery.py               # Stage B draw (MODEL §6)
     days/
-      greedy.py                # C0 (MODEL §7)
+      greedy.py                # C0, C0-prio, C0-fair (MODEL §7)
       ilp.py                   # C1 and C1-sum, weak/strong linearisation (MODEL §7)
       reschedule.py            # MODEL §8
     reference.py               # R1 no-draw model (MODEL §9)
@@ -96,7 +96,7 @@ design_draw(season, design="D2", order=None) -> DrawDesign
     # feasibility (solve info); the slot layout itself is drawn per draw (DECISIONS #25)
 run_draw(season, design, draw_seed) -> Fixture     # random layout (Stage A) + lottery (Stage B)
 assign_days(season, fixture, method="C1", linearisation="weak",
-            time_limit=60) -> DayAssignment         # C0 | C1 | C1-sum; .schedule, z_star,
+            time_limit=60) -> DayAssignment         # C0[-prio|-fair] | C1 | C1-sum; .schedule, z_star,
                                                    # total, steps (solve info), feasible/reason
 evaluate(season, schedule) -> FairnessReport       # per-team P_i and components,
                                                    # max, total, breaks, hard-rule checks
