@@ -158,6 +158,7 @@ class StepInfo:
     status: str
     objective: float | None
     seconds: float
+    nodes: int | None = None  # branch-and-bound nodes (None for greedy or when not logged)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -165,6 +166,7 @@ class StepInfo:
             "status": self.status,
             "objective": self.objective,
             "seconds": round(self.seconds, 3),
+            "nodes": self.nodes,
         }
 
 

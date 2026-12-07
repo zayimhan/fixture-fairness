@@ -96,9 +96,10 @@ design_draw(season, design="D2", order=None) -> DrawDesign
     # feasibility (solve info); the slot layout itself is drawn per draw (DECISIONS #25)
 run_draw(season, design, draw_seed) -> Fixture     # random layout (Stage A) + lottery (Stage B)
 assign_days(season, fixture, method="C1", linearisation="weak",
-            time_limit=60) -> DayAssignment         # C0[-prio|-fair] | C1 | C1-sum; .schedule, z_star,
-                                                   # total, steps (solve info), feasible/reason
-evaluate(season, schedule) -> FairnessReport       # per-team P_i and components,
+            time_limit=60, params=None) -> DayAssignment   # C0[-prio|-fair] | C1 | C1-sum;
+                                                   # .schedule, z_star, total, steps (status,
+                                                   # objective, seconds, nodes), feasible/reason
+evaluate(season, schedule, params=None) -> FairnessReport   # per-team P_i and components,
                                                    # max, total, breaks, hard-rule checks
 load_published(path) -> (Season, Schedule)       # JSON of `plan --json` / `reschedule --json`
 move_europe_game(season, team, old_date, new_date) -> Season   # validated new season
@@ -107,11 +108,18 @@ reschedule(season_new, published: Schedule, last_played_week, max_changes=None,
     # MODEL §8: new schedule, moves (game, old, new), Z*, Σ P, changes, steps, reason;
     # InputError if `published` does not fit or a played week's European games changed
 plan(season, design="D2", draw_seed=0, method="C1", linearisation="weak",
-     time_limit=60) -> PlanResult                  # A -> B -> C in one call; ok, message,
+     time_limit=60, params=None) -> PlanResult     # A -> B -> C in one call; ok, message,
                                                    # fixture, assignment, report, diagnosis
 solve_reference(season, time_limit=600, warm_start=None) -> ReferenceResult
     # R1 (MODEL §9): schedule, Z*, Σ P, model size, per step incumbent / bound / gap /
     # proven / warm start used; even n only until step 10
+certify_days(season, fixture, params=None) -> dict          # MODEL §10 (a): Z*, LP bounds
+                                                   # weak/strong, ⌈LP⌉ = Z* certified
+certify_draw(season, design="D2", ks=range(5)) -> list[dict] # §10 (b): LP / ILP / enumerated
+capacity_duals(season, fixture, linearisation="weak", params=None) -> list[dict]
+    # §10 (c): per match day the summed LP dual and (Z*, Σ P) with C_d and C_d + 1
+# params: a Params (rest days, penalty table "increasing" | "linear"); default
+# DEFAULT_PARAMS; varied only in the sensitivity analysis (DECISIONS #9)
 synth_params(preset) -> SynthParams                # synthetic presets (experiments)
 synth_season(preset, **overrides) -> Season       # e.g. competitions, europe_big, seed
 score_fixture(season, rows) -> FairnessReport     # real fixture (week,date,home,away)

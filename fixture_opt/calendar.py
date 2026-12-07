@@ -12,7 +12,7 @@ import datetime as dt
 from collections.abc import Iterable
 
 from .domain import EuropeGame, Season
-from .params import DEFAULT_PARAMS, Params, phi
+from .params import DEFAULT_PARAMS, Params
 
 
 def date(season: Season, w: int, day: str) -> dt.date:
@@ -35,10 +35,10 @@ def rest_eu(t: dt.date, e: EuropeGame, params: Params = DEFAULT_PARAMS) -> int:
     after = (t - e.date).days
     r_a = params.rest_after_eu(e.venue)
     if 0 < after < r_a:
-        return phi(r_a - after)
+        return params.phi(r_a - after)
     before = -after
     if 0 < before < params.rest_before_eu:
-        return phi(params.rest_before_eu - before)
+        return params.phi(params.rest_before_eu - before)
     return 0
 
 
@@ -49,4 +49,4 @@ def eu_cost(t: dt.date, europe: Iterable[EuropeGame], params: Params = DEFAULT_P
 
 def league_rest_cost(t1: dt.date, t2: dt.date, params: Params = DEFAULT_PARAMS) -> int:
     """ℓ = φ(max(0, r_L − (t2 − t1))) for two chronologically consecutive league games."""
-    return phi(max(0, params.rest_league - (t2 - t1).days))
+    return params.phi(max(0, params.rest_league - (t2 - t1).days))

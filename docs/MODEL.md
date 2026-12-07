@@ -33,7 +33,7 @@ the gap between the surrounding weeks is long and produces no penalty.
 | r_A^away | 4 | minimum days from a European away game to the next league game |
 | r_B | 3 | minimum days from a league game to the next European game |
 | r_L | 5 | minimum days between two league games of the same team |
-| φ(k) | k(k+1)/2 | penalty for a rest that is k days short: φ(1)=1, φ(2)=3, φ(3)=6, … |
+| φ(k) | k(k+1)/2 | penalty for a rest that is k days short: φ(1)=1, φ(2)=3, φ(3)=6, … ("increasing" table; the sensitivity analysis E6 also uses the "linear" table φ(k) = k) |
 
 There is no break weight: breaks are counted and reported, but they are not a penalty
 (DECISIONS #26).

@@ -121,8 +121,10 @@ def solve_draw(
     draw: int,
     order: tuple[int, ...] | None = None,
     time_limit: float | None = 60,
+    params: api.Params | None = None,
 ) -> dict[str, Any]:
-    """Draw k of `design` (round order `order`) and match days by `method`: metrics row."""
+    """Draw k of `design` (round order `order`) and match days by `method` (rest
+    parameters `params`, sensitivity only): metrics row."""
     season = season_of(spec)
     d = design_of(spec, design, order)
     if not d.feasible:
@@ -130,18 +132,20 @@ def solve_draw(
     t0 = time.perf_counter()
     fixture = api.run_draw(season, d, draw)
     t1 = time.perf_counter()
-    a = api.assign_days(season, fixture, method, time_limit=time_limit)
+    a = api.assign_days(season, fixture, method, time_limit=time_limit, params=params)
     t2 = time.perf_counter()
     if not a.feasible:
         return {"status": "infeasible_days", "t_draw": t1 - t0, "t_days": t2 - t1}
-    row = metrics_row(season, a.schedule)
+    row = metrics_row(season, a.schedule, params)
     status = a.steps[-1].status if a.steps else "greedy"
     row.update(status=status, z_proven=a.z_proven, t_draw=t1 - t0, t_days=t2 - t1)
     return row
 
 
-def metrics_row(season: api.Season, schedule: api.Schedule) -> dict[str, Any]:
-    r = api.evaluate(season, schedule)
+def metrics_row(
+    season: api.Season, schedule: api.Schedule, params: api.Params | None = None
+) -> dict[str, Any]:
+    r = api.evaluate(season, schedule, params)
     values = [p.total for _, p in r.penalties]
     kinds = [v.kind for v in r.hard_violations]
     return {
@@ -334,9 +338,10 @@ def figure(height: float = 2.3, width: float = 3.5, ncols: int = 1, sharey: bool
     return fig, ax
 
 
-def save(fig, path: Path) -> Path:
+def save(fig, path: Path, rect: tuple[float, float, float, float] | None = None) -> Path:
+    """Tight layout (inside `rect`, e.g. to leave room for a figure legend) and save."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.tight_layout(pad=0.3)
+    fig.tight_layout(pad=0.3, rect=rect)
     fig.savefig(path)
     import matplotlib.pyplot as plt
 
@@ -390,10 +395,12 @@ def run_experiment(
     description: str = "",
     add_args: Callable[[argparse.ArgumentParser], None] | None = None,
     followup: Callable[[pd.DataFrame, argparse.Namespace], Iterable[dict]] | None = None,
+    estimate: Callable[[Sequence[Task]], float] = estimate_seconds,
 ) -> dict[str, Any]:
     """`add_args` adds experiment options; `followup(raw, args)` runs after the draw tasks
     (e.g. a long reference solve that needs their results) and yields more raw rows, each
-    written as soon as it is yielded."""
+    written as soon as it is yielded; `estimate(tasks)` = seconds on one worker (default:
+    `SECONDS` per draw and method)."""
     ap = argparse.ArgumentParser(prog=f"python -m experiments.{name}", description=description)
     ap.add_argument("--quick", action="store_true", help="a few draws, < 1 min")
     ap.add_argument("--workers", type=int, default=1, help="processes (one CBC each)")
@@ -413,8 +420,8 @@ def run_experiment(
         all_tasks = make_tasks(a.quick)
         done = _done_keys(raw_path)
         tasks = [t for t in all_tasks if not set(t.keys()) <= done]
-        full = estimate_seconds(make_tasks(False))
-        todo = estimate_seconds(tasks)
+        full = estimate(make_tasks(False))
+        todo = estimate(tasks)
         print(
             f"{name}: {len(all_tasks)} tasks, {len(all_tasks) - len(tasks)} already done; "
             f"estimate {todo / max(1, a.workers) / 60:.1f} min for this run with "

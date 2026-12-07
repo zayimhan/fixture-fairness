@@ -142,21 +142,69 @@ teams through pairings and capacities.
 
 ## E5 — Reschedule: fairness vs stability (step 9c)
 
-Start from a published D2/C1 schedule. Perturb European dates (move one game by ±1 day,
-Tue↔Wed↔Thu; 100 random scenarios per w₀ ∈ {3, 8, 12}). Reschedule (order: min Z →
-min changed games → min Σ P, DECISIONS #30) with change budget k = 0, 1, 2, … up to the
-unlimited result. Output: curve of max_i P_i (and Σ_i P_i) vs number of changed games;
-share of scenarios where k = 0 is infeasible; solve times (seconds → live demo).
+`experiments/e5_reschedule.py`. Published schedules: D2/C1 of synth-18-hard, draws 0–9.
+Reschedule order min Z → min changed games → min Σ P (DECISIONS #30).
+
+- **A — one game moves:** after w₀ ∈ {3, 8, 12} played weeks one European game after
+  week w₀ moves by one day (Tue → Wed, Thu → Wed, Wed → Tue or Thu; venue unchanged).
+  100 scenarios per w₀; scenario j uses published draw j mod 10 and
+  `random.Random(100000 + 1000 w₀ + j)`.
+- **B — "UEFA reveal":** the schedule is planned with every league-phase European game on
+  the Thursday of its midweek (qualifier midweeks unchanged); then the season's real days
+  are revealed at once (UCL Thu → Tue: 16 games move by 2 days); w₀ = the last week
+  before the first league-phase game (6 on synth-18-hard). One scenario per published
+  draw.
+
+Per scenario: "do nothing" (published days under the new calendar), the unlimited
+reschedule (changes, max_i P_i, Σ_i P_i, time) and the budget curve k = 0, 1, … below
+the unlimited number of changes (at that number the budget result equals the unlimited
+one). Output: main table (do nothing vs reschedule, changes, share improved, share with
+k = 0 infeasible, time), budget table (share infeasible, mean max and Σ per k) and the
+figure mean max_i P_i vs k, one curve per w₀ (and one for B) with the do-nothing level
+dashed.
+
+Result (8 workers, 26 s, every solve proven optimal, no hard violation): **A** a one-day
+move rarely matters — do nothing keeps mean max 4.76–4.79 (Σ ≈ 25.2), the reschedule
+lowers max_i P_i in only 4–6 % of the scenarios (mean 0.2 changes, at most 8), k = 0 is
+never infeasible, ≈ 0.3 s per reschedule (max 0.9 s). **B** the reveal hurts: do nothing
+7.90 / Σ 40.8, the unlimited reschedule 5.00 / Σ 32.2 with 8.1 changes on average (5–12),
+improved in 10 of 10; the curve falls steadily (k = 2: 6.6, k = 4: 6.3, k = 6: 5.7,
+k = 10: 5.2). For comparison, planning the same fixtures with the real days known (E1,
+draws 0–9) gives 4.70 / Σ 25.2: the reschedule recovers the worst team almost fully,
+the total only partly (weeks 1–6 are already played).
 
 ## E6 — Sensitivity and certification (step 9c)
 
-- Parameter sweeps, 200 draws per setting: r_A^away ∈ {3, 4, 5}, r_L ∈ {4, 5, 6},
-  Monday capacity ∈ {1, 2, 3}, city cap ∈ {cap−1, cap, cap+1}, penalty table (linear vs
-  increasing). Output: one sensitivity figure (max_i P_i vs parameter).
-- Certification table: share of draws whose Z* is certified by ⌈LP⌉ = Z*; weak vs strong
-  linearisation (LP bound, nodes, time); Stage A ILP vs exhaustive enumeration on
-  synth-8; LP duals of the day capacities vs the integer change on re-solve (indicator
-  only, MODEL §10).
+`experiments/e6_sensitivity.py`.
+
+- **Sensitivity** on synth-18-hard, 200 D2 draws per setting, D2/C1 and D2/C0-fair, one
+  parameter at a time: r_A^away ∈ {3, 4, 5}, r_L ∈ {4, 5, 6}, Monday capacity ∈ {1, 2, 3},
+  city cap ∈ {3, 4, 5} (default 4), penalty table φ increasing k(k+1)/2 vs linear k
+  (`Params.penalty_table`). Rest days and φ go in through `api.Params` (not user input,
+  DECISIONS #9); capacities and the city cap through `synth_season` overrides. City cap 3
+  makes the D2 design infeasible ("cap 3 is too small, 4 would work"): skipped, reported.
+  Output: table (mean (worst) max_i P_i of both methods, mean Σ, paired Δ max with CI and
+  p) and a small-multiples figure (mean max_i P_i with 95 % CI per parameter value).
+- **Certification** (MODEL §10), one table in four blocks: (a) share of draws whose Z* is
+  certified by ⌈LP⌉ = Z*, weak and strong LP, 200 draws each of synth-18 and
+  synth-18-hard; (b) C1 weak vs strong on 50 synth-18-hard draws (LP bound, step 1 nodes
+  and time, total C1 time); (c) Stage A ILP vs enumeration of all feasible layouts on
+  synth-8, D1 and D2, 100 weight vectors each (LP gap); (d) summed LP duals of the day
+  capacities (step 1 relaxation) vs the integer change of Z* and Σ P after C_d + 1, 20
+  synth-18-hard draws (indicator only).
+
+Result (8 workers, 196 s; 4,780 rows). **Sensitivity** (C1 vs C0-fair, mean max (worst),
+paired Δ max, all p < 10⁻⁴): default 4.71 (6) vs 5.21 (7), Δ −0.49; r_A^away 3 / 5:
+1.66 vs 1.85 (Δ −0.20) / 14.19 vs 15.13 (Δ −0.95); r_L 4 = default (league rest never
+binds below 5), r_L 6: 4.88 vs 6.14 (Δ −1.27, Σ 30.4 vs 49.2); Monday capacity 2 / 3:
+2.38 vs 2.74 / 2.16 vs 2.25; city cap 5: 4.78 vs 5.25, city cap 3: D2 infeasible; φ
+linear: 4.71 vs 5.13. C1 is better in every setting, and the gap grows when rest is
+scarcer (r_A^away 5, r_L 6). **Certification:** ⌈LP⌉ = Z* in 100 % of 200 + 200 draws
+(weak = strong LP bound, mean 0.80 / 4.32); C1 needs 0 branch-and-bound nodes, weak 0.24 s
+vs strong 1.84 s per draw (same LP bound); Stage A ILP = enumeration in 100 % (D1 8, D2
+38 layouts, max LP gap 0.39 / 0.60); capacity +1: Fri and Sat duals 0 and no integer
+change, Sun dual −1.23 (Z* −0.70, lower in 70 %), Mon dual −3.15 (Z* −2.20, lower in
+100 %, Σ −12.3) — the duals rank the days correctly but overstate Sun.
 
 ## E7 — Real seasons (step 10)
 

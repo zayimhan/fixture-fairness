@@ -7,7 +7,14 @@ import json
 import pandas as pd
 import pytest
 
-from experiments import e1_manual_vs_method, e2_draw_design, e3_lexicographic, e4_reference
+from experiments import (
+    e1_manual_vs_method,
+    e2_draw_design,
+    e3_lexicographic,
+    e4_reference,
+    e5_reschedule,
+    e6_sensitivity,
+)
 
 SCRIPTS = {
     "e1": (
@@ -38,7 +45,21 @@ SCRIPTS = {
         e4_reference,
         ["tables/e4_reference.tex", "figures/e4_draws_vs_r1.pdf"],
     ),
+    "e5": (
+        e5_reschedule,
+        ["tables/e5_main.tex", "tables/e5_budget.tex", "figures/e5_budget_curve.pdf"],
+    ),
+    "e6": (
+        e6_sensitivity,
+        [
+            "tables/e6_sensitivity.tex",
+            "tables/e6_certification.tex",
+            "figures/e6_sensitivity.pdf",
+        ],
+    ),
 }
+# columns that identify a raw row (E5: one budget row per k)
+ROW_KEYS = {"e5": ["setting", "draw", "method", "k"]}
 
 
 @pytest.mark.parametrize("name", sorted(SCRIPTS))
@@ -55,7 +76,7 @@ def test_quick_run_resume_and_report(name, tmp_path):
     assert r"\toprule" in tex and r"\bottomrule" in tex
     raw = pd.read_csv(out / "raw.csv")
     assert list(raw.columns) == module.FIELDS
-    assert not raw.duplicated(["setting", "draw", "method"]).any()
+    assert not raw.duplicated(ROW_KEYS.get(name, ["setting", "draw", "method"])).any()
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     assert summary["pulp"] == "2.9.0" and summary["rows"] == len(raw)
 
@@ -99,3 +120,26 @@ def test_paired_statistics():
     assert r["p"] < 1e-6 and r["lower"] == 1.0
     same = paired(pd.DataFrame([{**x, "max": 1} for x in rows]), "A", "B")
     assert same["mean"] == 0 and same["p"] == 1.0 and same["tie"] == 1.0
+
+
+def test_e5_scenarios_and_budget_curve(tmp_path):
+    """Type A moves one European game by one day after week w₀; the budget curve ends at
+    the unlimited result and is never better than it."""
+    season = e5_reschedule.season_of(e5_reschedule.SEASON)
+    for w0 in e5_reschedule.W0S:
+        team, old, new = e5_reschedule.a_scenario(season, w0, 0)
+        assert abs((new - old).days) == 1 and new.strftime("%a") in ("Tue", "Wed", "Thu")
+        assert old > season.date(w0 - 1, season.day_names[-1])
+    planned, w0 = e5_reschedule.assumed(e5_reschedule.SEASON)
+    late = [e for e in planned.europe if e.date > season.date(w0 - 1, season.day_names[-1])]
+    assert late and all(e.date.strftime("%a") == "Thu" for e in late)
+    out = tmp_path / "r"
+    e5_reschedule.main(["--quick", "--out", str(out), "--paper", str(tmp_path / "p")])
+    raw = pd.read_csv(out / "raw.csv")
+    for setting in raw.setting.unique():
+        c = e5_reschedule.curve(raw, setting)
+        unl = raw[(raw.setting == setting) & (raw.method == "unlimited")].set_index("draw")
+        for draw, d in c.groupby("draw"):
+            ok = d[d.feasible]
+            assert ok["max"].min() == unl.loc[draw, "max"]
+            assert ok["max"].is_monotonic_decreasing

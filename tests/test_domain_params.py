@@ -3,14 +3,21 @@
 import datetime as dt
 from pathlib import Path
 
+import pytest
+
 from fixture_opt.inputs.load import load_season
-from fixture_opt.params import DEFAULT_PARAMS, phi
+from fixture_opt.params import DEFAULT_PARAMS, Params, phi
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_phi_table():
     assert [phi(k) for k in range(-1, 5)] == [0, 0, 1, 3, 6, 10]
+    assert [phi(k, "linear") for k in range(-1, 5)] == [0, 0, 1, 2, 3, 4]
+    assert [Params(penalty_table="linear").phi(k) for k in range(4)] == [0, 1, 2, 3]
+    assert DEFAULT_PARAMS.penalty_table == "increasing"
+    with pytest.raises(ValueError):
+        Params(penalty_table="quadratic")
 
 
 def test_default_parameters_match_model():

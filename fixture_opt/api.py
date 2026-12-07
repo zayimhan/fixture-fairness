@@ -7,8 +7,9 @@ whole-flow tests, the CLI and the future UI.
     design_draw(season, design="D2", ...) -> DrawDesign          Stage A (feasibility)
     run_draw(season, design, draw_seed) -> Fixture               Stage A layout + Stage B
     assign_days(season, fixture, method="C1", linearisation="weak",
-                time_limit=60) -> DayAssignment   Stage C (C0 | C0-prio | C0-fair | C1 | C1-sum)
-    evaluate(season, schedule) -> FairnessReport                 MODEL §2
+                time_limit=60, params=None) -> DayAssignment
+                                 Stage C (C0 | C0-prio | C0-fair | C1 | C1-sum)
+    evaluate(season, schedule, params=None) -> FairnessReport    MODEL §2
     plan(season, design="D2", draw_seed=0, method="C1", ...) -> PlanResult   A → B → C
     load_published(path) -> (Season, Schedule)                   JSON of `plan --json`
     move_europe_game(season, team, old_date, new_date) -> Season
@@ -16,6 +17,12 @@ whole-flow tests, the CLI and the future UI.
                season_published=None) -> RescheduleResult       MODEL §8
     solve_reference(season, time_limit=600, warm_start=None) -> ReferenceResult   R1, §9
     synth_params(preset) -> SynthParams;  synth_season(preset, **overrides) -> Season
+    certify_days(season, fixture, params=None) -> dict           MODEL §10 (a)
+    certify_draw(season, design="D2", ks=range(5)) -> list[dict] MODEL §10 (b)
+    capacity_duals(season, fixture, ...) -> list[dict]           MODEL §10 (c)
+
+`params` (a `Params`, default `DEFAULT_PARAMS`) is varied only in the sensitivity
+analysis: the rest days and the penalty table are fixed, not user input (DECISIONS #9).
 
 Errors are results, not stack traces: an infeasible draw design carries the `diagnose`
 explanation, an infeasible match-day assignment or change budget its reason (ARCHITECTURE
@@ -33,6 +40,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import certify as _certify
 from .days.data import DayAssignment
 from .days.greedy import assign_greedy
 from .days.ilp import DEFAULT_LINEARISATION, assign_ilp
@@ -50,15 +58,18 @@ from .inputs.load import move_europe_game as _move_europe_game
 from .inputs.load import read_raw as _read_raw
 from .inputs.load import validate as _validate
 from .inputs.published import load_published as _load_published
+from .params import DEFAULT_PARAMS, PENALTY_TABLES, Params
 from .reference import ReferenceResult, ReferenceStep
 from .reference import solve_reference as _solve_reference
 from .synth import PRESETS, SynthParams, make_season
 
 __all__ = [
+    "DEFAULT_PARAMS",
     "DESIGNS",
     "INFO_KINDS",
     "LINEARISATIONS",
     "METHODS",
+    "PENALTY_TABLES",
     "DayAssignment",
     "Diagnosis",
     "DrawDesign",
@@ -67,6 +78,7 @@ __all__ = [
     "InputError",
     "Issue",
     "Move",
+    "Params",
     "PlanResult",
     "ReferenceResult",
     "ReferenceStep",
@@ -75,6 +87,9 @@ __all__ = [
     "Season",
     "SynthParams",
     "assign_days",
+    "capacity_duals",
+    "certify_days",
+    "certify_draw",
     "design_draw",
     "evaluate",
     "load_published",
@@ -137,19 +152,21 @@ def assign_days(
     method: str = "C1",
     linearisation: str = DEFAULT_LINEARISATION,
     time_limit: float | None = 60,
+    params: Params | None = None,
 ) -> DayAssignment:
     """Stage C: greedy baselines C0 | C0-prio | C0-fair, the lexicographic fairness ILP C1
-    or C1-sum (MODEL §7)."""
+    or C1-sum (MODEL §7); `params` only for the sensitivity analysis."""
     if method not in METHODS:
         raise ValueError(f"method must be one of {METHODS}, got {method!r}")
+    params = params or DEFAULT_PARAMS
     if method.startswith("C0"):
-        return assign_greedy(season, fixture, method=method)
-    return assign_ilp(season, fixture, method, linearisation, time_limit)
+        return assign_greedy(season, fixture, params, method=method)
+    return assign_ilp(season, fixture, method, linearisation, time_limit, params)
 
 
-def evaluate(season: Season, schedule: Schedule) -> FairnessReport:
+def evaluate(season: Season, schedule: Schedule, params: Params | None = None) -> FairnessReport:
     """Penalties P_i, max, total, breaks and hard-rule checks of a dated schedule."""
-    return penalties(season, schedule)
+    return penalties(season, schedule, params or DEFAULT_PARAMS)
 
 
 @dataclass(frozen=True)
@@ -206,16 +223,17 @@ def plan(
     method: str = "C1",
     linearisation: str = DEFAULT_LINEARISATION,
     time_limit: float | None = 60,
+    params: Params | None = None,
 ) -> PlanResult:
     """Stage A → B → C in one call, for one draw."""
     d = design_draw(season, design)
     if not d.feasible:
         return PlanResult(season, d, draw_seed, diagnosis=diagnose(season, design, d.order))
     fixture = run_draw(season, d, draw_seed)
-    assignment = assign_days(season, fixture, method, linearisation, time_limit)
+    assignment = assign_days(season, fixture, method, linearisation, time_limit, params)
     if not assignment.feasible:
         return PlanResult(season, d, draw_seed, fixture, assignment)
-    report = evaluate(season, assignment.schedule)
+    report = evaluate(season, assignment.schedule, params)
     return PlanResult(season, d, draw_seed, fixture, assignment, report)
 
 
@@ -290,3 +308,33 @@ def synth_season(preset: str = "synth-18-hard", **overrides: Any) -> Season:
     """A validated synthetic season: the preset with some parameters replaced (e.g.
     `competitions`, `europe_big`, `seed`, `name`); pure, randomness from `seed` only."""
     return make_season(dataclasses.replace(synth_params(preset), **overrides))
+
+
+# ---- certification (MODEL §10) ------------------------------------------------------------
+
+
+def certify_days(season: Season, fixture: Fixture, params: Params | None = None) -> dict[str, Any]:
+    """Stage C: C1's Z* and the step 1 LP bounds (weak, strong); `certified_by_lp_*` is
+    True when ⌈LP⌉ = Z*, i.e. the LP bound alone proves Z*."""
+    return _certify.stage_c_certificate(season, fixture, params or DEFAULT_PARAMS)
+
+
+def certify_draw(
+    season: Season, design: str = "D2", ks: Sequence[int] = range(5)
+) -> list[dict[str, Any]]:
+    """Stage A, per draw k: LP value, ILP value and the best enumerated layout of
+    max Σ w_{kp} a_{kp} (small seasons only: enumerates every feasible layout)."""
+    if design not in DESIGNS:
+        raise ValueError(f"design must be one of {DESIGNS}, got {design!r}")
+    return _certify.stage_a_certificate(season, design, list(ks))
+
+
+def capacity_duals(
+    season: Season,
+    fixture: Fixture,
+    linearisation: str = DEFAULT_LINEARISATION,
+    params: Params | None = None,
+) -> list[dict[str, Any]]:
+    """Per match day: summed LP dual of the capacity rows (step 1 relaxation) next to the
+    integer (Z*, Σ P) of C1 with C_d and with C_d + 1 (an indicator, not a price)."""
+    return _certify.capacity_duals(season, fixture, linearisation, params or DEFAULT_PARAMS)

@@ -85,3 +85,41 @@ def test_bad_arguments():
         api.design_draw(s, "D3")
     with pytest.raises(ValueError):
         api.assign_days(s, planned().fixture, method="C2")
+
+
+def test_params_reach_every_method():
+    """Sensitivity parameters go through `plan`, `assign_days` and `evaluate`: the
+    objective values of each method are the penalties of `evaluate` with the same params."""
+    s = synth18()
+    hard = api.load_season(ROOT / "seasons" / "synth-18-hard" / "season.yaml")
+    linear = api.Params(penalty_table="linear", rest_league=6)
+    for season in (s, hard):
+        for method in ("C0-fair", "C1"):
+            r = api.plan(season, draw_seed=1, method=method, params=linear)
+            assert r.ok and r.report == api.evaluate(season, r.schedule, linear)
+            assert r.assignment.z_star == r.report.max
+            assert r.assignment.total == r.report.total
+    # the default parameters are the default
+    base = api.plan(hard, draw_seed=1)
+    assert api.evaluate(hard, base.schedule) == api.evaluate(
+        hard, base.schedule, api.DEFAULT_PARAMS
+    )
+
+
+def test_steps_report_nodes():
+    a = planned().assignment
+    assert all(isinstance(st.nodes, int) for st in a.steps)
+    assert all("nodes" in st for st in a.to_dict()["steps"])
+
+
+def test_certification_through_the_api():
+    hard = api.load_season(ROOT / "seasons" / "synth-18-hard" / "season.yaml")
+    f = api.plan(hard, draw_seed=0).fixture
+    c = api.certify_days(hard, f)
+    assert c["z_star"] == 5 and c["certified_by_lp_weak"]
+    rows = api.capacity_duals(hard, f)
+    assert {r["day"] for r in rows} == set(hard.day_names)
+    s8 = api.load_season(ROOT / "seasons" / "synth-8" / "season.yaml")
+    assert all(r["ilp_equals_enumeration"] for r in api.certify_draw(s8, "D2", [0, 1]))
+    with pytest.raises(ValueError):
+        api.certify_draw(s8, "D3")

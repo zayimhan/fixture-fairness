@@ -90,6 +90,8 @@ python -m experiments.e2_draw_design --workers 4
 python -m experiments.e2_draw_design --report-only           # tables/figures from raw.csv
 python -m experiments.e3_lexicographic --workers 4
 python -m experiments.e4_reference --workers 4 --r1-limit 1800 # R1: about 1 h
+python -m experiments.e5_reschedule --workers 4                # reschedule scenarios
+python -m experiments.e6_sensitivity --workers 4               # sensitivity + certification
 ```
 
 From Python, use `fixture_opt.api` (`plan`, `design_draw`, `run_draw`, `assign_days`,

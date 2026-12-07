@@ -219,7 +219,7 @@ def lp_bound(
 
 
 def _step(name: str, info: SolveInfo) -> StepInfo:
-    return StepInfo(name, info.status, info.objective, info.seconds)
+    return StepInfo(name, info.status, info.objective, info.seconds, info.nodes)
 
 
 def no_solution(info: SolveInfo) -> str:
