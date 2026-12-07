@@ -1,0 +1,169 @@
+# Design plan — user interface (step 11b)
+
+The brief is DECISIONS #37 and docs/PLAN.md step 11. This plan fixes colours, type,
+layout and principles before any screen beyond the Plan screen is built. Section 6 is
+the review of a first draft against the "avoid" list of the brief, with what changed.
+
+The audience: a lecturer and classmates watching a 3-minute live demo on a projector or
+a laptop, and a federation planner who has to trust the result. The screen must answer
+one question at a glance: **who gets the short rest, when, and why.**
+
+## 1. Principles
+
+1. **The season map is the only thing that is loud.** Every other element (header,
+   controls, table, explanation) is set in ink on paper with rules and alignment, no
+   fills, no boxes around boxes.
+2. **Structure from the grid itself.** Team rows run through the map *and* the numbers
+   of the team table, so a row is read left to right as one line: name, 17 weeks, its
+   penalty. No cards; sections are separated by space and one hairline rule.
+3. **Every colour also has a number or a shape.** Penalty marks carry their points as a
+   digit, European games are a diamond (not just blue), the selected game has a ring,
+   the selected team a bold name and a row band.
+4. **Explain, don't decorate.** Summary values are written as one Turkish sentence, not
+   as tiles. Hover and the explanation panel say the reason in words with the rule:
+   "3 gün dinlenme, 4 gerekli".
+5. **Motion only for meaning.** The one animation (11c) is a moved game travelling from
+   its old slot to its new one after a reschedule; nothing fades in, nothing bounces on
+   hover; `prefers-reduced-motion` turns it into an instant swap with the old slot
+   outlined.
+6. **Plain Turkish, sentence case.** Buttons say what they do ("Kurayı çek",
+   "Günleri yeniden hesapla"); errors say what is wrong and how to fix it. All strings
+   live in `app/web/src/strings.ts`.
+
+## 2. Colour
+
+Light theme first. Six named colours plus one sequential scale. Contrast ratios are
+against Paper (#F3F4F1).
+
+| Name | Hex | Use | Contrast |
+| --- | --- | --- | --- |
+| Ink | `#1B2129` | text, rules of the selected state, focus ring | 14.7 : 1 |
+| Graphite | `#56606A` | secondary text, axis dates; unpenalised game marks use a lighter tint `#7C868F` (3.4 : 1) | 5.8 : 1 |
+| Rule | `#D3D7D1` | hairlines, week separators, row bands use Ink at 5 % | — |
+| Paper | `#F3F4F1` | page background (cool light grey, not cream) | — |
+| Europe | `#1A64A6` | European game diamonds and their legend | 5.6 : 1 |
+| Moved | `#0B7A61` | reschedule: moved games and their path (11c) | 4.8 : 1 |
+
+**Fatigue scale** (sequential, light → strong, one hue family; the digit inside the mark
+is the primary carrier, the colour the secondary one; every step has a darker outline so
+the mark itself has ≥ 3 : 1 against Paper):
+
+| Points | Fill | Outline | Digit |
+| --- | --- | --- | --- |
+| 1 | `#F6D77A` | `#9C7A10` | Ink (11.5 : 1) |
+| 2 | `#F0A04B` | `#9A5A12` | Ink (7.6 : 1) |
+| 3 | `#C2412F` | `#8E2D1A` | white (5.1 : 1) |
+| 4+ | `#8F1D2C` | `#5A0F19` | white (8.8 : 1) |
+
+Unpenalised games are light Graphite marks (`#7C868F`): present, quiet. In the first
+build they were full Graphite and outweighed the 1-point marks; the lighter tint keeps
+the eye on the penalties and still meets 3 : 1 for graphics. The scale avoids the purple/indigo
+range, and Europe blue and Moved green are far from it and from each other in hue and
+lightness.
+
+## 3. Type
+
+One family: **Barlow Semi Condensed** (Jeremy Tribby, OFL), self-hosted through
+`@fontsource/barlow-semi-condensed`, subsets latin + latin-ext (ç ğ ı İ ö ş ü).
+Semi-condensed fits 17 weeks and long club names ("Gençlerbirliği") without a second
+family. All numbers use tabular figures (`font-variant-numeric: tabular-nums`) so
+columns of points line up; no monospace anywhere.
+
+| Role | Size / line | Weight | Use |
+| --- | --- | --- | --- |
+| Screen title | 28 / 32 | 600 | "Plan" |
+| Section | 19 / 24 | 600 | "Sezon haritası", "Seçili maç" |
+| Body | 15 / 22 | 400 | summary sentence, explanations |
+| Label | 13 / 16 | 500 | column heads, legend, inputs, nav |
+| Axis | 12 / 14 | 400 | week dates, "milli ara" |
+| Map digit | 11 / 11 | 600 | points inside a mark |
+
+Sentence case everywhere; no letter-spacing tricks, no uppercase labels.
+
+## 4. Layout (Plan screen, 1440 × 900; 1280 × 800 is the same with narrower weeks)
+
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ Adil fikstür    Sezon   Plan   Takvim değişikliği   Gerçek fikstür          2025-26    │ 52
+│                         ‾‾‾‾                                                           │
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ Plan                                Kura tasarımı [D2 ▾]  Kura no [  5 ]  [Kurayı çek] │
+│ En yorgun takımın cezası 2 puan; toplam 6 puan, 4 takım ceza aldı. Seri sayısı 16.      │ 84
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ Sezon haritası     ▮ maç (hafta içinde Cu Ct Pz Pt sırası)  ◆ Avrupa  1 2 3 4+ ceza    │ 28
+│              1     2     3     4  ara  5     6   …    17         Avrupa Lig Toplam Seri │
+│              8 Ağu 15 Ağu 22 Ağu 29 Ağu 12 Eyl …      19 Ara                            │ 36
+│ Fenerbahçe ◆ ▮···◆ ···▮ ◆··▮· ···▮ ◆ │ ▮··· …                       2    0    2     1  │
+│ Başakşehir ◆ ··▮·◆ ▮··· ◆··[1] ···▮  │ …                            2    0    2     1  │ 18 rows
+│ Galatasaray  ·▮··  ▮··· ··▮·  ·▮··   │ …  ◆ ··[1]·                  1    0    1     1  │ × 24–26
+│ …                                                                                       │
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ Seçili maç  Hafta 6 · Pazar 21 Eylül · Fenerbahçe – Galatasaray                        │
+│ Galatasaray: 18 Eylül'deki Avrupa maçından (Frankfurt, deplasman) sonra 3 gün           │ rest
+│ dinlenme, 4 gerekli. 1 puan.                                                            │
+│ Fenerbahçe: bu maç için ceza yok.                                                       │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Map geometry (computed from the container width, `ResizeObserver`):
+
+```
+ week w column                     between weeks w and w+1: a midweek gutter
+ ┌─────┬─────┬─────┬─────┐ ┌──┐    (European games of that midweek, ◆ filled =
+ │ Cu  │ Ct  │ Pz  │ Pt  │ │◆ │     home, ◇ = away); an international break adds
+ └─────┴─────┴─────┴─────┘ └──┘    a wider gap labelled "ara" in the header
+   ▮ = the team's game on that day; digit inside when it costs points
+```
+
+- label column 136 px, table 4 × 44 px, week width = (rest − gutters) / 17, clamped to
+  40–64 px (≈ 59 px at 1440, ≈ 50 px at 1280); row height 26 px (24 px below 860 px
+  viewport height);
+- rows sorted by P_i (highest first, ties by name, Turkish collation), so the teams
+  that paid are on top; the table columns are the same rows;
+- the explanation panel sits under the map; with nothing selected it explains the most
+  expensive game.
+
+Tablet (≥ 768 px): the map scrolls horizontally inside its own region with the team
+column sticky; the explanation drops under it.
+
+## 5. Interaction (Plan screen)
+
+- Hover or focus a game → a small tooltip: "Pazar 21 Eylül · Fenerbahçe – Galatasaray
+  (deplasman) · 1 puan: 3 gün dinlenme, 4 gerekli".
+- Click / Enter on a game → selects it (Ink ring), explanation panel shows both teams.
+- Click / Enter on a team name → selects the team (bold name, 5 % Ink row band); the
+  panel lists all its penalty terms in date order. Escape clears.
+- Keyboard: one game is in the tab order (roving tabindex); arrow keys move between
+  weeks and teams; the focus ring is a 2 px Ink outline, always visible.
+
+## 6. Review of the first draft against the "avoid" list
+
+The first draft (my sketch before this document) had seven things the brief rules out
+or that drift towards a generated look. Changes:
+
+| First draft | Rule | Change |
+| --- | --- | --- |
+| Three summary tiles "2 / En yüksek ceza", "6 / Toplam", "4 / Cezalı takım" | no decorative "big number + small label" tiles | one sentence under the title with the numbers in weight 600 |
+| Map, table and explanation each in a white rounded card with a soft shadow | no identical rounded cards with soft shadows | no cards: one hairline rule between header, map and panel; the table is part of the map rows |
+| Column heads "AVRUPA · LİG · TOPLAM" in small caps with letter-spacing | no ALL-CAPS eyebrow labels | sentence-case labels at 13 px weight 500 |
+| Europe in a violet (#6D4BC4) to stand apart from the warm fatigue scale | no purple / indigo | Europe blue `#1A64A6`, plus a diamond shape so colour is not the only cue |
+| Points in a monospace font for alignment | no monospace for labels | tabular figures of Barlow Semi Condensed |
+| "Kurayı çek →" and a fade-in of the map on load | no "→" in buttons; no fade-in on every section | plain "Kurayı çek"; no entrance motion at all |
+| Warm off-white page (#F7F1E6) behind the orange–red scale | no cream + terracotta | cool light grey Paper `#F3F4F1`; the scale's darkest steps are crimson, not terracotta |
+
+Also checked and kept out: gradients (none: all fills flat), emoji (none), black + acid
+green (Moved is a deep green on a light page, used only for moved games), hover
+animation on every element (only the tooltip appears, without transition).
+
+## 7. Accessibility and quality floor
+
+- WCAG AA: body text Ink on Paper 14.7 : 1, secondary Graphite 5.8 : 1, digits on the
+  fatigue fills ≥ 5.1 : 1 (table in §2); mark outlines ≥ 3.6 : 1 against Paper. The
+  first palette had step 3 at `#D8573C`, whose white digit measured 3.9 : 1; it was
+  darkened to `#C2412F`.
+- Colour is never alone: digits for points, diamond for Europe, ring for selection,
+  weight and band for the selected team.
+- Visible focus on every interactive element; the map is operable by keyboard.
+- Target 1280–1440 px wide; usable on a tablet (horizontal scroll of the map only).
+- Numbers in the map, the table and the summary come from the same API response
+  (`PlanOut`), so they always agree with `fixture_opt.fairness`.

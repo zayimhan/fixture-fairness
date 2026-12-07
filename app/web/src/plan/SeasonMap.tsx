@@ -1,0 +1,254 @@
+// The season map (docs/DESIGN.md): rows = teams, columns = weeks; inside a week the
+// game's match day; European games in the midweek gutters; penalty points as digits on
+// the fatigue scale; the team table continues every row on the right. Hand-written SVG.
+import { useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+import { tr } from "../strings";
+import { shortReason } from "./explain";
+import { layoutMap } from "./layout";
+import type { Cell, EuropeMark, MapModel } from "./transform";
+import { fatigueStep } from "./transform";
+
+interface Props {
+  model: MapModel;
+  width: number;
+  rowH: number;
+  selectedGame: string | undefined;
+  selectedTeam: string | undefined;
+  onGame: (key: string) => void;
+  onTeam: (team: string) => void;
+}
+
+type Hover =
+  | { kind: "game"; cell: Cell; team: string; x: number; y: number }
+  | { kind: "europe"; e: EuropeMark; x: number; y: number };
+
+export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGame, onTeam }: Props) {
+  const L = useMemo(
+    () => layoutMap(width, model.weeks, model.days.length, model.rows.length, rowH),
+    [width, model, rowH],
+  );
+  const [hover, setHover] = useState<Hover | null>(null);
+  const [focus, setFocus] = useState({ r: 0, w: 0 });
+  const refs = useRef(new Map<string, SVGGElement>());
+
+  const move = (e: KeyboardEvent, r: number, w: number) => {
+    const step: Record<string, [number, number]> = {
+      ArrowLeft: [0, -1],
+      ArrowRight: [0, 1],
+      ArrowUp: [-1, 0],
+      ArrowDown: [1, 0],
+    };
+    const d = step[e.key];
+    if (!d) return;
+    e.preventDefault();
+    let [nr, nw] = [r + d[0], w + d[1]];
+    while (nr >= 0 && nr < model.rows.length && nw >= 0 && nw < model.weeks.length) {
+      if (model.rows[nr]?.cells[nw]) {
+        setFocus({ r: nr, w: nw });
+        refs.current.get(`${nr}:${nw}`)?.focus();
+        return;
+      }
+      [nr, nw] = [nr + d[0], nw + d[1]];
+    }
+  };
+
+  const activate = (e: KeyboardEvent, fn: () => void) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      fn();
+    }
+  };
+
+  const markH = rowH - 8;
+  const out: ReactNode[] = [];
+
+  // week header, separators, international breaks
+  model.weeks.forEach((w) => {
+    const x = L.weekX(w.index);
+    const mid = x + (L.weekW - L.gutter) / 2;
+    out.push(
+      <g key={`wk${w.index}`} className="week-head">
+        <text x={mid} y={15} className="week-number" textAnchor="middle">
+          {w.number}
+        </text>
+        <text x={mid} y={32} className="axis" textAnchor="middle">
+          {tr.date.short(w.firstDay)}
+        </text>
+        <line x1={x - 0.5} x2={x - 0.5} y1={L.headerH} y2={L.height - 4} className="week-rule" />
+      </g>,
+    );
+    if (w.breakBefore)
+      out.push(
+        <text key={`br${w.index}`} x={x - L.breakGap / 2 - 1} y={32} className="axis" textAnchor="middle">
+          {tr.map.weekBreak}
+        </text>,
+      );
+  });
+
+  // table header
+  const cols = [tr.map.columns.eu, tr.map.columns.league, tr.map.columns.total, tr.map.columns.breaks];
+  cols.forEach((c, k) =>
+    out.push(
+      <text key={`col${k}`} x={L.tableX + (k + 1) * L.colW - 4} y={32} className="col-head" textAnchor="end">
+        {c}
+      </text>,
+    ),
+  );
+  out.push(<line key="head-rule" x1={0} x2={L.width} y1={L.headerH - 0.5} y2={L.headerH - 0.5} className="rule" />);
+
+  model.rows.forEach((row, r) => {
+    const y = L.rowY(r);
+    const cy = y + rowH / 2;
+    const selected = row.team === selectedTeam;
+    out.push(
+      <g key={`row${r}`}>
+        {selected && <rect x={0} y={y} width={L.width} height={rowH} className="row-band" />}
+        <line x1={0} x2={L.width} y1={y + rowH - 0.5} y2={y + rowH - 0.5} className="row-rule" />
+        <g
+          className="team"
+          role="button"
+          tabIndex={0}
+          aria-pressed={selected}
+          aria-label={tr.map.teamButton(row.team, row.total)}
+          onClick={() => onTeam(row.team)}
+          onKeyDown={(e) => activate(e, () => onTeam(row.team))}
+        >
+          <rect x={0} y={y + 1} width={L.labelW} height={rowH - 2} className="hit" />
+          <text x={4} y={cy} dy="0.35em" className={selected ? "team-name selected" : "team-name"}>
+            {row.team}
+          </text>
+        </g>
+        {[row.eu, row.league, row.total, row.breaks].map((v, k) => (
+          <text
+            key={k}
+            x={L.tableX + (k + 1) * L.colW - 4}
+            y={cy}
+            dy="0.35em"
+            textAnchor="end"
+            className={`num${v === 0 ? " zero" : ""}${k === 2 ? " strong" : ""}`}
+          >
+            {v}
+          </text>
+        ))}
+      </g>,
+    );
+
+    // match-day slots: faint dots where the team could have played
+    model.weeks.forEach((w) => {
+      for (let d = 0; d < model.days.length; d++)
+        out.push(
+          <circle
+            key={`dot${r}:${w.index}:${d}`}
+            cx={L.slotX(w.index, d) + L.slotW / 2}
+            cy={cy}
+            r={1}
+            className="slot-dot"
+          />,
+        );
+    });
+
+    // European games in the gutters (several in one gutter are stacked)
+    const perGutter = new Map<number, number>();
+    row.europe.forEach((e) => {
+      const k = perGutter.get(e.after) ?? 0;
+      perGutter.set(e.after, k + 1);
+      const x = L.gutterX(e.after);
+      const ey = cy + (k === 0 ? 0 : k % 2 ? -5 : 5);
+      const s = 4.5;
+      out.push(
+        <path
+          key={`eu${r}:${e.date}`}
+          d={`M${x} ${ey - s}L${x + s} ${ey}L${x} ${ey + s}L${x - s} ${ey}Z`}
+          className={`europe ${e.venue}`}
+          onMouseEnter={() => setHover({ kind: "europe", e, x, y: ey })}
+          onMouseLeave={() => setHover(null)}
+        />,
+      );
+    });
+
+    // games
+    row.cells.forEach((c, w) => {
+      if (!c || c.dayIndex < 0) return;
+      const x = L.slotX(w, c.dayIndex) + 1;
+      const mw = Math.max(6, L.slotW - 2);
+      const step = fatigueStep(c.points);
+      const isSel = c.key === selectedGame;
+      const focused = focus.r === r && focus.w === w;
+      out.push(
+        <g
+          key={`g${r}:${w}`}
+          ref={(el) => {
+            if (el) refs.current.set(`${r}:${w}`, el);
+            else refs.current.delete(`${r}:${w}`);
+          }}
+          className="game"
+          role="button"
+          tabIndex={focused ? 0 : -1}
+          aria-pressed={isSel}
+          aria-label={tr.map.gameLabel(
+            row.team,
+            c.week,
+            c.opponent,
+            tr.venue[c.venue],
+            tr.date.long(c.date),
+            c.points,
+          )}
+          onClick={() => {
+            setFocus({ r, w });
+            onGame(c.key);
+          }}
+          onKeyDown={(e) => {
+            activate(e, () => onGame(c.key));
+            move(e, r, w);
+          }}
+          onFocus={() => setFocus({ r, w })}
+          onMouseEnter={() => setHover({ kind: "game", cell: c, team: row.team, x: x + mw / 2, y })}
+          onMouseLeave={() => setHover(null)}
+        >
+          <rect x={x - 2} y={y + 2} width={mw + 4} height={rowH - 4} className="focus" />
+          {isSel && <rect x={x - 2} y={y + 2} width={mw + 4} height={rowH - 4} className="sel" />}
+          <rect x={x} y={y + 4} width={mw} height={markH} className={`mark f${step}`} />
+          {c.points > 0 && (
+            <text x={x + mw / 2} y={cy} dy="0.36em" textAnchor="middle" className={`digit f${step}`}>
+              {c.points}
+            </text>
+          )}
+        </g>,
+      );
+    });
+  });
+
+  return (
+    <div className="map-wrap">
+      <svg width={L.width} height={L.height} className="map" role="group" aria-label={tr.map.label}>
+        {out}
+      </svg>
+      {hover && <Tooltip hover={hover} width={L.width} />}
+    </div>
+  );
+}
+
+function Tooltip({ hover, width }: { hover: Hover; width: number }) {
+  const left = Math.min(Math.max(hover.x - 20, 0), width - 260);
+  let lines: string[];
+  if (hover.kind === "game") {
+    const c = hover.cell;
+    lines = [
+      `${tr.date.long(c.date)} · ${c.home} – ${c.away}`,
+      `${hover.team} (${tr.venue[c.venue]}): ${
+        c.points ? `${tr.explain.points(c.points)}, ${shortReason(c.items)}` : tr.explain.noPenaltyShort
+      }`,
+    ];
+  } else {
+    const e = hover.e;
+    lines = [`${tr.date.long(e.date)} · ${e.competition}`, `${e.team} – ${e.opponent} (${tr.venue[e.venue]})`];
+  }
+  return (
+    <div className="tooltip" style={{ left, top: hover.y - 50 }} role="tooltip">
+      {lines.map((l) => (
+        <div key={l}>{l}</div>
+      ))}
+    </div>
+  );
+}

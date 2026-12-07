@@ -3,16 +3,32 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Web client of fixture-fairness (docs/PLAN.md step 11). Step 11a: API types only.",
+  "description": "Web client of fixture-fairness (docs/PLAN.md step 11, docs/DESIGN.md).",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "preview": "vite preview",
     "gen:types": "openapi-typescript openapi.json --output src/api/schema.d.ts",
-    "check:types": "node scripts/check-types.mjs"
+    "check:types": "node scripts/check-types.mjs",
+    "screenshots": "playwright test e2e/design-11b.spec.ts"
+  },
+  "dependencies": {
+    "@fontsource/barlow-semi-condensed": "5.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "openapi-typescript": "7.13.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vite": "8.4.1"
   }
 }

@@ -1,0 +1,15 @@
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+// Dev mode: `npm run dev` serves the client on :5173 and forwards /api to the FastAPI
+// server (`python -m app.server --no-browser`, :8000). `npm run build` writes dist/,
+// which `python -m app.server` serves at /.
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: { "/api": "http://127.0.0.1:8000" },
+  },
+  build: { outDir: "dist", emptyOutDir: true },
+});

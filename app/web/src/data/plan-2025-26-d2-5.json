@@ -1,0 +1,1856 @@
+{
+ "ok": true,
+ "message": "ok",
+ "design": "D2",
+ "seed": 5,
+ "season": {
+  "name": "superlig-2025-26",
+  "league": "Süper Lig 2025-26, first half",
+  "teams": [
+   {
+    "name": "Galatasaray",
+    "stadium": "ALİ SAMİ YEN SPOR KOMPLEKSİ RAMS PARK"
+   },
+   {
+    "name": "Fenerbahçe",
+    "stadium": "CHOBANI STADYUMU FB ŞÜKRÜ SARACOĞLU SPOR KOMPLEKSİ"
+   },
+   {
+    "name": "Beşiktaş",
+    "stadium": "BEŞİKTAŞ PARK"
+   },
+   {
+    "name": "Trabzonspor",
+    "stadium": "PAPARA PARK"
+   },
+   {
+    "name": "Başakşehir",
+    "stadium": "BAŞAKŞEHİR FATİH TERİM"
+   },
+   {
+    "name": "Kasımpaşa",
+    "stadium": "RECEP TAYYİP ERDOĞAN STADYUMU"
+   },
+   {
+    "name": "Eyüpspor",
+    "stadium": "RECEP TAYYİP ERDOĞAN STADYUMU"
+   },
+   {
+    "name": "Karagümrük",
+    "stadium": "ATATÜRK OLİMPİYAT"
+   },
+   {
+    "name": "Samsunspor",
+    "stadium": "SAMSUN YENİ 19 MAYIS"
+   },
+   {
+    "name": "Göztepe",
+    "stadium": "GÜRSEL AKSEL STADYUMU"
+   },
+   {
+    "name": "Gaziantep FK",
+    "stadium": "GAZİANTEP STADYUMU"
+   },
+   {
+    "name": "Rizespor",
+    "stadium": "ÇAYKUR DİDİ"
+   },
+   {
+    "name": "Alanyaspor",
+    "stadium": "ALANYA OBA STADYUMU"
+   },
+   {
+    "name": "Antalyaspor",
+    "stadium": "CORENDON AIRLINES PARK ANTALYA STADI"
+   },
+   {
+    "name": "Kayserispor",
+    "stadium": "RHG ENERTÜRK ENERJİ STADYUMU"
+   },
+   {
+    "name": "Konyaspor",
+    "stadium": "MEDAŞ KONYA BÜYÜKŞEHİR STADYUMU"
+   },
+   {
+    "name": "Gençlerbirliği",
+    "stadium": "ERYAMAN STADYUMU"
+   },
+   {
+    "name": "Kocaelispor",
+    "stadium": "KOCAELİ STADYUMU"
+   }
+  ],
+  "big_teams": [
+   "Galatasaray",
+   "Fenerbahçe",
+   "Beşiktaş",
+   "Trabzonspor"
+  ],
+  "city_groups": [
+   {
+    "name": "İstanbul",
+    "teams": [
+     "Galatasaray",
+     "Fenerbahçe",
+     "Beşiktaş",
+     "Başakşehir",
+     "Kasımpaşa",
+     "Eyüpspor",
+     "Karagümrük"
+    ],
+    "max_home_per_week": 4
+   }
+  ],
+  "match_days": [
+   {
+    "day": "Fri",
+    "capacity": 2
+   },
+   {
+    "day": "Sat",
+    "capacity": 5
+   },
+   {
+    "day": "Sun",
+    "capacity": 4
+   },
+   {
+    "day": "Mon",
+    "capacity": 3
+   }
+  ],
+  "weeks": [
+   "2025-08-08",
+   "2025-08-15",
+   "2025-08-22",
+   "2025-08-29",
+   "2025-09-12",
+   "2025-09-19",
+   "2025-09-26",
+   "2025-10-03",
+   "2025-10-17",
+   "2025-10-24",
+   "2025-10-31",
+   "2025-11-07",
+   "2025-11-21",
+   "2025-11-28",
+   "2025-12-05",
+   "2025-12-12",
+   "2025-12-19"
+  ],
+  "europe": [
+   {
+    "team": "Fenerbahçe",
+    "date": "2025-08-06",
+    "venue": "away",
+    "competition": "UCL",
+    "opponent": "Feyenoord"
+   },
+   {
+    "team": "Başakşehir",
+    "date": "2025-08-07",
+    "venue": "away",
+    "competition": "UECL",
+    "opponent": "Viking"
+   },
+   {
+    "team": "Beşiktaş",
+    "date": "2025-08-07",
+    "venue": "away",
+    "competition": "UECL",
+    "opponent": "St. Patrick's"
+   },
+   {
+    "team": "Fenerbahçe",
+    "date": "2025-08-12",
+    "venue": "home",
+    "competition": "UCL",
+    "opponent": "Feyenoord"
+   },
+   {
+    "team": "Başakşehir",
+    "date": "2025-08-13",
+    "venue": "home",
+    "competition": "UECL",
+    "opponent": "Viking"
+   },
+   {
+    "team": "Beşiktaş",
+    "date": "2025-08-14",
+    "venue": "home",
+    "competition": "UECL",
+    "opponent": "St. Patrick's"
+   },
+   {
+    "team": "Fenerbahçe",
+    "date": "2025-08-20",
+    "venue": "home",
+    "competition": "UCL",
+    "opponent": "Benfica"
+   },
+   {
+    "team": "Başakşehir",
+    "date": "2025-08-21",
+    "venue": "home",
+    "competition": "UECL",
+    "opponent": "Univ. Craiova"
+   },
+   {
+    "team": "Beşiktaş",
+    "date": "2025-08-21",
+    "venue": "away",
+    "competition": "UECL",
+    "opponent": "Lausanne-Sport"
+   },
+   {
+    "team": "Samsunspor",
+    "date": "2025-08-21",
+    "venue": "away",
+    "competition": "UEL",
+    "opponent": "Panathinaikos"
+   },
+   {
+    "team": "Fenerbahçe",
+    "date": "2025-08-27",
+    "venue": "away",
+    "competition": "UCL",
+    "opponent": "Benfica"
+   },
+   {
+    "team": "Başakşehir",
+    "date": "2025-08-28",
+    "venue": "away",
+    "competition": "UECL",
+    "opponent": "Univ. Craiova"
+   },
+   {
+    "team": "Beşiktaş",
+    "date": "2025-08-28",
+    "venue": "home",
+    "competition": "UECL",
+    "opponent": "Lausanne-Sport"
+   },
+   {
+    "team": "Samsunspor",
+    "date": "2025-08-28",
+    "venue": "home",
+    "competition": "UEL",
+    "opponent": "Panathinaikos"
+   },
+   {
+    "team": "Galatasaray",
+    "date": "2025-09-18",
+    "venue": "away",
+    "competition": "UCL",
+    "opponent": "Frankfurt"
+   },
+   {
+    "team": "Fenerbahçe",
+    "date": "2025-09-24",
+    "venue": "away",
+    "competition": "UEL",
+    "opponent": "GNK Dinamo"
+   },
+   {
+    "team": "Galatasaray",
+    "date": "2025-09-30",
+    "venue": "home",
+    "competition": "UCL",
+    "opponent": "Liverpool"
+   },
+   {
+    "team": "Fenerbahçe",
+    "date": "2025-10-02",
+    "venue": "home",
+    "competition": "UEL",
+    "opponent": "Nice"
+   },
+   {
+    "team": "Samsunspor",
+    "date": "2025-10-02",
+    "venue": "away",
+    "competition": "UECL",
+    "opponent": "Legia Warszawa"
+   },
+   {
+    "team": "Galatasaray",
+    "date": "2025-10-22",
+    "venue": "home",
+    "competition": "UCL",
+    "opponent": "Bodø/Glimt"
+   },
+   {
+    "team": "Fenerbahçe",
+    "date": "2025-10-23",
+    "venue": "home",
+    "competition": "UEL",
+    "opponent": "Stuttgart"
+   },
+   {
+    "team": "Samsunspor",
+    "date": "2025-10-23",
+    "venue": "home",
+    "competition": "UECL",
+    "opponent": "Dynamo Kyiv"
+   },
+   {
+    "team": "Galatasaray",
+    "date": "2025-11-05",
+    "venue": "away",
+    "competition": "UCL",
+    "opponent": "Ajax"
+   },
+   {
+    "team": "Fenerbahçe",
+    "date": "2025-11-06",
+    "venue": "away",
+    "competition": "UEL",
+    "opponent": "Viktoria Plzeň"
+   },
+   {
+    "team": "Samsunspor",
+    "date": "2025-11-06",
+    "venue": "home",
+    "competition": "UECL",
+    "opponent": "Hamrun Spartans"
+   },
+   {
+    "team": "Galatasaray",
+    "date": "2025-11-25",
+    "venue": "home",
+    "competition": "UCL",
+    "opponent": "Union SG"
+   },
+   {
+    "team": "Fenerbahçe",
+    "date": "2025-11-27",
+    "venue": "home",
+    "competition": "UEL",
+    "opponent": "Ferencváros"
+   },
+   {
+    "team": "Samsunspor",
+    "date": "2025-11-27",
+    "venue": "away",
+    "competition": "UECL",
+    "opponent": "Breiðablik"
+   },
+   {
+    "team": "Galatasaray",
+    "date": "2025-12-09",
+    "venue": "away",
+    "competition": "UCL",
+    "opponent": "Monaco"
+   },
+   {
+    "team": "Fenerbahçe",
+    "date": "2025-12-11",
+    "venue": "away",
+    "competition": "UEL",
+    "opponent": "Brann"
+   },
+   {
+    "team": "Samsunspor",
+    "date": "2025-12-11",
+    "venue": "home",
+    "competition": "UECL",
+    "opponent": "AEK Athens"
+   },
+   {
+    "team": "Samsunspor",
+    "date": "2025-12-18",
+    "venue": "away",
+    "competition": "UECL",
+    "opponent": "Mainz"
+   }
+  ],
+  "closed_days": [
+   {
+    "week": 4,
+    "day": "Mon",
+    "note": "no league games: week before an international break"
+   },
+   {
+    "week": 5,
+    "day": "Fri",
+    "note": "no league games: week after an international break"
+   },
+   {
+    "week": 8,
+    "day": "Mon",
+    "note": "no league games: week before an international break"
+   },
+   {
+    "week": 9,
+    "day": "Fri",
+    "note": "no league games: week after an international break"
+   },
+   {
+    "week": 12,
+    "day": "Mon",
+    "note": "no league games: week before an international break"
+   },
+   {
+    "week": 13,
+    "day": "Fri",
+    "note": "no league games: week after an international break"
+   }
+  ]
+ },
+ "games": [
+  {
+   "week": 1,
+   "home": "Galatasaray",
+   "away": "Trabzonspor",
+   "date": "2025-08-09",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 1,
+   "home": "Kayserispor",
+   "away": "Alanyaspor",
+   "date": "2025-08-09",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 1,
+   "home": "Kocaelispor",
+   "away": "Gaziantep FK",
+   "date": "2025-08-09",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 1,
+   "home": "Konyaspor",
+   "away": "Karagümrük",
+   "date": "2025-08-09",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 1,
+   "home": "Başakşehir",
+   "away": "Antalyaspor",
+   "date": "2025-08-10",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 1,
+   "home": "Gençlerbirliği",
+   "away": "Samsunspor",
+   "date": "2025-08-10",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 1,
+   "home": "Göztepe",
+   "away": "Fenerbahçe",
+   "date": "2025-08-10",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 1,
+   "home": "Rizespor",
+   "away": "Eyüpspor",
+   "date": "2025-08-10",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 1,
+   "home": "Kasımpaşa",
+   "away": "Beşiktaş",
+   "date": "2025-08-11",
+   "day": "Mon",
+   "postponed": false
+  },
+  {
+   "week": 2,
+   "home": "Alanyaspor",
+   "away": "Göztepe",
+   "date": "2025-08-16",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 2,
+   "home": "Antalyaspor",
+   "away": "Kocaelispor",
+   "date": "2025-08-16",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 2,
+   "home": "Fenerbahçe",
+   "away": "Konyaspor",
+   "date": "2025-08-16",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 2,
+   "home": "Gaziantep FK",
+   "away": "Kayserispor",
+   "date": "2025-08-16",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 2,
+   "home": "Trabzonspor",
+   "away": "Başakşehir",
+   "date": "2025-08-16",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 2,
+   "home": "Beşiktaş",
+   "away": "Rizespor",
+   "date": "2025-08-17",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 2,
+   "home": "Eyüpspor",
+   "away": "Galatasaray",
+   "date": "2025-08-17",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 2,
+   "home": "Karagümrük",
+   "away": "Gençlerbirliği",
+   "date": "2025-08-17",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 2,
+   "home": "Samsunspor",
+   "away": "Kasımpaşa",
+   "date": "2025-08-17",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 3,
+   "home": "Gaziantep FK",
+   "away": "Antalyaspor",
+   "date": "2025-08-23",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 3,
+   "home": "Kayserispor",
+   "away": "Göztepe",
+   "date": "2025-08-23",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 3,
+   "home": "Kocaelispor",
+   "away": "Trabzonspor",
+   "date": "2025-08-23",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 3,
+   "home": "Konyaspor",
+   "away": "Alanyaspor",
+   "date": "2025-08-23",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 3,
+   "home": "Başakşehir",
+   "away": "Eyüpspor",
+   "date": "2025-08-24",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 3,
+   "home": "Gençlerbirliği",
+   "away": "Fenerbahçe",
+   "date": "2025-08-24",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 3,
+   "home": "Kasımpaşa",
+   "away": "Karagümrük",
+   "date": "2025-08-24",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 3,
+   "home": "Galatasaray",
+   "away": "Beşiktaş",
+   "date": "2025-08-25",
+   "day": "Mon",
+   "postponed": false
+  },
+  {
+   "week": 3,
+   "home": "Rizespor",
+   "away": "Samsunspor",
+   "date": "2025-08-25",
+   "day": "Mon",
+   "postponed": false
+  },
+  {
+   "week": 4,
+   "home": "Alanyaspor",
+   "away": "Gençlerbirliği",
+   "date": "2025-08-30",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 4,
+   "home": "Eyüpspor",
+   "away": "Kocaelispor",
+   "date": "2025-08-30",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 4,
+   "home": "Göztepe",
+   "away": "Konyaspor",
+   "date": "2025-08-30",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 4,
+   "home": "Karagümrük",
+   "away": "Rizespor",
+   "date": "2025-08-30",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 4,
+   "home": "Trabzonspor",
+   "away": "Gaziantep FK",
+   "date": "2025-08-30",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 4,
+   "home": "Antalyaspor",
+   "away": "Kayserispor",
+   "date": "2025-08-31",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 4,
+   "home": "Beşiktaş",
+   "away": "Başakşehir",
+   "date": "2025-08-31",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 4,
+   "home": "Fenerbahçe",
+   "away": "Kasımpaşa",
+   "date": "2025-08-31",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 4,
+   "home": "Samsunspor",
+   "away": "Galatasaray",
+   "date": "2025-08-31",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 5,
+   "home": "Antalyaspor",
+   "away": "Trabzonspor",
+   "date": "2025-09-13",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 5,
+   "home": "Galatasaray",
+   "away": "Karagümrük",
+   "date": "2025-09-13",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 5,
+   "home": "Gençlerbirliği",
+   "away": "Göztepe",
+   "date": "2025-09-13",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 5,
+   "home": "Kasımpaşa",
+   "away": "Alanyaspor",
+   "date": "2025-09-13",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 5,
+   "home": "Kocaelispor",
+   "away": "Beşiktaş",
+   "date": "2025-09-13",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 5,
+   "home": "Başakşehir",
+   "away": "Samsunspor",
+   "date": "2025-09-14",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 5,
+   "home": "Gaziantep FK",
+   "away": "Eyüpspor",
+   "date": "2025-09-14",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 5,
+   "home": "Kayserispor",
+   "away": "Konyaspor",
+   "date": "2025-09-14",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 5,
+   "home": "Rizespor",
+   "away": "Fenerbahçe",
+   "date": "2025-09-14",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 6,
+   "home": "Alanyaspor",
+   "away": "Rizespor",
+   "date": "2025-09-20",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 6,
+   "home": "Beşiktaş",
+   "away": "Gaziantep FK",
+   "date": "2025-09-20",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 6,
+   "home": "Eyüpspor",
+   "away": "Antalyaspor",
+   "date": "2025-09-20",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 6,
+   "home": "Göztepe",
+   "away": "Kasımpaşa",
+   "date": "2025-09-20",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 6,
+   "home": "Trabzonspor",
+   "away": "Kayserispor",
+   "date": "2025-09-20",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 6,
+   "home": "Fenerbahçe",
+   "away": "Galatasaray",
+   "date": "2025-09-21",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 6,
+   "home": "Karagümrük",
+   "away": "Başakşehir",
+   "date": "2025-09-21",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 6,
+   "home": "Konyaspor",
+   "away": "Gençlerbirliği",
+   "date": "2025-09-21",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 6,
+   "home": "Samsunspor",
+   "away": "Kocaelispor",
+   "date": "2025-09-21",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 7,
+   "home": "Antalyaspor",
+   "away": "Beşiktaş",
+   "date": "2025-09-27",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 7,
+   "home": "Galatasaray",
+   "away": "Alanyaspor",
+   "date": "2025-09-27",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 7,
+   "home": "Kasımpaşa",
+   "away": "Konyaspor",
+   "date": "2025-09-27",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 7,
+   "home": "Kayserispor",
+   "away": "Gençlerbirliği",
+   "date": "2025-09-27",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 7,
+   "home": "Kocaelispor",
+   "away": "Karagümrük",
+   "date": "2025-09-27",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 7,
+   "home": "Başakşehir",
+   "away": "Fenerbahçe",
+   "date": "2025-09-28",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 7,
+   "home": "Gaziantep FK",
+   "away": "Samsunspor",
+   "date": "2025-09-28",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 7,
+   "home": "Rizespor",
+   "away": "Göztepe",
+   "date": "2025-09-28",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 7,
+   "home": "Trabzonspor",
+   "away": "Eyüpspor",
+   "date": "2025-09-28",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 8,
+   "home": "Alanyaspor",
+   "away": "Başakşehir",
+   "date": "2025-10-04",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 8,
+   "home": "Beşiktaş",
+   "away": "Trabzonspor",
+   "date": "2025-10-04",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 8,
+   "home": "Eyüpspor",
+   "away": "Kayserispor",
+   "date": "2025-10-04",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 8,
+   "home": "Gençlerbirliği",
+   "away": "Kasımpaşa",
+   "date": "2025-10-04",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 8,
+   "home": "Göztepe",
+   "away": "Galatasaray",
+   "date": "2025-10-04",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 8,
+   "home": "Fenerbahçe",
+   "away": "Kocaelispor",
+   "date": "2025-10-05",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 8,
+   "home": "Karagümrük",
+   "away": "Gaziantep FK",
+   "date": "2025-10-05",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 8,
+   "home": "Konyaspor",
+   "away": "Rizespor",
+   "date": "2025-10-05",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 8,
+   "home": "Samsunspor",
+   "away": "Antalyaspor",
+   "date": "2025-10-05",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 9,
+   "home": "Antalyaspor",
+   "away": "Karagümrük",
+   "date": "2025-10-18",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 9,
+   "home": "Başakşehir",
+   "away": "Göztepe",
+   "date": "2025-10-18",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 9,
+   "home": "Galatasaray",
+   "away": "Konyaspor",
+   "date": "2025-10-18",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 9,
+   "home": "Gaziantep FK",
+   "away": "Fenerbahçe",
+   "date": "2025-10-18",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 9,
+   "home": "Trabzonspor",
+   "away": "Samsunspor",
+   "date": "2025-10-18",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 9,
+   "home": "Eyüpspor",
+   "away": "Beşiktaş",
+   "date": "2025-10-19",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 9,
+   "home": "Kayserispor",
+   "away": "Kasımpaşa",
+   "date": "2025-10-19",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 9,
+   "home": "Kocaelispor",
+   "away": "Alanyaspor",
+   "date": "2025-10-19",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 9,
+   "home": "Rizespor",
+   "away": "Gençlerbirliği",
+   "date": "2025-10-19",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 10,
+   "home": "Alanyaspor",
+   "away": "Gaziantep FK",
+   "date": "2025-10-25",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 10,
+   "home": "Beşiktaş",
+   "away": "Kayserispor",
+   "date": "2025-10-25",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 10,
+   "home": "Gençlerbirliği",
+   "away": "Galatasaray",
+   "date": "2025-10-25",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 10,
+   "home": "Göztepe",
+   "away": "Kocaelispor",
+   "date": "2025-10-25",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 10,
+   "home": "Kasımpaşa",
+   "away": "Rizespor",
+   "date": "2025-10-25",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 10,
+   "home": "Fenerbahçe",
+   "away": "Antalyaspor",
+   "date": "2025-10-26",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 10,
+   "home": "Karagümrük",
+   "away": "Trabzonspor",
+   "date": "2025-10-26",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 10,
+   "home": "Konyaspor",
+   "away": "Başakşehir",
+   "date": "2025-10-26",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 10,
+   "home": "Samsunspor",
+   "away": "Eyüpspor",
+   "date": "2025-10-26",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 11,
+   "home": "Başakşehir",
+   "away": "Gençlerbirliği",
+   "date": "2025-11-01",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 11,
+   "home": "Beşiktaş",
+   "away": "Samsunspor",
+   "date": "2025-11-01",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 11,
+   "home": "Eyüpspor",
+   "away": "Karagümrük",
+   "date": "2025-11-01",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 11,
+   "home": "Galatasaray",
+   "away": "Kasımpaşa",
+   "date": "2025-11-01",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 11,
+   "home": "Gaziantep FK",
+   "away": "Göztepe",
+   "date": "2025-11-01",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 11,
+   "home": "Antalyaspor",
+   "away": "Alanyaspor",
+   "date": "2025-11-02",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 11,
+   "home": "Kayserispor",
+   "away": "Rizespor",
+   "date": "2025-11-02",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 11,
+   "home": "Kocaelispor",
+   "away": "Konyaspor",
+   "date": "2025-11-02",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 11,
+   "home": "Trabzonspor",
+   "away": "Fenerbahçe",
+   "date": "2025-11-02",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 12,
+   "home": "Alanyaspor",
+   "away": "Trabzonspor",
+   "date": "2025-11-08",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 12,
+   "home": "Gençlerbirliği",
+   "away": "Kocaelispor",
+   "date": "2025-11-08",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 12,
+   "home": "Göztepe",
+   "away": "Antalyaspor",
+   "date": "2025-11-08",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 12,
+   "home": "Kasımpaşa",
+   "away": "Başakşehir",
+   "date": "2025-11-08",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 12,
+   "home": "Konyaspor",
+   "away": "Gaziantep FK",
+   "date": "2025-11-08",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 12,
+   "home": "Fenerbahçe",
+   "away": "Eyüpspor",
+   "date": "2025-11-09",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 12,
+   "home": "Karagümrük",
+   "away": "Beşiktaş",
+   "date": "2025-11-09",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 12,
+   "home": "Rizespor",
+   "away": "Galatasaray",
+   "date": "2025-11-09",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 12,
+   "home": "Samsunspor",
+   "away": "Kayserispor",
+   "date": "2025-11-09",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 13,
+   "home": "Başakşehir",
+   "away": "Rizespor",
+   "date": "2025-11-22",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 13,
+   "home": "Beşiktaş",
+   "away": "Fenerbahçe",
+   "date": "2025-11-22",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 13,
+   "home": "Gaziantep FK",
+   "away": "Gençlerbirliği",
+   "date": "2025-11-22",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 13,
+   "home": "Kayserispor",
+   "away": "Galatasaray",
+   "date": "2025-11-22",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 13,
+   "home": "Kocaelispor",
+   "away": "Kasımpaşa",
+   "date": "2025-11-22",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 13,
+   "home": "Antalyaspor",
+   "away": "Konyaspor",
+   "date": "2025-11-23",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 13,
+   "home": "Eyüpspor",
+   "away": "Alanyaspor",
+   "date": "2025-11-23",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 13,
+   "home": "Samsunspor",
+   "away": "Karagümrük",
+   "date": "2025-11-23",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 13,
+   "home": "Trabzonspor",
+   "away": "Göztepe",
+   "date": "2025-11-23",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 14,
+   "home": "Gençlerbirliği",
+   "away": "Antalyaspor",
+   "date": "2025-11-29",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 14,
+   "home": "Göztepe",
+   "away": "Eyüpspor",
+   "date": "2025-11-29",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 14,
+   "home": "Kasımpaşa",
+   "away": "Gaziantep FK",
+   "date": "2025-11-29",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 14,
+   "home": "Konyaspor",
+   "away": "Trabzonspor",
+   "date": "2025-11-29",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 14,
+   "home": "Alanyaspor",
+   "away": "Beşiktaş",
+   "date": "2025-11-30",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 14,
+   "home": "Galatasaray",
+   "away": "Başakşehir",
+   "date": "2025-11-30",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 14,
+   "home": "Karagümrük",
+   "away": "Kayserispor",
+   "date": "2025-11-30",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 14,
+   "home": "Rizespor",
+   "away": "Kocaelispor",
+   "date": "2025-11-30",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 14,
+   "home": "Fenerbahçe",
+   "away": "Samsunspor",
+   "date": "2025-12-01",
+   "day": "Mon",
+   "postponed": false
+  },
+  {
+   "week": 15,
+   "home": "Eyüpspor",
+   "away": "Konyaspor",
+   "date": "2025-12-06",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 15,
+   "home": "Karagümrük",
+   "away": "Fenerbahçe",
+   "date": "2025-12-06",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 15,
+   "home": "Kayserispor",
+   "away": "Başakşehir",
+   "date": "2025-12-06",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 15,
+   "home": "Kocaelispor",
+   "away": "Galatasaray",
+   "date": "2025-12-06",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 15,
+   "home": "Samsunspor",
+   "away": "Alanyaspor",
+   "date": "2025-12-06",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 15,
+   "home": "Antalyaspor",
+   "away": "Kasımpaşa",
+   "date": "2025-12-07",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 15,
+   "home": "Beşiktaş",
+   "away": "Göztepe",
+   "date": "2025-12-07",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 15,
+   "home": "Gaziantep FK",
+   "away": "Rizespor",
+   "date": "2025-12-07",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 15,
+   "home": "Trabzonspor",
+   "away": "Gençlerbirliği",
+   "date": "2025-12-07",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 16,
+   "home": "Başakşehir",
+   "away": "Kocaelispor",
+   "date": "2025-12-13",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 16,
+   "home": "Galatasaray",
+   "away": "Gaziantep FK",
+   "date": "2025-12-13",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 16,
+   "home": "Konyaspor",
+   "away": "Beşiktaş",
+   "date": "2025-12-13",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 16,
+   "home": "Rizespor",
+   "away": "Antalyaspor",
+   "date": "2025-12-13",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 16,
+   "home": "Alanyaspor",
+   "away": "Karagümrük",
+   "date": "2025-12-14",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 16,
+   "home": "Gençlerbirliği",
+   "away": "Eyüpspor",
+   "date": "2025-12-14",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 16,
+   "home": "Göztepe",
+   "away": "Samsunspor",
+   "date": "2025-12-14",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 16,
+   "home": "Kasımpaşa",
+   "away": "Trabzonspor",
+   "date": "2025-12-14",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 16,
+   "home": "Fenerbahçe",
+   "away": "Kayserispor",
+   "date": "2025-12-15",
+   "day": "Mon",
+   "postponed": false
+  },
+  {
+   "week": 17,
+   "home": "Antalyaspor",
+   "away": "Galatasaray",
+   "date": "2025-12-20",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 17,
+   "home": "Eyüpspor",
+   "away": "Kasımpaşa",
+   "date": "2025-12-20",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 17,
+   "home": "Gaziantep FK",
+   "away": "Başakşehir",
+   "date": "2025-12-20",
+   "day": "Sat",
+   "postponed": false
+  },
+  {
+   "week": 17,
+   "home": "Fenerbahçe",
+   "away": "Alanyaspor",
+   "date": "2025-12-21",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 17,
+   "home": "Karagümrük",
+   "away": "Göztepe",
+   "date": "2025-12-21",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 17,
+   "home": "Kayserispor",
+   "away": "Kocaelispor",
+   "date": "2025-12-21",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 17,
+   "home": "Trabzonspor",
+   "away": "Rizespor",
+   "date": "2025-12-21",
+   "day": "Sun",
+   "postponed": false
+  },
+  {
+   "week": 17,
+   "home": "Beşiktaş",
+   "away": "Gençlerbirliği",
+   "date": "2025-12-22",
+   "day": "Mon",
+   "postponed": false
+  },
+  {
+   "week": 17,
+   "home": "Samsunspor",
+   "away": "Konyaspor",
+   "date": "2025-12-22",
+   "day": "Mon",
+   "postponed": false
+  }
+ ],
+ "report": {
+  "max": 2,
+  "total": 6,
+  "teams_with_penalty": 4,
+  "total_breaks": 16,
+  "feasible": true,
+  "teams": [
+   {
+    "team": "Galatasaray",
+    "eu": 1,
+    "league": 0,
+    "total": 1,
+    "breaks": 1
+   },
+   {
+    "team": "Fenerbahçe",
+    "eu": 2,
+    "league": 0,
+    "total": 2,
+    "breaks": 1
+   },
+   {
+    "team": "Beşiktaş",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   },
+   {
+    "team": "Trabzonspor",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   },
+   {
+    "team": "Başakşehir",
+    "eu": 2,
+    "league": 0,
+    "total": 2,
+    "breaks": 1
+   },
+   {
+    "team": "Kasımpaşa",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   },
+   {
+    "team": "Eyüpspor",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   },
+   {
+    "team": "Karagümrük",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   },
+   {
+    "team": "Samsunspor",
+    "eu": 1,
+    "league": 0,
+    "total": 1,
+    "breaks": 1
+   },
+   {
+    "team": "Göztepe",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   },
+   {
+    "team": "Gaziantep FK",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   },
+   {
+    "team": "Rizespor",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   },
+   {
+    "team": "Alanyaspor",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 0
+   },
+   {
+    "team": "Antalyaspor",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   },
+   {
+    "team": "Kayserispor",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 0
+   },
+   {
+    "team": "Konyaspor",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   },
+   {
+    "team": "Gençlerbirliği",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   },
+   {
+    "team": "Kocaelispor",
+    "eu": 0,
+    "league": 0,
+    "total": 0,
+    "breaks": 1
+   }
+  ],
+  "items": [
+   {
+    "team": "Galatasaray",
+    "week": 6,
+    "home": "Fenerbahçe",
+    "away": "Galatasaray",
+    "date": "2025-09-21",
+    "kind": "eu_after",
+    "other": "2025-09-18",
+    "rest": 3,
+    "required": 4,
+    "points": 1
+   },
+   {
+    "team": "Fenerbahçe",
+    "week": 1,
+    "home": "Göztepe",
+    "away": "Fenerbahçe",
+    "date": "2025-08-10",
+    "kind": "eu_before",
+    "other": "2025-08-12",
+    "rest": 2,
+    "required": 3,
+    "points": 1
+   },
+   {
+    "team": "Fenerbahçe",
+    "week": 12,
+    "home": "Fenerbahçe",
+    "away": "Eyüpspor",
+    "date": "2025-11-09",
+    "kind": "eu_after",
+    "other": "2025-11-06",
+    "rest": 3,
+    "required": 4,
+    "points": 1
+   },
+   {
+    "team": "Başakşehir",
+    "week": 1,
+    "home": "Başakşehir",
+    "away": "Antalyaspor",
+    "date": "2025-08-10",
+    "kind": "eu_after",
+    "other": "2025-08-07",
+    "rest": 3,
+    "required": 4,
+    "points": 1
+   },
+   {
+    "team": "Başakşehir",
+    "week": 4,
+    "home": "Beşiktaş",
+    "away": "Başakşehir",
+    "date": "2025-08-31",
+    "kind": "eu_after",
+    "other": "2025-08-28",
+    "rest": 3,
+    "required": 4,
+    "points": 1
+   },
+   {
+    "team": "Samsunspor",
+    "week": 8,
+    "home": "Samsunspor",
+    "away": "Antalyaspor",
+    "date": "2025-10-05",
+    "kind": "eu_after",
+    "other": "2025-10-02",
+    "rest": 3,
+    "required": 4,
+    "points": 1
+   }
+  ],
+  "violations": []
+ },
+ "solve": {
+  "method": "C1",
+  "z_proven": true,
+  "steps": [
+   {
+    "name": "max",
+    "status": "optimal",
+    "objective": 2.0,
+    "seconds": 0.0,
+    "nodes": 0
+   },
+   {
+    "name": "total",
+    "status": "optimal",
+    "objective": 6.0,
+    "seconds": 0.0,
+    "nodes": 0
+   }
+  ]
+ }
+}
