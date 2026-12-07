@@ -35,6 +35,22 @@ python -m ruff check .
 
 The slow tests (thousands of draws, LP bounds) run with `python -m pytest -q -m slow`.
 
+### User interface (step 11)
+
+The server is part of `requirements.txt`. The web client needs Node.js LTS (22 or newer,
+https://nodejs.org); its dependencies are pinned in `app/web/package-lock.json`.
+
+```bash
+python -m app.server                 # API at http://127.0.0.1:8000/api, docs at /docs;
+                                     # serves the built client at / and opens the browser
+python -m app.server.openapi         # after changing app/server/models.py: OpenAPI file
+cd app/web && npm ci && npm run gen:types   # ... and the TypeScript types
+cd app/web && npm run check:types           # fails if the types are stale
+```
+
+Step 11a has the API only; the screens, the dev mode (Vite proxy) and the build command
+follow in 11b–11c.
+
 ## Run
 
 Check a season file (prints every error and warning; exit code 1 on errors):

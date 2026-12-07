@@ -9,3 +9,8 @@ matplotlib==3.11.2
 scipy==1.18.1
 pytest==9.2.0
 ruff==0.17.6
+# UI server (app/server, step 11); httpx2 = transport of FastAPI's TestClient
+fastapi==0.165.2
+starlette==1.10.0
+uvicorn==0.46.0
+httpx2==2.18.1

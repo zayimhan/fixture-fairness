@@ -2,6 +2,9 @@
 whole-flow tests, the CLI and the future UI.
 
     load_season(path) -> Season                  raises InputError(issues)
+    season_from_dict(raw) -> Season              raises InputError(issues)
+    raw_from_yaml(text) -> dict                  YAML text -> raw season dict (unvalidated)
+    season_to_yaml(season) -> str                Season -> YAML text of the season file
     validate(raw) -> list[Issue]
     validate_file(path) -> list[Issue]           also reports unreadable files
     design_draw(season, design="D2", ...) -> DrawDesign          Stage A (feasibility)
@@ -11,6 +14,8 @@ whole-flow tests, the CLI and the future UI.
                                  Stage C (C0 | C0-prio | C0-fair | C1 | C1-sum)
     without_postponed(season) -> Season          the season for a new draw
     evaluate(season, schedule, params=None) -> FairnessReport    MODEL §2
+    penalty_details(season, schedule, params=None) -> tuple[PenaltyItem, ...]
+                                 the terms of every P_i (rest, required, points)
     real_schedule(season, rows) -> Schedule       rows {week (1-based), date, home, away}
     load_real_fixture(season, path) -> Schedule   real_fixture.csv of a season folder
     score_fixture(season, rows, params=None) -> FairnessReport   a real fixture, MODEL §2
@@ -55,18 +60,21 @@ from .days.greedy import assign_greedy
 from .days.ilp import DEFAULT_LINEARISATION, assign_ilp
 from .days.reschedule import Move, RescheduleResult
 from .days.reschedule import reschedule as _reschedule
-from .domain import INFO_KINDS, FairnessReport, Fixture, Schedule, Season
+from .domain import INFO_KINDS, FairnessReport, Fixture, PenaltyItem, Schedule, Season
 from .draw.design_ilp import DrawDesign
 from .draw.design_ilp import design_draw as _design_draw
 from .draw.diagnose import Diagnosis, diagnose
 from .draw.lottery import run_draw as _run_draw
-from .fairness import penalties
+from .fairness import penalties, penalty_items
 from .inputs.issues import InputError, Issue
 from .inputs.load import europe_on_weekday as _europe_on_weekday
 from .inputs.load import load_season as _load_season
 from .inputs.load import move_europe_game as _move_europe_game
+from .inputs.load import raw_from_text as _raw_from_text
 from .inputs.load import read_raw as _read_raw
 from .inputs.load import same_slots as _same_slots
+from .inputs.load import season_from_dict as _season_from_dict
+from .inputs.load import season_to_yaml as _season_to_yaml
 from .inputs.load import validate as _validate
 from .inputs.published import load_published as _load_published
 from .inputs.published import read_fixture_csv, schedule_from_rows
@@ -91,6 +99,7 @@ __all__ = [
     "Issue",
     "Move",
     "Params",
+    "PenaltyItem",
     "PlanResult",
     "RevealResult",
     "ReferenceResult",
@@ -106,6 +115,7 @@ __all__ = [
     "design_draw",
     "europe_on_weekday",
     "evaluate",
+    "penalty_details",
     "load_published",
     "load_season",
     "move_europe_game",
@@ -116,8 +126,11 @@ __all__ = [
     "run_draw",
     "load_real_fixture",
     "real_schedule",
+    "raw_from_yaml",
     "same_slots",
     "score_fixture",
+    "season_from_dict",
+    "season_to_yaml",
     "solve_reference",
     "synth_params",
     "synth_season",
@@ -134,6 +147,23 @@ LINEARISATIONS = ("weak", "strong")
 def load_season(path: str | Path) -> Season:
     """Read and validate a season file (YAML or JSON); raises InputError with all issues."""
     return _load_season(path)
+
+
+def season_from_dict(raw: dict) -> Season:
+    """A validated Season from a raw season dict (e.g. sent by the UI); InputError with
+    all issues if there is an error."""
+    return _season_from_dict(raw)
+
+
+def raw_from_yaml(text: str) -> dict[str, Any]:
+    """Raw season dict of YAML text (an uploaded file), not yet validated; InputError if
+    the text is not YAML or not a mapping."""
+    return _raw_from_text(text)
+
+
+def season_to_yaml(season: Season) -> str:
+    """YAML text of the season file (round trip with `raw_from_yaml`)."""
+    return _season_to_yaml(season)
 
 
 def validate(raw: dict) -> list[Issue]:
@@ -193,6 +223,14 @@ def assign_days(
 def evaluate(season: Season, schedule: Schedule, params: Params | None = None) -> FairnessReport:
     """Penalties P_i, max, total, breaks and hard-rule checks of a dated schedule."""
     return penalties(season, schedule, params or DEFAULT_PARAMS)
+
+
+def penalty_details(
+    season: Season, schedule: Schedule, params: Params | None = None
+) -> tuple[PenaltyItem, ...]:
+    """Why each team has its P_i: every non-zero term (team, game, cause, rest days,
+    required days, points), from the same rules as `evaluate`."""
+    return penalty_items(season, schedule, params or DEFAULT_PARAMS)
 
 
 def real_schedule(season: Season, rows: Sequence[dict[str, Any]]) -> Schedule:

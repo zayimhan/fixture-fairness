@@ -26,7 +26,16 @@ from collections import Counter, defaultdict
 
 from .calendar import eu_cost, europe_games_of, league_rest_cost
 from .classes import ALL_RULES, DrawRules, s2_pairs, s3_stadiums
-from .domain import FairnessReport, Fixture, Game, Schedule, Season, TeamPenalty, Violation
+from .domain import (
+    FairnessReport,
+    Fixture,
+    Game,
+    PenaltyItem,
+    Schedule,
+    Season,
+    TeamPenalty,
+    Violation,
+)
 from .params import DEFAULT_PARAMS, Params
 
 
@@ -90,6 +99,45 @@ def _team_penalty(
         for (d1, _), (d2, _) in zip(by_date, by_date[1:], strict=False)
     )
     return TeamPenalty(eu=eu, league=league)
+
+
+def penalty_items(
+    season: Season, schedule: Schedule, params: Params = DEFAULT_PARAMS
+) -> tuple[PenaltyItem, ...]:
+    """The non-zero terms of every P_i, one per (team, game, cause), in team and date
+    order. Same rules and helpers as `_team_penalty` (rest_EU via the rest limits of
+    `params`, ℓ = `league_rest_cost`), so Σ points per team and kind = P_i^EU, P_i^L."""
+    items: list[PenaltyItem] = []
+    games_of: dict[str, list[tuple[dt.date, Game]]] = {t: [] for t in season.team_names}
+    for g, d in schedule.dated_games():
+        games_of[g.home].append((d, g))
+        games_of[g.away].append((d, g))
+    for team in season.team_names:
+        europe = europe_games_of(season, team)
+        by_date = sorted(games_of[team], key=lambda x: (x[0], x[1].week))
+        for d, g in by_date:
+            for e in europe:
+                after, before = (d - e.date).days, (e.date - d).days
+                r_a = params.rest_after_eu(e.venue)
+                if 0 < after < r_a:
+                    items.append(
+                        PenaltyItem(
+                            team, g, d, "eu_after", e.date, after, r_a, params.phi(r_a - after)
+                        )
+                    )
+                elif 0 < before < params.rest_before_eu:
+                    r_b = params.rest_before_eu
+                    items.append(
+                        PenaltyItem(
+                            team, g, d, "eu_before", e.date, before, r_b, params.phi(r_b - before)
+                        )
+                    )
+        for (d1, _), (d2, g2) in zip(by_date, by_date[1:], strict=False):
+            cost = league_rest_cost(d1, d2, params)
+            if cost:
+                gap = (d2 - d1).days
+                items.append(PenaltyItem(team, g2, d2, "league", d1, gap, params.rest_league, cost))
+    return tuple(items)
 
 
 # ---- hard rules -------------------------------------------------------------------------

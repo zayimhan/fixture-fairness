@@ -1,7 +1,7 @@
 # Architecture
 
 Goals: the model is easy to follow in the code, every user input enters through one
-validated schema, and a UI (technology not decided yet) can be attached later without
+validated schema, and the UI (`app/`: FastAPI + React, DECISIONS #37) is attached without
 changing the library.
 
 ## 1. Layout
@@ -45,7 +45,15 @@ fixture-fairness/
   results/                     # generated, gitignored
   paper/                       # tables/*.tex and figures/*.pdf written by experiments/
   tests/
-  app/                         # UI, last step; imports fixture_opt.api only
+  app/                         # UI (step 11, DECISIONS #37); imports fixture_opt.api only
+    server/                    # FastAPI: main.py (create_app, serves web/dist at /),
+                               # models.py (request/response models = OpenAPI schema),
+                               # convert.py (api results -> models, weeks 1-based),
+                               # errors.py (InputError / bad request -> 422 + issues),
+                               # routers/ season, plan, reschedule (+ reveal), real;
+                               # openapi.py writes web/openapi.json; __main__ runs it
+    web/                       # Vite + React + TypeScript client; openapi.json and the
+                               # generated types src/api/schema.d.ts (npm run gen:types)
   docs/
 ```
 
@@ -143,7 +151,35 @@ synth_season(preset, **overrides) -> Season       # e.g. competitions, europe_bi
 real_schedule(season, rows) -> Schedule            # rows {week (1-based), date, home, away}
 load_real_fixture(season, path) -> Schedule        # real_fixture.csv; InputError per bad row
 score_fixture(season, rows, params=None) -> FairnessReport   # a real fixture, same metrics
+penalty_details(season, schedule, params=None) -> tuple[PenaltyItem, ...]
+    # every non-zero term of P_i: team, game, kind (eu_after | eu_before | league),
+    # other date, rest, required, points; same helpers as `evaluate` (UI explanations)
+season_from_dict(raw) -> Season                    # raises InputError(issues) (UI input)
+raw_from_yaml(text) -> dict                        # uploaded YAML -> raw dict, unvalidated
+season_to_yaml(season) -> str                      # download as a season file
 ```
+
+### HTTP API (`app/server`, step 11a)
+
+Stateless: every request carries the raw season dict (and, for a reschedule, the
+published games); nothing is stored on the server. Weeks are 1-based. Invalid input →
+422 `{issues: [{path, severity, message, hint}]}` (library issues and request-model
+errors alike); an infeasible design or budget is a normal result with a message. Sync
+endpoints, so solves run in FastAPI's worker thread pool; `time_limit` ≤ 120 s per step.
+
+| Endpoint | Does |
+| --- | --- |
+| `GET /api/season/examples`, `GET /api/season/examples/{name}` | shipped seasons (raw dict + real fixture rows) |
+| `POST /api/season/validate` | all issues (200), normalised season if no error |
+| `POST /api/season/from-yaml`, `POST /api/season/to-yaml` | upload / download the season file |
+| `POST /api/plan` | `api.plan`: games with day, report with per-team P_i and the terms (`penalty_details`), solve steps |
+| `POST /api/reschedule` | published games + played weeks (+ moved European game / new season, budget) → moves, do nothing vs new schedule |
+| `POST /api/reveal` | `api.reveal` (draw seed or real pairings), budget curve |
+| `POST /api/real` | real fixture vs same pairings (C0-fair, C1, real slots, in-week) vs `draws` D2/C1 draws |
+
+The OpenAPI schema is written to `app/web/openapi.json` (`python -m app.server.openapi`;
+a test fails if it is stale) and turned into TypeScript types (`npm run gen:types`;
+`npm run check:types` fails if they are stale).
 
 ## 4. Main data types (`domain.py`)
 
@@ -157,6 +193,7 @@ score_fixture(season, rows, params=None) -> FairnessReport   # a real fixture, s
 | `Game` | week, home, away |
 | `Fixture` | games per week (no days), the draw seed and design that produced it |
 | `Schedule` | fixture + **date** of every game (penalties use dates only, so real fixtures with postponed games fit); `Schedule.from_days(season, fixture, days)` for model schedules; helper `date_of(game)` |
+| `PenaltyItem` | team, game, date, kind (eu_after / eu_before / league), other date, rest, required, points: one term of P_i |
 | `FairnessReport` | per team `TeamPenalty` (P^EU, P^L, total); breaks per team and `total_breaks` (separate metric); max, total, teams with P > 0, `Violation`s (hard rules + informational `off_week`), `feasible`, lexicographic `key()` |
 
 ## 5. Tests (`tests/`)
@@ -166,5 +203,7 @@ score_fixture(season, rows, params=None) -> FairnessReport   # a real fixture, s
 - model–metric consistency: objective of C1 / reschedule / R1 equals `fairness`;
 - template properties for every even n in 4..30;
 - solver wrapper: time-limit status, gap parsing, warm start used;
-- import-direction test (section 1);
+- import-direction test (section 1), including `app/` → `fixture_opt.api` only;
+- HTTP API with FastAPI's TestClient (`tests/test_app.py`): every endpoint, 422 format,
+  OpenAPI file up to date;
 - end-to-end on a small synthetic season through `api.plan`.

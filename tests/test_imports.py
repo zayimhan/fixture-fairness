@@ -5,6 +5,8 @@ or a lower layer, and the module import graph must have no cycles:
 
     domain, params  <-  inputs, template, classes, calendar  <-  fairness, solver
                     <-  draw/*, days/*, reference, certify, synth  <-  api  <-  cli
+
+and the UI (`app/`, step 11) imports nothing of `fixture_opt` but `fixture_opt.api`.
 """
 
 import ast
@@ -153,3 +155,31 @@ def test_checker_detects_upward_import():
 )
 def test_checker_detects_cycles(graph, has_cycle):
     assert (find_cycle(graph) is not None) == has_cycle
+
+
+APP = ROOT.parent / "app"
+
+
+def _absolute_imports(path: Path) -> set[str]:
+    out: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            out |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            out |= {f"{node.module}.{a.name}" for a in node.names}
+    return out
+
+
+@pytest.mark.parametrize(
+    "path", sorted(APP.rglob("*.py")), ids=lambda p: p.relative_to(APP).as_posix()
+)
+def test_app_imports_only_the_public_api(path):
+    """`app/` (server) uses the library through `fixture_opt.api` only."""
+    library = {m for m in _absolute_imports(path) if m.split(".")[0] == PACKAGE}
+    assert library <= {f"{PACKAGE}.api"}, library
+
+
+def test_app_import_check_catches_internal_imports(tmp_path):
+    bad = tmp_path / "bad.py"
+    bad.write_text("from fixture_opt.fairness import penalties\nfrom fixture_opt import api\n")
+    assert _absolute_imports(bad) - {f"{PACKAGE}.api"} == {"fixture_opt.fairness.penalties"}

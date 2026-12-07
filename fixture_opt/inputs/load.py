@@ -635,6 +635,22 @@ def read_raw(path: str | Path) -> Any:
         raise InputError([_err("", f"{path} is not valid YAML/JSON: {exc}")]) from exc
 
 
+def raw_from_text(text: str) -> dict[str, Any]:
+    """Raw season dict of YAML (or JSON) text, e.g. an uploaded file, not yet validated;
+    InputError if it is not YAML or not a mapping."""
+    try:
+        raw = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        where = f" (line {mark.line + 1})" if mark is not None else ""
+        raise InputError(
+            [_err("", f"the file is not valid YAML{where}", "check indentation and colons")]
+        ) from exc
+    if not isinstance(raw, dict):
+        raise InputError([_err("", "the season file must contain a mapping (key: value pairs)")])
+    return raw
+
+
 def load_season(path: str | Path) -> Season:
     """Read and validate a season file (YAML or JSON)."""
     return season_from_dict(read_raw(path))

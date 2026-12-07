@@ -1,0 +1,1724 @@
+{
+  "components": {
+    "schemas": {
+      "BudgetPoint": {
+        "properties": {
+          "feasible": {
+            "title": "Feasible",
+            "type": "boolean"
+          },
+          "k": {
+            "title": "K",
+            "type": "integer"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "k",
+          "feasible",
+          "max",
+          "total"
+        ],
+        "title": "BudgetPoint",
+        "type": "object"
+      },
+      "DrawSummary": {
+        "properties": {
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "seed",
+          "ok"
+        ],
+        "title": "DrawSummary",
+        "type": "object"
+      },
+      "ErrorOut": {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/IssueOut"
+            },
+            "title": "Issues",
+            "type": "array"
+          }
+        },
+        "required": [
+          "issues"
+        ],
+        "title": "ErrorOut",
+        "type": "object"
+      },
+      "EuropeMoveOut": {
+        "properties": {
+          "planned": {
+            "format": "date",
+            "title": "Planned",
+            "type": "string"
+          },
+          "real": {
+            "format": "date",
+            "title": "Real",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team",
+          "planned",
+          "real"
+        ],
+        "title": "EuropeMoveOut",
+        "type": "object"
+      },
+      "ExampleInfo": {
+        "properties": {
+          "has_real_fixture": {
+            "title": "Has Real Fixture",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "teams": {
+            "title": "Teams",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "weeks": {
+            "title": "Weeks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "teams",
+          "weeks",
+          "has_real_fixture"
+        ],
+        "title": "ExampleInfo",
+        "type": "object"
+      },
+      "ExampleOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "real_fixture": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GameRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Real Fixture"
+          },
+          "season": {
+            "additionalProperties": true,
+            "title": "Season",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "season"
+        ],
+        "title": "ExampleOut",
+        "type": "object"
+      },
+      "GameOut": {
+        "properties": {
+          "away": {
+            "title": "Away",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "match day of its week (Fri, Sat, ...), None = off-week",
+            "title": "Day"
+          },
+          "home": {
+            "title": "Home",
+            "type": "string"
+          },
+          "postponed": {
+            "default": false,
+            "title": "Postponed",
+            "type": "boolean"
+          },
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "week",
+          "home",
+          "away",
+          "date",
+          "day"
+        ],
+        "title": "GameOut",
+        "type": "object"
+      },
+      "GameRow": {
+        "description": "A dated game: week (1-based), date, home, away (a real or published fixture).",
+        "properties": {
+          "away": {
+            "title": "Away",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "home": {
+            "title": "Home",
+            "type": "string"
+          },
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "week",
+          "date",
+          "home",
+          "away"
+        ],
+        "title": "GameRow",
+        "type": "object"
+      },
+      "IssueOut": {
+        "properties": {
+          "hint": {
+            "default": "",
+            "title": "Hint",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "description": "field path, e.g. teams[3].stadium; '' = whole file",
+            "title": "Path",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "severity",
+          "message"
+        ],
+        "title": "IssueOut",
+        "type": "object"
+      },
+      "MoveEurope": {
+        "properties": {
+          "new_date": {
+            "format": "date",
+            "title": "New Date",
+            "type": "string"
+          },
+          "old_date": {
+            "format": "date",
+            "title": "Old Date",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team",
+          "old_date",
+          "new_date"
+        ],
+        "title": "MoveEurope",
+        "type": "object"
+      },
+      "MoveOut": {
+        "properties": {
+          "away": {
+            "title": "Away",
+            "type": "string"
+          },
+          "home": {
+            "title": "Home",
+            "type": "string"
+          },
+          "new_date": {
+            "format": "date",
+            "title": "New Date",
+            "type": "string"
+          },
+          "old_date": {
+            "format": "date",
+            "title": "Old Date",
+            "type": "string"
+          },
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "week",
+          "home",
+          "away",
+          "old_date",
+          "new_date"
+        ],
+        "title": "MoveOut",
+        "type": "object"
+      },
+      "PenaltyItemOut": {
+        "description": "One term of P_i: `rest` days where `required` are needed, costing `points`.",
+        "properties": {
+          "away": {
+            "title": "Away",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "home": {
+            "title": "Home",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "eu_after",
+              "eu_before",
+              "league"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "other": {
+            "description": "date of the European game or the previous league game",
+            "format": "date",
+            "title": "Other",
+            "type": "string"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "required": {
+            "title": "Required",
+            "type": "integer"
+          },
+          "rest": {
+            "title": "Rest",
+            "type": "integer"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          },
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "team",
+          "week",
+          "home",
+          "away",
+          "date",
+          "kind",
+          "other",
+          "rest",
+          "required",
+          "points"
+        ],
+        "title": "PenaltyItemOut",
+        "type": "object"
+      },
+      "PlanIn": {
+        "properties": {
+          "design": {
+            "default": "D2",
+            "enum": [
+              "D0",
+              "D1",
+              "D2"
+            ],
+            "title": "Design",
+            "type": "string"
+          },
+          "method": {
+            "default": "C1",
+            "enum": [
+              "C0",
+              "C0-prio",
+              "C0-fair",
+              "C1",
+              "C1-sum"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "season": {
+            "additionalProperties": true,
+            "title": "Season",
+            "type": "object"
+          },
+          "seed": {
+            "default": 0,
+            "description": "draw seed k (random.Random(k))",
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "time_limit": {
+            "default": 30.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Time Limit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "season"
+        ],
+        "title": "PlanIn",
+        "type": "object"
+      },
+      "PlanOut": {
+        "properties": {
+          "design": {
+            "title": "Design",
+            "type": "string"
+          },
+          "games": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GameOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Games"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "season": {
+            "additionalProperties": true,
+            "description": "the season the plan belongs to (postponed list removed)",
+            "title": "Season",
+            "type": "object"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "solve": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SolveOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "message",
+          "design",
+          "seed",
+          "season"
+        ],
+        "title": "PlanOut",
+        "type": "object"
+      },
+      "RealIn": {
+        "properties": {
+          "draws": {
+            "default": 20,
+            "description": "D2/C1 draws 0..draws-1",
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Draws",
+            "type": "integer"
+          },
+          "real_fixture": {
+            "items": {
+              "$ref": "#/components/schemas/GameRow"
+            },
+            "title": "Real Fixture",
+            "type": "array"
+          },
+          "season": {
+            "additionalProperties": true,
+            "title": "Season",
+            "type": "object"
+          },
+          "time_limit": {
+            "default": 30.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Time Limit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "season",
+          "real_fixture"
+        ],
+        "title": "RealIn",
+        "type": "object"
+      },
+      "RealOut": {
+        "properties": {
+          "draws": {
+            "items": {
+              "$ref": "#/components/schemas/DrawSummary"
+            },
+            "title": "Draws",
+            "type": "array"
+          },
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/RealScheduleOut"
+            },
+            "title": "Schedules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schedules",
+          "draws"
+        ],
+        "title": "RealOut",
+        "type": "object"
+      },
+      "RealScheduleOut": {
+        "properties": {
+          "games": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GameOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Games"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "real",
+              "real/C0-fair",
+              "real/C1",
+              "real/C1-sameslots",
+              "real/C1-inweek"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "method",
+          "ok"
+        ],
+        "title": "RealScheduleOut",
+        "type": "object"
+      },
+      "ReportOut": {
+        "properties": {
+          "feasible": {
+            "title": "Feasible",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PenaltyItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamOut"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "teams_with_penalty": {
+            "title": "Teams With Penalty",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "total_breaks": {
+            "title": "Total Breaks",
+            "type": "integer"
+          },
+          "violations": {
+            "items": {
+              "$ref": "#/components/schemas/ViolationOut"
+            },
+            "title": "Violations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "max",
+          "total",
+          "teams_with_penalty",
+          "total_breaks",
+          "feasible",
+          "teams",
+          "items",
+          "violations"
+        ],
+        "title": "ReportOut",
+        "type": "object"
+      },
+      "RescheduleIn": {
+        "properties": {
+          "games": {
+            "description": "the published schedule",
+            "items": {
+              "$ref": "#/components/schemas/GameRow"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "max_changes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "change budget k; None = unlimited",
+            "title": "Max Changes"
+          },
+          "move_europe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoveEurope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "move one European game first"
+          },
+          "played_weeks": {
+            "description": "weeks 1..N are played and stay fixed",
+            "minimum": 0.0,
+            "title": "Played Weeks",
+            "type": "integer"
+          },
+          "season": {
+            "additionalProperties": true,
+            "description": "season of the published schedule",
+            "title": "Season",
+            "type": "object"
+          },
+          "season_new": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the new calendar (default: `season` after `move_europe`)",
+            "title": "Season New"
+          },
+          "time_limit": {
+            "default": 30.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Time Limit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "season",
+          "games",
+          "played_weeks"
+        ],
+        "title": "RescheduleIn",
+        "type": "object"
+      },
+      "RescheduleOut": {
+        "properties": {
+          "changes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes"
+          },
+          "feasible": {
+            "title": "Feasible",
+            "type": "boolean"
+          },
+          "forced": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Forced",
+            "type": "array"
+          },
+          "games": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GameOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Games"
+          },
+          "max_changes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Changes"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/MoveOut"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "nothing": {
+            "$ref": "#/components/schemas/ReportOut",
+            "description": "published schedule, new calendar (do nothing)"
+          },
+          "played_weeks": {
+            "title": "Played Weeks",
+            "type": "integer"
+          },
+          "published": {
+            "$ref": "#/components/schemas/ReportOut",
+            "description": "published schedule, published calendar"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "new schedule, new calendar"
+          },
+          "season_new": {
+            "additionalProperties": true,
+            "title": "Season New",
+            "type": "object"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "feasible",
+          "reason",
+          "played_weeks",
+          "max_changes",
+          "changes",
+          "forced",
+          "moves",
+          "season_new",
+          "published",
+          "nothing",
+          "steps"
+        ],
+        "title": "RescheduleOut",
+        "type": "object"
+      },
+      "RevealIn": {
+        "properties": {
+          "budget_curve": {
+            "default": true,
+            "title": "Budget Curve",
+            "type": "boolean"
+          },
+          "day": {
+            "default": "Thu",
+            "description": "assumed weekday of those games",
+            "title": "Day",
+            "type": "string"
+          },
+          "from_date": {
+            "description": "first European date not known when planning",
+            "format": "date",
+            "title": "From Date",
+            "type": "string"
+          },
+          "max_changes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Changes"
+          },
+          "real_fixture": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GameRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "publish these pairings (C1 days) instead of a draw",
+            "title": "Real Fixture"
+          },
+          "season": {
+            "additionalProperties": true,
+            "description": "season with the real European days",
+            "title": "Season",
+            "type": "object"
+          },
+          "seed": {
+            "default": 0,
+            "description": "D2 draw seed (without real_fixture)",
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "time_limit": {
+            "default": 30.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Time Limit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "season",
+          "from_date"
+        ],
+        "title": "RevealIn",
+        "type": "object"
+      },
+      "RevealOut": {
+        "properties": {
+          "budget": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BudgetPoint"
+            },
+            "title": "Budget",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "moved_europe": {
+            "items": {
+              "$ref": "#/components/schemas/EuropeMoveOut"
+            },
+            "title": "Moved Europe",
+            "type": "array"
+          },
+          "nothing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "published schedule, real days"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "planned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "published schedule, assumed days"
+          },
+          "played_weeks": {
+            "title": "Played Weeks",
+            "type": "integer"
+          },
+          "published_games": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GameOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Games"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RescheduleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "season_planned": {
+            "additionalProperties": true,
+            "title": "Season Planned",
+            "type": "object"
+          },
+          "season_real": {
+            "additionalProperties": true,
+            "title": "Season Real",
+            "type": "object"
+          }
+        },
+        "required": [
+          "ok",
+          "message",
+          "played_weeks",
+          "moved_europe",
+          "season_planned",
+          "season_real"
+        ],
+        "title": "RevealOut",
+        "type": "object"
+      },
+      "SeasonIn": {
+        "properties": {
+          "season": {
+            "additionalProperties": true,
+            "title": "Season",
+            "type": "object"
+          }
+        },
+        "required": [
+          "season"
+        ],
+        "title": "SeasonIn",
+        "type": "object"
+      },
+      "SolveOut": {
+        "properties": {
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "z_proven": {
+            "title": "Z Proven",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "method",
+          "z_proven",
+          "steps"
+        ],
+        "title": "SolveOut",
+        "type": "object"
+      },
+      "StepOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nodes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodes"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objective"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "seconds"
+        ],
+        "title": "StepOut",
+        "type": "object"
+      },
+      "TeamOut": {
+        "properties": {
+          "breaks": {
+            "title": "Breaks",
+            "type": "integer"
+          },
+          "eu": {
+            "description": "P_i^EU",
+            "title": "Eu",
+            "type": "integer"
+          },
+          "league": {
+            "description": "P_i^L",
+            "title": "League",
+            "type": "integer"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          },
+          "total": {
+            "description": "P_i",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "team",
+          "eu",
+          "league",
+          "total",
+          "breaks"
+        ],
+        "title": "TeamOut",
+        "type": "object"
+      },
+      "ValidateOut": {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/IssueOut"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "ok": {
+            "description": "no errors (warnings allowed)",
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the normalised season (names as in the team list) if ok",
+            "title": "Season"
+          }
+        },
+        "required": [
+          "ok",
+          "issues"
+        ],
+        "title": "ValidateOut",
+        "type": "object"
+      },
+      "ViolationOut": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "hard": {
+            "description": "False for information (off-week games)",
+            "title": "Hard",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          }
+        },
+        "required": [
+          "kind",
+          "message",
+          "teams",
+          "hard"
+        ],
+        "title": "ViolationOut",
+        "type": "object"
+      },
+      "YamlIn": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "YamlIn",
+        "type": "object"
+      },
+      "YamlOut": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "YamlOut",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Fair first-half fixtures: draw, match days, reschedule (docs/MODEL.md).",
+    "title": "fixture-fairness",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Api Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "meta"
+        ]
+      }
+    },
+    "/api/plan": {
+      "post": {
+        "description": "`api.plan` (a new draw: the postponed list is ignored). A sync endpoint, so the\nsolve runs in FastAPI's worker thread pool. An infeasible design or match-day\nassignment is a result (`ok` False, `message` explains), not an error.",
+        "operationId": "plan_api_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "invalid input"
+          }
+        },
+        "summary": "Plan",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/real": {
+      "post": {
+        "description": "The real fixture scored; the same pairings with C0-fair / C1 days (postponed games\nfixed; with the real slots per day and week; with the postponed games in their own\nweek); then `draws` D2/C1 draws (seeds 0..draws-1, postponed list ignored).",
+        "operationId": "real_api_real_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RealIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "invalid input"
+          }
+        },
+        "summary": "Real",
+        "tags": [
+          "real"
+        ]
+      }
+    },
+    "/api/reschedule": {
+      "post": {
+        "description": "Re-optimise the match days after `played_weeks` for the new calendar (MODEL §8):\nmin max_i P_i, then changed games, then Σ_i P_i; `max_changes` = hard budget.",
+        "operationId": "reschedule_api_reschedule_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RescheduleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "invalid input"
+          }
+        },
+        "summary": "Reschedule",
+        "tags": [
+          "reschedule"
+        ]
+      }
+    },
+    "/api/reveal": {
+      "post": {
+        "description": "Plan with every European game from `from_date` on `day`, reveal the real days of\n`season` after the weeks played before `from_date`, reschedule (E5-B, E7).",
+        "operationId": "reveal_api_reveal_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevealIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevealOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "invalid input"
+          }
+        },
+        "summary": "Reveal",
+        "tags": [
+          "reschedule"
+        ]
+      }
+    },
+    "/api/season/examples": {
+      "get": {
+        "description": "The example seasons shipped with the project (synthetic and real).",
+        "operationId": "examples_api_season_examples_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExampleInfo"
+                  },
+                  "title": "Response Examples Api Season Examples Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "invalid input"
+          }
+        },
+        "summary": "Examples",
+        "tags": [
+          "season"
+        ]
+      }
+    },
+    "/api/season/examples/{name}": {
+      "get": {
+        "description": "One example season as a raw season dict, with its real fixture if there is one.",
+        "operationId": "example_api_season_examples__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExampleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "invalid input"
+          }
+        },
+        "summary": "Example",
+        "tags": [
+          "season"
+        ]
+      }
+    },
+    "/api/season/from-yaml": {
+      "post": {
+        "description": "An uploaded YAML file as a raw season dict (validate it with /validate).",
+        "operationId": "from_yaml_api_season_from_yaml_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YamlIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonIn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "invalid input"
+          }
+        },
+        "summary": "From Yaml",
+        "tags": [
+          "season"
+        ]
+      }
+    },
+    "/api/season/to-yaml": {
+      "post": {
+        "description": "The season as YAML text of the season file (422 if it has errors).",
+        "operationId": "to_yaml_api_season_to_yaml_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YamlOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "invalid input"
+          }
+        },
+        "summary": "To Yaml",
+        "tags": [
+          "season"
+        ]
+      }
+    },
+    "/api/season/validate": {
+      "post": {
+        "description": "All issues of a season (errors and warnings); 200 even if there are errors.",
+        "operationId": "validate_api_season_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "invalid input"
+          }
+        },
+        "summary": "Validate",
+        "tags": [
+          "season"
+        ]
+      }
+    }
+  }
+}

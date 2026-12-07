@@ -168,15 +168,39 @@ after the step-10 follow-up took the name 10d.)
 **Done when:** (only if chosen) same seed → same result; the comparison with C1 is a table
 in the Status section.
 
-## Step 11 — User interface
+## Step 11 — User interface (FastAPI + React, DECISIONS #37)
 
-- Choose the technology with the user (Streamlit or web). The UI edits the season input
-  (all fields of `docs/INPUT_SCHEMA.md`, validation messages next to fields), runs the
-  draw and match-day assignment, shows the fixture, days and per-team penalties, and
-  demonstrates reschedule (change a European date → recompute → highlight moved games).
+Decision (user, 2026-12-08): FastAPI + React, a clean architecture and a modern
+interface that must not look generated or templated. Architecture, design direction and
+quality floor: DECISIONS #37. Screens (Turkish): (1) **Sezon** — edit every field of the
+season file, issues next to the fields, example seasons, YAML upload/download; (2)
+**Plan** — design + draw seed, the season map, per-team penalties, games per week; (3)
+**Takvim değişikliği** — move one European date or run the UEFA reveal, do nothing vs
+reschedule, moved games (animated in the map), budget curve; (4) **Gerçek fikstür** — real
+TFF vs same pairings with C1 vs draws.
 
-**Done when:** the live-demo script (written in this step) runs start to finish in under
-3 minutes on the user's laptop.
+Sub-steps, one commit each:
+
+- **11a** Backend: `app/server/` (factory, routers season / plan / reschedule + reveal /
+  real, response models, 422 issue format, worker threads, serves the built client),
+  `api.penalty_details` (terms of P_i for explanations), TestClient tests of every
+  endpoint, import rule `app/` → `fixture_opt.api`; OpenAPI file + generated TypeScript
+  types with stale checks. No UI yet.
+- **11b** Design plan (4–6 named colours, type roles and scale, ASCII wireframes,
+  principles, reviewed against DECISIONS #37) + a static Plan screen with real data
+  (season map + team table); Playwright screenshots shown to the user with the plan;
+  **wait for the user's OK** before the other screens.
+- **11c** All four screens wired to the API (TanStack Query, react-router, Radix
+  primitives, strings in one Turkish file); frontend type check, lint, unit tests of
+  the data transforms; README: Node install, dev mode (Vite proxy), build, run.
+- **11d** Demo script `docs/DEMO.md`: the live flow in under 3 minutes (load 2025-26 →
+  plan draw 5 → reveal the real UEFA days → 3 moved games → budget curve; then
+  synth-18-hard for the big effect), a rehearsal run, Playwright test of the flow.
+
+**Done when:** `python -m app.server` (after one build) opens the app; the four screens
+work on both real seasons and the synthetic ones; all tests (backend, frontend, the
+Playwright demo flow) pass; the demo script runs start to finish in under 3 minutes on
+the user's laptop.
 
 ## Step 12 — Paper, graphical abstract, presentation
 
@@ -259,4 +283,5 @@ round order).
 | 10b | done (2026-12-07) | Model and schema changes from the 10a findings. Season file: optional `closed_days` (week, day: capacity 0 in that week only, DECISIONS #33) and `postponed` (home, away, week, date: a game of the published fixture on a fixed date between weeks, DECISIONS #32), validated with path + hint (week range, day is a match day, date not on any week's match days, a team once per week, room left in every week). Stage C: a postponed game gets an extra day index K+1 (its date, the only allowed day) outside every capacity and S_3 row, its costs count where it is played; rest pairs in date order; greedy places postponed games in date order; reschedule keeps them; capacity C_{wd} per week everywhere (C1, greedy, R1, fairness); a game without an allowed day says "Postpone this game"; `plan` and `assign_days(postponed=False)` ignore the list (a new draw). R1 with odd n: BYE as a template team, break rows over n + 1 teams, real-game rows for city cap / S_2 / big spacing; warm-start venues against BYE by a small ILP (DECISIONS #34). `tools/season_yaml.py` writes `seasons/2024-25/season.yaml` (19 teams, 19 weeks, 38 European games, 6 closed days, 3 postponed) and `seasons/2025-26/season.yaml` (18 teams, 17 weeks, 32 European games, 6 closed days, 6 postponed) from the verified csv files and the decisions in `config.json` (DECISIONS #35: big teams GS/FB/BJK/TS, İstanbul cap 4, capacities = real maxima, Beşiktaş 2024-11-28 neutral venue = away, its two sources added to `sources.csv`). Both validate with 0 issues; the real fixtures break no hard rule (only the postponed games, as `off_week` information). Smoke check: real pairings with new C1 days 2024-25 max 6 → 4, 2025-26 max 5 → 3 (numbers for E7 in 10c); D2 feasible and `plan` runs on both seasons. Tests: `tests/test_postponed.py` (19), odd-n R1 in `tests/test_reference.py`. Optional SA step renamed 10d |
 | 10c | done (2026-12-08) | `api.score_fixture`, `real_schedule`, `load_real_fixture` (`inputs/published.py`: `read_fixture_csv`, `schedule_from_rows`, names matched like the season file, every bad row reported); `experiments/e7_real.py` (`e7_main.tex`, `e7_real.tex`, `e7_draws.pdf`, `e7_teams.pdf`; hard rules split into organiser-type vs own preferences). **E7** (full run ≈ 60 min, R1 1,800 s per step), max / Σ: 2024-25 real 6 / 18, real pairings + C0-fair 4 / 17, + C1 4 / 17, postponed games in their week 2 / 6, D2/C1 2.06 (2–3) / 6.8, R1 (2, 4) with bounds (1, 3) at the time limit; 2025-26 real 5 / 30, C0-fair 5 / 24, C1 3 / 16, in-week 2 / 5, D2/C1 2.00 / 5.3, R1 (2, 5) proven. Real fixtures: 0 organiser / 0 preference violations, 3 and 6 postponed games; 100 % of the draws below the real max in both seasons; most of the real penalty comes from the postponed midweek games. No real European date change in the data → no real reschedule scenario. Same code on 19 (BYE) and 18 teams |
 | 10d | done (2026-12-08) | `week_capacities` (week, day, capacity) in the season file: C_{wd} = 0 on a closed day, else the week capacity, else C_d (`Season.capacity(day, week)`; validated: week range, match day, ≥ 0, no duplicate, not also closed, room for the week's games; used by C0/C0-fair/C1, reschedule, R1 — R1's capacity rows now per week — and `fairness`; DECISIONS #36). API `same_slots`, `europe_on_weekday`, `played_weeks_before`, `reveal` → `RevealResult`; CLI `reveal <season> --from DATE [--day Thu] [--seed K \| --real CSV] [--max-changes k] [--budget-curve] [--json]`. **E7 same slots**: real pairings, C1 with the real games per day and week: 2024-25 4 / 17 (= C1 with season capacities), 2025-26 3 / 22 (C1: 3 / 16) → the lower max does not come from extra slots. **Wording**: no game of either real fixture has zero allowed days without the postponed list (≥ 3 each), so the postponements were not forced by our rules; league rest is 14 of 18 (2024-25, all in pairs with a postponed game) and 26 of 30 (2025-26, 23 in such pairs); under our rest model the postponements made the first half less fair (in-week max 2 vs real 6 / 5); real decisions may reflect factors outside the model. **Reveal** (2025-26, w₀ = 5, 6 league-phase games not on Thursday, all Galatasaray / Fenerbahçe on Tue/Wed): real pairings with C1 planned 3 / 16, do nothing 3 / 17, 0 changes; D2/C1 draws 0–9 planned 2 / 6, do nothing max 2 in 9 of 10, draw 5 do nothing 3 / 8 → reschedule 2 / 7 with 3 changes (budget k = 0..2: 3 / 8, 3 / 7, 3 / 7); ≈ 0.4 s per scenario. Live demo: `python -m fixture_opt.cli reveal seasons/2025-26/season.yaml --from 2025-09-18 --seed 5 --budget-curve`. Optional SA step renamed 10e |
-| 10e–12 | not started | plan written 2026-12-06 |
+| 11a | done (2026-12-08) | `app/server/` (FastAPI 0.165.2, uvicorn 0.46.0): `create_app(web_dist)` with routers season (examples, validate, from-yaml, to-yaml), plan, reschedule + reveal, real; pydantic request/response models (weeks 1-based, raw season dicts, stateless); `InputError` and request-model errors → 422 `{issues: [{path, severity, message, hint}]}`; infeasible design / budget = 200 with `ok` False and the reason; sync endpoints (worker thread pool), `time_limit` ≤ 120 s; built client served at `/` with an index.html fallback for client routes (a Turkish "not built yet" page otherwise); `python -m app.server [--port] [--no-browser]`. Library: `api.penalty_details` (`fairness.penalty_items`: every non-zero term of P_i with rest / required / points, same helpers as `penalties`, test: Σ = P^EU and P^L on both real seasons, both penalty tables), `api.season_from_dict`, `raw_from_yaml`, `season_to_yaml`. OpenAPI: `python -m app.server.openapi [--check]` → `app/web/openapi.json` (test: up to date); `app/web/package.json` (openapi-typescript 7.13.0, typescript 5.9.3, lockfile) with `gen:types` → `src/api/schema.d.ts` and `check:types` (fails on stale types). Tests: `tests/test_app.py` (every endpoint; plan = library numbers; reveal demo 2025-26 draw 5: 3 / 8 → 2 / 7 with 3 moves; real comparison = E7 numbers; 422 paths; web fallback), import rule `app/` → `fixture_opt.api` in `test_imports.py`. httpx2 instead of httpx (Starlette's TestClient deprecates httpx) |
+| 10e, 11b–12 | not started | plan written 2026-12-06 |

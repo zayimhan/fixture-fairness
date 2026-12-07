@@ -333,6 +333,41 @@ class TeamPenalty:
 
 
 @dataclass(frozen=True)
+class PenaltyItem:
+    """One term of P_i (docs/MODEL.md §2), for explanations in the UI: team `team`'s
+    league game `game` on `date` has `rest` days of rest where `required` are needed,
+    costing `points` = φ(required − rest).
+
+    kind "eu_after": rest after the European game on `other` (r_A^v); "eu_before": rest
+    before the European game on `other` (r_B); "league": rest after the team's previous
+    league game on `other` (r_L), counted at the later game.
+    """
+
+    team: str
+    game: Game
+    date: dt.date
+    kind: str  # "eu_after" | "eu_before" | "league"
+    other: dt.date
+    rest: int
+    required: int
+    points: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "team": self.team,
+            "week": self.game.week,
+            "home": self.game.home,
+            "away": self.game.away,
+            "date": self.date.isoformat(),
+            "kind": self.kind,
+            "other": self.other.isoformat(),
+            "rest": self.rest,
+            "required": self.required,
+            "points": self.points,
+        }
+
+
+@dataclass(frozen=True)
 class Violation:
     """A hard-rule violation found in a schedule.
 

@@ -1,0 +1,18 @@
+{
+  "name": "fixture-fairness-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Web client of fixture-fairness (docs/PLAN.md step 11). Step 11a: API types only.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "gen:types": "openapi-typescript openapi.json --output src/api/schema.d.ts",
+    "check:types": "node scripts/check-types.mjs"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -19,7 +19,7 @@ import pytest
 from fixture_opt.calendar import league_rest_cost, rest_eu
 from fixture_opt.classes import RULES
 from fixture_opt.domain import EuropeGame, Fixture, Game, Schedule
-from fixture_opt.fairness import city_cap_weeks, fixture_violations, penalties
+from fixture_opt.fairness import city_cap_weeks, fixture_violations, penalties, penalty_items
 from fixture_opt.inputs.load import load_season, season_from_dict
 from fixture_opt.params import Params
 from fixture_opt.template import circle_template
@@ -361,3 +361,27 @@ def test_city_cap_weeks_metric():
     s = make_season(n_teams=6, groups=[("City", ["C", "D"], 1)])
     f = Fixture((Game(0, "C", "A"), Game(1, "A", "D")))
     assert city_cap_weeks(s, f) == 1
+
+
+@pytest.mark.parametrize("table", ["increasing", "linear"])
+@pytest.mark.parametrize("name", ["2024-25", "2025-26"])
+def test_penalty_items_add_up_to_p_i(name, table):
+    """The explained terms (UI) reproduce P_i^EU and P_i^L of THE penalty function."""
+    import csv
+
+    root = Path(__file__).resolve().parents[1] / "seasons" / name
+    season = load_season(root / "season.yaml")
+    with (root / "real_fixture.csv").open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    fixture = Fixture(tuple(Game(int(r["week"]) - 1, r["home"], r["away"]) for r in rows))
+    schedule = Schedule(fixture, tuple(dt.date.fromisoformat(r["date"]) for r in rows))
+    params = Params(penalty_table=table)
+    report = penalties(season, schedule, params)
+    items = penalty_items(season, schedule, params)
+    assert items
+    for team, p in report.penalties:
+        mine = [i for i in items if i.team == team]
+        assert sum(i.points for i in mine if i.kind != "league") == p.eu
+        assert sum(i.points for i in mine if i.kind == "league") == p.league
+    for i in items:
+        assert i.points == params.phi(i.required - i.rest) and 0 < i.rest < i.required
