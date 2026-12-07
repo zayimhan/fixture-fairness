@@ -3,13 +3,23 @@
     python -m fixture_opt.cli plan <season.yaml> [--design D2] [--seed 0] [--method C1]
                                   [--linearisation weak] [--time-limit 60] [--json out.json]
     python -m fixture_opt.cli validate <season.yaml>
+    python -m fixture_opt.cli reschedule <season_new.yaml> <published.json> --played-weeks N
+                                  [--max-changes k] [--move-europe "TEAM,OLD_DATE,NEW_DATE"]
+                                  [--json out.json]
 
 `plan` prints the fixture week by week with the date and day of every game, a per-team
 table (P^EU, P^L, P = rest penalty; breaks in a separate column, they are not part of
 P, DECISIONS #26), max_i P_i, sum_i P_i, the solve status and any violations. `--json`
-writes `PlanResult.to_dict()` ("-" = standard output).
+writes `PlanResult.to_dict()` ("-" = standard output); that file is the "published"
+input of `reschedule`.
 
-Exit codes: 0 ok, 1 invalid season file, 2 no plan (infeasible design or match days).
+`reschedule` re-optimises the match days of the weeks after the N played weeks for a new
+European calendar (MODEL §8). `--move-europe` first moves one European game of the season
+file (`move_europe_game`). It prints the moved games (old -> new date), then the per-team
+table with dP = P(new) - P(published schedule, published calendar), and what the
+unchanged published schedule would cost under the new calendar.
+
+Exit codes: 0 ok, 1 invalid input, 2 no plan (infeasible design, match days or budget).
 The formatting functions return strings, so they are tested without a terminal. This
 module and the `main` of `synth` are the only places that print or write user files
 (ARCHITECTURE §2, rule 2).
@@ -20,12 +30,13 @@ Output is ASCII only, so it prints on any console (team names are printed as giv
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import sys
 from collections.abc import Sequence
 
 from . import api
-from .api import DayAssignment, FairnessReport, Issue, Schedule, Season
+from .api import DayAssignment, FairnessReport, Issue, RescheduleResult, Schedule, Season
 
 # ---- formatting ---------------------------------------------------------------------------
 
@@ -48,10 +59,15 @@ def format_fixture(season: Season, schedule: Schedule) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def format_report(season: Season, report: FairnessReport) -> str:
-    """Per-team table (P^EU, P^L, P, breaks), summary line and violations."""
+def format_report(
+    season: Season, report: FairnessReport, before: FairnessReport | None = None
+) -> str:
+    """Per-team table (P^EU, P^L, P, breaks; with `before` also dP = P - P_before),
+    summary line and violations."""
     width = max(len("Team"), *(len(t) for t in season.team_names))
-    head = f"{'Team':<{width}}  {'P^EU':>4}  {'P^L':>4}  {'P':>4}  {'breaks':>6}"
+    head = f"{'Team':<{width}}  {'P^EU':>4}  {'P^L':>4}  {'P':>4}"
+    head += f"  {'dP':>4}" if before is not None else ""
+    head += f"  {'breaks':>6}"
     lines = [
         "Penalties (P = P^EU + P^L, rest only; breaks are reported separately)",
         head,
@@ -60,7 +76,10 @@ def format_report(season: Season, report: FairnessReport) -> str:
     for team, p in report.penalties:
         breaks = report.breaks_of(team)
         mark = "  <- max" if p.total == report.max and report.max > 0 else ""
-        lines.append(f"{team:<{width}}  {p.eu:>4}  {p.league:>4}  {p.total:>4}  {breaks:>6}{mark}")
+        row = f"{team:<{width}}  {p.eu:>4}  {p.league:>4}  {p.total:>4}"
+        if before is not None:
+            row += f"  {_signed(p.total - before.of(team).total):>4}"
+        lines.append(f"{row}  {breaks:>6}{mark}")
     lines.append("-" * len(head))
     lines.append(
         f"max_i P_i = {report.max}   sum_i P_i = {report.total}   "
@@ -68,6 +87,10 @@ def format_report(season: Season, report: FairnessReport) -> str:
     )
     lines.append(format_violations(report))
     return "\n".join(lines) + "\n"
+
+
+def _signed(x: int) -> str:
+    return f"{x:+d}" if x else "0"
 
 
 def format_violations(report: FairnessReport) -> str:
@@ -113,6 +136,51 @@ def format_issues(issues: Sequence[Issue]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def format_moves(result: RescheduleResult) -> str:
+    if not result.moves:
+        return "Moved games: none"
+    lines = [f"Moved games: {len(result.moves)}"]
+    for mv in sorted(result.moves, key=lambda x: (x.game.week, x.old)):
+        g = mv.game
+        lines.append(
+            f"  Week {g.week + 1:>2}  {g.home} - {g.away}:  "
+            f"{mv.old.strftime('%a')} {mv.old} -> {mv.new.strftime('%a')} {mv.new}"
+        )
+    return "\n".join(lines)
+
+
+def format_reschedule(
+    season_new: Season,
+    result: RescheduleResult,
+    published_report: FairnessReport,
+    unchanged_report: FairnessReport,
+) -> str:
+    budget = "unlimited" if result.max_changes is None else str(result.max_changes)
+    head = (
+        f"Reschedule {season_new.name} | played weeks 1..{result.last_played_week}"
+        f" | change budget {budget}"
+    )
+    if not result.feasible:
+        return f"{head}\nNo plan: {result.reason}\n"
+    parts = [
+        head,
+        "",
+        format_moves(result),
+        "",
+        format_report(season_new, evaluate_new(season_new, result), published_report),
+        f"Published schedule: published calendar max {published_report.max}, "
+        f"sum {published_report.total}; new calendar without changes max "
+        f"{unchanged_report.max}, sum {unchanged_report.total}"
+        f" ({len(unchanged_report.hard_violations)} hard violations)",
+        "Steps: " + "; ".join(f"{s.name} {s.status} {s.seconds:.2f} s" for s in result.steps),
+    ]
+    return "\n".join(parts) + "\n"
+
+
+def evaluate_new(season_new: Season, result: RescheduleResult) -> FairnessReport:
+    return api.evaluate(season_new, result.schedule)
+
+
 # ---- commands -----------------------------------------------------------------------------
 
 
@@ -125,14 +193,60 @@ def _plan(a: argparse.Namespace) -> int:
     result = api.plan(season, a.design, a.seed, a.method, a.linearisation, a.time_limit)
     sys.stdout.write(format_plan(result))
     if a.json:
-        text = json.dumps(result.to_dict(), indent=2, ensure_ascii=False)
-        if a.json == "-":
-            sys.stdout.write(text + "\n")
-        else:
-            with open(a.json, "w", encoding="utf-8") as f:
-                f.write(text + "\n")
-            sys.stdout.write(f"JSON written to {a.json}\n")
+        _write_json(a.json, result.to_dict())
     return 0 if result.ok else 2
+
+
+def _write_json(path: str, data: dict) -> None:
+    text = json.dumps(data, indent=2, ensure_ascii=False)
+    if path == "-":
+        sys.stdout.write(text + "\n")
+        return
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text + "\n")
+    sys.stdout.write(f"JSON written to {path}\n")
+
+
+def _parse_move(text: str) -> tuple[str, dt.date, dt.date]:
+    parts = [p.strip() for p in text.split(",")]
+    if len(parts) != 3:
+        raise ValueError("--move-europe needs TEAM,OLD_DATE,NEW_DATE")
+    return parts[0], dt.date.fromisoformat(parts[1]), dt.date.fromisoformat(parts[2])
+
+
+def _reschedule(a: argparse.Namespace) -> int:
+    try:
+        season_new = api.load_season(a.season)
+        season_published, published = api.load_published(a.published)
+        if a.move_europe:
+            try:
+                team, old, new = _parse_move(a.move_europe)
+            except ValueError as e:
+                sys.stdout.write(f"ERROR --move-europe: {e}\n")
+                return 1
+            season_new = api.move_europe_game(season_new, team, old, new)
+            sys.stdout.write(f"European game of {team} moved: {old} -> {new}\n")
+        result = api.reschedule(
+            season_new,
+            published,
+            a.played_weeks,
+            a.max_changes,
+            season_published,
+            a.linearisation,
+            a.time_limit,
+        )
+    except api.InputError as e:
+        sys.stdout.write(format_issues(e.issues))
+        return 1
+    published_report = api.evaluate(season_published, published)
+    unchanged_report = api.evaluate(season_new, published)
+    sys.stdout.write(format_reschedule(season_new, result, published_report, unchanged_report))
+    if a.json:
+        data = {"season": season_new.to_dict(), **result.to_dict()}
+        if result.feasible:
+            data["report"] = evaluate_new(season_new, result).to_dict()
+        _write_json(a.json, data)
+    return 0 if result.feasible else 2
 
 
 def _validate(a: argparse.Namespace) -> int:
@@ -156,6 +270,21 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--time-limit", type=float, default=60, help="seconds per solver step")
     p.add_argument("--json", metavar="PATH", help="write the result as JSON ('-' = stdout)")
     p.set_defaults(func=_plan)
+
+    r = sub.add_parser("reschedule", help="re-optimise unplayed match days (MODEL 8)")
+    r.add_argument("season", help="new season file (YAML or JSON)")
+    r.add_argument("published", help="published plan: JSON written by `plan --json`")
+    r.add_argument("--played-weeks", type=int, required=True, help="weeks 1..N are played")
+    r.add_argument("--max-changes", type=int, help="change budget k (default: unlimited)")
+    r.add_argument(
+        "--move-europe",
+        metavar="TEAM,OLD,NEW",
+        help="first move this European game in the season file (dates YYYY-MM-DD)",
+    )
+    r.add_argument("--linearisation", default="weak", choices=api.LINEARISATIONS)
+    r.add_argument("--time-limit", type=float, default=60, help="seconds per solver step")
+    r.add_argument("--json", metavar="PATH", help="write the result as JSON ('-' = stdout)")
+    r.set_defaults(func=_reschedule)
 
     v = sub.add_parser("validate", help="check a season file and print all issues")
     v.add_argument("season", help="season file (YAML or JSON)")

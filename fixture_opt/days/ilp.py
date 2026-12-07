@@ -130,43 +130,67 @@ def assign_ilp(
     if data.blocked:
         return infeasible(method, linearisation, " ".join(reason for _, reason in data.blocked))
     model = build_model(data, linearisation)
-    prob, penalty = model.problem, model.penalty
     steps: list[StepInfo] = []
     z_star, z_proven = None, False
 
     if method == "C1":
-        for i, p in enumerate(penalty.values()):
-            prob += p <= model.z_max, f"max_{i}"
-        prob.setObjective(model.z_max)
-        info = solve(prob, time_limit=time_limit, gap_abs=GAP_ABS)
-        steps.append(_step("max", info))
+        step, info = minimise_max(model, time_limit)
+        steps.append(step)
         if not info.feasible:
-            return infeasible(method, linearisation, _no_solution(info), steps)
-        z_star = round(model.z_max.varValue)  # Z is integer
-        z_proven = info.proven_optimal
-        for i, p in enumerate(penalty.values()):
-            prob += p <= z_star, f"fix_{i}"
+            return infeasible(method, linearisation, no_solution(info), steps)
+        z_star, z_proven = bound_max(model), info.proven_optimal
 
-    prob.setObjective(pulp.lpSum(penalty.values()))
-    info = solve(prob, time_limit=time_limit, gap_abs=GAP_ABS)
-    steps.append(_step("total", info))
+    step, info = minimise(model, "total", pulp.lpSum(model.penalty.values()), time_limit)
+    steps.append(step)
     if not info.feasible:
-        return infeasible(method, linearisation, _no_solution(info), steps)
+        return infeasible(method, linearisation, no_solution(info), steps)
 
-    choice = model.choice()
-    values = {t: round(pulp.value(p)) for t, p in penalty.items()}  # integer at integer y
+    values = penalty_values(model)
     if method == "C1-sum":
         z_star = max(values.values(), default=0)
     return DayAssignment(
         method=method,
         linearisation=linearisation,
-        schedule=schedule_from_choice(data, choice),
+        schedule=schedule_from_choice(data, model.choice()),
         z_star=z_star,
         total=sum(values.values()),
         steps=tuple(steps),
         z_proven=z_proven if method == "C1" else info.proven_optimal,
         reason="" if info.proven_optimal else "step 2 stopped before proving optimality",
     )
+
+
+# ---- lexicographic steps (shared with days/reschedule.py) ---------------------------------
+
+
+def minimise(
+    model: DayModel, name: str, objective, time_limit: float | None
+) -> tuple[StepInfo, SolveInfo]:
+    """One lexicographic step: min `objective` over the current constraints, stopped at an
+    absolute gap < 1 (every Stage C objective is integer at integer y, DECISIONS #27)."""
+    model.problem.setObjective(objective)
+    info = solve(model.problem, time_limit=time_limit, gap_abs=GAP_ABS)
+    return _step(name, info), info
+
+
+def minimise_max(model: DayModel, time_limit: float | None) -> tuple[StepInfo, SolveInfo]:
+    """Step 1: min Z s.t. P_i(y) ≤ Z ∀i."""
+    for i, p in enumerate(model.penalty.values()):
+        model.problem += p <= model.z_max, f"max_{i}"
+    return minimise(model, "max", model.z_max, time_limit)
+
+
+def bound_max(model: DayModel) -> int:
+    """Z* = the step 1 value (Z is integer); adds P_i(y) ≤ Z* ∀i for the next steps."""
+    z_star = round(model.z_max.varValue)
+    for i, p in enumerate(model.penalty.values()):
+        model.problem += p <= z_star, f"fix_{i}"
+    return z_star
+
+
+def penalty_values(model: DayModel) -> dict[str, int]:
+    """P_i of the current solution, rounded (integer at integer y)."""
+    return {t: round(pulp.value(p)) for t, p in model.penalty.items()}
 
 
 def lp_bound(
@@ -198,7 +222,7 @@ def _step(name: str, info: SolveInfo) -> StepInfo:
     return StepInfo(name, info.status, info.objective, info.seconds)
 
 
-def _no_solution(info: SolveInfo) -> str:
+def no_solution(info: SolveInfo) -> str:
     if info.status == "infeasible":
         return (
             "no match-day assignment satisfies all hard rules (day capacity, S_3 stadium, "

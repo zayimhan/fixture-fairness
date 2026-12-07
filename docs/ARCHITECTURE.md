@@ -16,6 +16,7 @@ fixture-fairness/
       schema.py                # pydantic models of the season file (docs/INPUT_SCHEMA.md)
       load.py                  # YAML/JSON -> schema -> validated Season; Season -> YAML
       issues.py                # Issue(path, severity, message, hint) collected by validation
+      published.py             # published plan JSON (`plan --json`) -> (Season, Schedule)
     template.py                # circle template, round orders, breaks, complements
     classes.py                 # team classes, S_2 pairs, S_3 stadiums, BYE padding
     calendar.py                # date(w,d), European rest costs c^EU, league rest costs ℓ(d,d')
@@ -98,8 +99,12 @@ assign_days(season, fixture, method="C1", linearisation="weak",
                                                    # total, steps (solve info), feasible/reason
 evaluate(season, schedule) -> FairnessReport       # per-team P_i and components,
                                                    # max, total, breaks, hard-rule checks
-reschedule(season_new, published: Schedule, last_played_week,
-           max_changes=None) -> RescheduleResult   # new schedule + list of moved games
+load_published(path) -> (Season, Schedule)       # JSON of `plan --json` / `reschedule --json`
+move_europe_game(season, team, old_date, new_date) -> Season   # validated new season
+reschedule(season_new, published: Schedule, last_played_week, max_changes=None,
+           season_published=None, linearisation="weak", time_limit=60) -> RescheduleResult
+    # MODEL §8: new schedule, moves (game, old, new), Z*, Σ P, changes, steps, reason;
+    # InputError if `published` does not fit or a played week's European games changed
 plan(season, design="D2", draw_seed=0, method="C1", linearisation="weak",
      time_limit=60) -> PlanResult                  # A -> B -> C in one call; ok, message,
                                                    # fixture, assignment, report, diagnosis

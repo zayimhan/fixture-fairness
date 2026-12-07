@@ -10,15 +10,21 @@ whole-flow tests, the CLI and the future UI.
                 time_limit=60) -> DayAssignment                  Stage C (C0 | C1 | C1-sum)
     evaluate(season, schedule) -> FairnessReport                 MODEL §2
     plan(season, design="D2", draw_seed=0, method="C1", ...) -> PlanResult   A → B → C
+    load_published(path) -> (Season, Schedule)                   JSON of `plan --json`
+    move_europe_game(season, team, old_date, new_date) -> Season
+    reschedule(season_new, published, last_played_week, max_changes=None,
+               season_published=None) -> RescheduleResult       MODEL §8
 
 Errors are results, not stack traces: an infeasible draw design carries the `diagnose`
-explanation, an infeasible match-day assignment its reason (ARCHITECTURE §2, rule 6).
-Reschedule, R1 and `score_fixture` are added in steps 7, 8 and 10. The draw design is
+explanation, an infeasible match-day assignment or change budget its reason (ARCHITECTURE
+§2, rule 6); invalid input raises InputError with readable issues.
+R1 and `score_fixture` are added in steps 8 and 10. The draw design is
 not optimised for fairness (no round-order search, DECISIONS #29).
 """
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +33,8 @@ from typing import Any
 from .days.data import DayAssignment
 from .days.greedy import assign_greedy
 from .days.ilp import DEFAULT_LINEARISATION, assign_ilp
+from .days.reschedule import Move, RescheduleResult
+from .days.reschedule import reschedule as _reschedule
 from .domain import INFO_KINDS, FairnessReport, Fixture, Schedule, Season
 from .draw.design_ilp import DrawDesign
 from .draw.design_ilp import design_draw as _design_draw
@@ -35,8 +43,10 @@ from .draw.lottery import run_draw as _run_draw
 from .fairness import penalties
 from .inputs.issues import InputError, Issue
 from .inputs.load import load_season as _load_season
+from .inputs.load import move_europe_game as _move_europe_game
 from .inputs.load import read_raw as _read_raw
 from .inputs.load import validate as _validate
+from .inputs.published import load_published as _load_published
 
 __all__ = [
     "DESIGNS",
@@ -50,14 +60,19 @@ __all__ = [
     "Fixture",
     "InputError",
     "Issue",
+    "Move",
     "PlanResult",
+    "RescheduleResult",
     "Schedule",
     "Season",
     "assign_days",
     "design_draw",
     "evaluate",
+    "load_published",
     "load_season",
+    "move_europe_game",
     "plan",
+    "reschedule",
     "run_draw",
     "validate",
     "validate_file",
@@ -159,7 +174,8 @@ class PlanResult:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "season": self.season.name,
+            "season": self.season.to_dict(),  # full season: input of `reschedule`
+            "design_name": self.design.name,
             "design": self.design.to_dict(),
             "draw_seed": self.draw_seed,
             "ok": self.ok,
@@ -188,3 +204,43 @@ def plan(
         return PlanResult(season, d, draw_seed, fixture, assignment)
     report = evaluate(season, assignment.schedule)
     return PlanResult(season, d, draw_seed, fixture, assignment, report)
+
+
+# ---- reschedule (MODEL §8) ----------------------------------------------------------------
+
+
+def load_published(path: str | Path) -> tuple[Season, Schedule]:
+    """The season and schedule of a published plan (`plan --json` or `reschedule --json`
+    output); raises InputError with all issues."""
+    return _load_published(path)
+
+
+def move_europe_game(season: Season, team: str, old_date: dt.date, new_date: dt.date) -> Season:
+    """A validated new season in which the European game of `team` on `old_date` is played
+    on `new_date`; raises InputError if there is no such game or the result is invalid."""
+    return _move_europe_game(season, team, old_date, new_date)
+
+
+def reschedule(
+    season_new: Season,
+    published: Schedule,
+    last_played_week: int,
+    max_changes: int | None = None,
+    season_published: Season | None = None,
+    linearisation: str = DEFAULT_LINEARISATION,
+    time_limit: float | None = 60,
+) -> RescheduleResult:
+    """Re-optimise the match days of the weeks after `last_played_week` (1-based count of
+    played weeks) for the new European calendar: min max_i P_i, then Σ_i P_i, then the
+    number of changed games; `max_changes` = change budget k (hard). Pairings never
+    change. Raises InputError if `published` does not belong to `season_new` or (when
+    `season_published` is given) a European game changed inside the played weeks."""
+    return _reschedule(
+        season_new,
+        published,
+        last_played_week,
+        max_changes,
+        season_published,
+        linearisation,
+        time_limit,
+    )

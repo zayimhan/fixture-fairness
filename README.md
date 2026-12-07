@@ -62,8 +62,23 @@ Below it: max_i P_i, sum_i P_i, total breaks, hard-rule violations and the solve
 If the draw design is infeasible, the message says which rule to relax (e.g. "cap 3 is too
 small, 4 would work"). Exit codes: 0 plan found, 1 invalid season file, 2 no plan.
 
+Reschedule after a European date change (MODEL §8): weeks 1..N are played, the match
+days of the later weeks are re-optimised (pairings never change), first for fairness,
+then the total, then the fewest changed games. The published plan is the JSON written by
+`plan --json`; `--move-europe` moves one European game of the season file first:
+
+```bash
+python -m fixture_opt.cli plan seasons/synth-18-hard/season.yaml --json published.json
+python -m fixture_opt.cli reschedule seasons/synth-18-hard/season.yaml published.json --played-weeks 5 --move-europe "Team 03,2025-09-18,2025-09-19"
+python -m fixture_opt.cli reschedule seasons/synth-18-hard/season.yaml published.json --played-weeks 5 --move-europe "Team 03,2025-09-18,2025-09-19" --max-changes 1
+```
+
+It prints the moved games (old -> new date) and the per-team table with dP, the change of
+each team's P against the published schedule. `--max-changes k` is a hard change budget;
+if k is too small, the reason says which games must move.
+
 From Python, use `fixture_opt.api` (`plan`, `design_draw`, `run_draw`, `assign_days`,
-`evaluate`; see `docs/ARCHITECTURE.md` §3).
+`evaluate`, `reschedule`, `move_europe_game`; see `docs/ARCHITECTURE.md` §3).
 
 ## AI usage
 

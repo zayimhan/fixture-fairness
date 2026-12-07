@@ -456,3 +456,20 @@ def dump_season(season: Season, path: str | Path, header: str = "") -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(season_to_yaml(season, header), encoding="utf-8")
+
+
+def move_europe_game(season: Season, team: str, old_date: dt.date, new_date: dt.date) -> Season:
+    """The season with the European game of `team` on `old_date` moved to `new_date`
+    (venue, competition and opponent kept), validated again; InputError if there is no
+    such game or the new season has errors."""
+    key = name_key(team)
+    raw = season.to_dict()
+    hits = [
+        e for e in raw["europe"] if name_key(e["team"]) == key and e["date"] == old_date.isoformat()
+    ]
+    if not hits:
+        raise InputError(
+            [_err("europe", f"{team} has no European game on {old_date}", "check team and date")]
+        )
+    hits[0]["date"] = new_date.isoformat()
+    return season_from_dict(raw)

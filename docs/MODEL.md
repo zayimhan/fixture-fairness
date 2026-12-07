@@ -281,20 +281,36 @@ with capacity, and the game is listed as a hard-rule fallback.
 
 ## 8. Reschedule — European date changes after publication
 
-Input: the published schedule y⁰ (day d⁰(m) of every game), the new European games, the
-last played week w₀. Games of weeks ≤ w₀ are fixed to y⁰. For weeks > w₀ the C1 model is
-solved with the new data and three lexicographic steps:
+Input: the published schedule y⁰ (day d⁰(m) of every game), the new season (new European
+games), the number of played weeks w₀. Pairings never change. Games of weeks ≤ w₀ are
+fixed to y⁰ (only y_{m,d⁰(m)} exists, so their costs are constants of P_i); penalties are
+counted over the whole first half, so later weeks can balance earlier penalties. For
+weeks > w₀ the C1 model (§7, same code) is solved with the new data in three
+lexicographic steps, each with an absolute gap < 1 (all objectives are integer, DECISIONS
+#27):
 
 ```
-step 1: min Z                         (fairness)
-step 2: min Σ_i P_i   s.t. Z ≤ Z*     (total)
-step 3: min Σ_{m : w(m) > w₀} (1 − y_{m,d⁰(m)})   s.t. Z ≤ Z*, Σ P ≤ ΣP*   (changed games)
+step 1: min Z                         s.t. P_i ≤ Z ∀i                          (fairness)
+step 2: min Σ_i P_i   s.t. P_i ≤ Z* ∀i                                          (total)
+step 3: min Σ_{m : w(m) > w₀} (1 − y_{m,d⁰(m)})   s.t. P_i ≤ Z* ∀i, Σ P ≤ ΣP*   (changed games)
 ```
+
+A game whose published day is no longer allowed (a European game of one of its teams now
+falls on that date) has no variable y_{m,d⁰(m)}: it is a **forced change** and counts as
+the constant 1.
 
 Variant with a change budget k (for the fairness–stability curve): add
-Σ_m (1 − y_{m,d⁰(m)}) ≤ k as a hard constraint and run steps 1–2. For k = 0 the model may
-be infeasible (a European game moved onto a published league date); this is reported, not
-hidden.
+Σ_m (1 − y_{m,d⁰(m)}) ≤ k as a hard constraint and run steps 1–2; step 3 is run as well so
+that no change beyond the needed ones is reported. The smallest k at which (max, Σ)
+reaches the unlimited result equals the number of changes of step 3 (tested). An
+infeasible budget is explained, not hidden: if the forced changes alone exceed k, they
+are listed with the European game that blocks them; otherwise one more model
+(min changes subject to the hard rules only) gives the smallest feasible k.
+
+Input errors: a published schedule that does not belong to the new season (unknown team,
+a team twice in a week, a pair met twice, a date that is not a match day of its week),
+and — when the published season is given, as the CLI always does — a European game added,
+removed or moved on or before the last match day of week w₀.
 
 ## 9. R1 — no-draw reference model
 

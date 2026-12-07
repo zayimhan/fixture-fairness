@@ -10,7 +10,9 @@ re-implements a penalty formula:
   for model schedules) with ℓ(d, d') = calendar.league_rest_cost(t(m,d), t(m',d')); pairs
   whose cost is 0 for every allowed day pair (e.g. across a BYE week or an international
   break) are dropped, they need no variables;
-* breaks are not part of P_i (DECISIONS #26), so Stage C has no break term.
+* breaks are not part of P_i (DECISIONS #26), so Stage C has no break term;
+* `fixed` = {m: d}: game m may only use day d (played weeks in a reschedule, MODEL §8);
+  its costs stay in P_i as constants.
 """
 
 from __future__ import annotations
@@ -66,7 +68,12 @@ class DayData:
         return self.eu[m][d][0] if team == g.home else self.eu[m][d][1]
 
 
-def day_data(season: Season, fixture: Fixture, params: Params = DEFAULT_PARAMS) -> DayData:
+def day_data(
+    season: Season,
+    fixture: Fixture,
+    params: Params = DEFAULT_PARAMS,
+    fixed: dict[int, int] | None = None,
+) -> DayData:
     days = season.day_names
     games = fixture.games
     dates = tuple(tuple(season.date(g.week, d) for d in days) for g in games)
@@ -81,6 +88,7 @@ def day_data(season: Season, fixture: Fixture, params: Params = DEFAULT_PARAMS) 
             if season.capacity(day) > 0
             and dates[m][d] not in eu_dates[g.home]
             and dates[m][d] not in eu_dates[g.away]
+            and (fixed is None or m not in fixed or fixed[m] == d)
         )
         allowed.append(ok)
         if not ok:
