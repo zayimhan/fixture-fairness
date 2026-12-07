@@ -13,8 +13,8 @@ whole-flow tests, the CLI and the future UI.
 
 Errors are results, not stack traces: an infeasible draw design carries the `diagnose`
 explanation, an infeasible match-day assignment its reason (ARCHITECTURE §2, rule 6).
-Simulated annealing (D3), reschedule, R1 and `score_fixture` are added in steps 6, 7, 8
-and 10.
+Reschedule, R1 and `score_fixture` are added in steps 7, 8 and 10. The draw design is
+not optimised for fairness (no round-order search, DECISIONS #29).
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ __all__ = [
     "validate_file",
 ]
 
-DESIGNS = ("D0", "D1", "D2")  # D3 (simulated annealing) arrives in step 6
+DESIGNS = ("D0", "D1", "D2")
 METHODS = ("C0", "C1", "C1-sum")
 LINEARISATIONS = ("weak", "strong")
 
@@ -90,17 +90,12 @@ def validate_file(path: str | Path) -> list[Issue]:
 def design_draw(
     season: Season,
     design: str = "D2",
-    seed: int = 0,
-    sa_options: dict | None = None,
     order: Sequence[int] | None = None,
 ) -> DrawDesign:
-    """Stage A for design D0 | D1 | D2 and round order π (identity if None).
-
-    `seed` and `sa_options` belong to D3 (simulated annealing, step 6) and are unused
-    for D0–D2.
-    """
-    if design == "D3":
-        raise NotImplementedError("design D3 (simulated annealing) is added in step 6")
+    """Stage A for design D0 | D1 | D2 and round order π (identity if None; the proposed
+    method always uses the identity, DECISIONS #29)."""
+    if design not in DESIGNS:
+        raise ValueError(f"design must be one of {DESIGNS}, got {design!r}")
     return _design_draw(season, design, order)
 
 

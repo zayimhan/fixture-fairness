@@ -10,7 +10,7 @@ Variables a_{kp} ∈ {0,1}: slot p reserved for class k (a slot *layout*).
     Σ_{p: home_π(p,w)=1} (a_{k1,p} + a_{k2,p}) ≤ 1        ∀w, split S_2 classes k1, k2
 
 with u_p = Σ_{k big} a_{kp} and v_p^g = Σ_{k ⊆ T_g} a_{kp}. Which rows are present
-depends on the design's `DrawRules` (D0 none, D1 big spacing, D2/D3 all).
+depends on the design's `DrawRules` (D0 none, D1 big spacing, D2 all).
 
 Objective: none (feasibility check, `design_draw`) or max Σ w_{kp} a_{kp} with random
 weights for draw k (`solve_layout`, MODEL §6). The number of weeks in which a city group

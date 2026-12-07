@@ -1,5 +1,4 @@
-"""C0 — greedy match-day baseline (docs/MODEL.md §7): imitates manual planning; also
-used as the fast surrogate inside simulated annealing (step 6).
+"""C0 — greedy match-day baseline (docs/MODEL.md §7): imitates manual planning.
 
 Weeks in order; inside a week games in fixture order. Each game gets, among the days
 with capacity left, no S_3 clash and no European same-date clash, the day that adds the

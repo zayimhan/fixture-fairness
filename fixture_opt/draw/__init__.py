@@ -1,1 +1,1 @@
-"""Stage A (draw design), Stage A' (round order) and Stage B (draw)."""
+"""Stage A (draw design) and Stage B (draw)."""

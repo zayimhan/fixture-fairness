@@ -71,7 +71,7 @@ PRESETS: dict[str, SynthParams] = {
     # on Tuesday (short rest before it after a Sunday/Monday game), UEL/UECL on Thursday
     # (Thursday away → Monday is the only full-rest day), and capacities without slack
     # (Fri 2, Sat 3, Sun 3, Mon 1 = 9 games = n/2): rest penalties are frequent, max_i P_i
-    # under C1 varies between draws, so the draw design (step 6) has a signal
+    # under C1 varies between draws, so the methods can be told apart
     "synth-18-hard": SynthParams(
         name="synth-18-hard",
         competitions=("UCL", "UCL", "UEL", "UEL", "UECL", "UECL", "UEL"),

@@ -83,21 +83,18 @@ max_i P_i; a C0 / C1 / C1-sum table for both seasons is in the Status.
 
 ## Step 5 — Public API and CLI
 
-- `api.py` per `docs/ARCHITECTURE.md` §3 (without SA, reschedule, R1 yet), `cli.py`:
+- `api.py` per `docs/ARCHITECTURE.md` §3 (without reschedule and R1 yet), `cli.py`:
   `python -m fixture_opt.cli plan seasons/synth-18/season.yaml --design D2 --seed 1`
   prints the fixture with days and the fairness report, `--json` writes `to_dict()`.
 - README: install / run / test.
 
 **Done when:** end-to-end test through `api.plan` passes; CLI output is readable.
 
-## Step 6 — Stage A': simulated annealing over round orders (D3)
+## Step 6 — removed (DECISIONS #29)
 
-- `draw/design_sa.py` (MODEL §5), options: iterations, start temperature, cooling, K draws,
-  seed.
-
-**Done when:** same seed → same result; on synth-18-hard D3 has a lower mean max_i P_i than D2
-over 1,000 evaluation draws (independent of the K training draws) or the result is
-reported honestly if not; surrogate-vs-ILP correlation computed.
+The draw design is not optimised for fairness: no simulated annealing over round orders
+(former design D3, Stage A'). Simulated annealing may return for Stage C as optional step
+10b. The numbering of the other steps is kept.
 
 ## Step 7 — Reschedule
 
@@ -136,6 +133,14 @@ results summarised in the Status section below.
 
 **Done when:** both seasons validate with 0 errors; every data row has ≥ 2 independent
 sources; E7 tables/figures exist; the pipeline runs unchanged on both seasons.
+
+## Step 10b — optional: simulated annealing for Stage C (decided after step 10)
+
+- `assign_days(method="SA")`: simulated annealing over match days, compared with C1 on the
+  same draws (gap to the proven optimum max_i P_i and Σ_i P_i, time).
+
+**Done when:** (only if chosen) same seed → same result; the comparison with C1 is a table
+in the Status section.
 
 ## Step 11 — User interface
 
@@ -214,4 +219,6 @@ round order).
 | 4b | done (2026-12-06) | DECISIONS #26: breaks are no longer a penalty (P_i = P_i^EU + P_i^L; `FairnessReport.breaks` / `total_breaks` reported separately; β removed; no break term in Stage C); MODEL §1/§2/§7/§9/§11, EXPERIMENTS, ARCHITECTURE updated; R1 break variables and the n − 2 cut left to step 8. `SynthParams.qualifier_weeks` (q = 0 keeps synth-18 byte-identical); preset `synth-18-hard`: 7 European teams (4 big), 4 qualifier midweeks, UCL Tue, UEL/UECL Thu, capacities Fri 2 / Sat 3 / Sun 3 / Mon 1 (= 9 = n/2). Tables below: 20 D2 draws each, C1 / C1-sum strong on synth-18 and weak on synth-18-hard (all 20 C1 step 1 proven optimal). Done-when holds on synth-18-hard: no blocked game, C1 max ∈ {4, 5}, league rest under C0 in 1 of 20 draws (1 point), C1 < C0 in 20 of 20. Findings: (1) on synth-18-hard, step 1 of the **strong** form hit the 60 s limit on the draws tried while the **weak** form proved the same Z* in 3–77 s → default linearisation to be revisited (step 5/9); (2) league rest is still rare even on the hard season (Fri capacity 2, Mon 1: Mon → Fri is the only short gap) and never occurs under C1, so the weak/strong ablation needs another instance or calendar (step 9). Normal suite 2 draws of synth-18-hard (weak), 20 in `-m slow` |
 | 4b fix | done (2026-12-07) | DECISIONS #27: `solver.solve(gap_abs=...)`, Stage C steps and C1-sum with gap_abs = 0.99, Z integer, Z* and P_i rounded from the model; DECISIONS #28: default linearisation weak. Tables re-run (above): C0, C1 and all totals unchanged, all solves proven, C1 ≈ 0.15 s (weak) / ≈ 1 s (strong) per draw on both seasons; strong compared with weak on all 20 + 5 draws of the normal suite |
 | 5 | done (2026-12-07) | `api.py`: `load_season`, `validate`, `validate_file`, `design_draw` (D0–D2; D3 raises until step 6), `run_draw`, `assign_days` → `DayAssignment` (C0 / C1 / C1-sum, default weak), `evaluate`, `plan` → `PlanResult` (infeasible design → `diagnose` message; infeasible days → reason); ARCHITECTURE §3 updated. `cli.py`: `plan` (fixture week by week with day and date, per-team P^EU / P^L / P and breaks in a separate column, max, total, violations, solve status; `--json` writes `PlanResult.to_dict()`; ASCII output for Windows consoles), `validate`; exit codes 0 / 1 invalid input / 2 no plan; `cli` imports only `api` (tested). `tests/test_api.py`, `tests/test_cli.py`; README run section. Normal suite 230 passed in ≈ 107 s |
-| 6–12 | not started | plan written 2026-12-06 |
+| plan update | done (2026-12-07) | DECISIONS #29: no fairness optimisation in the draw design; D3 / Stage A' / `draw/design_sa.py` removed, `api.design_draw(season, design, order)` (unknown design → ValueError); MODEL §5 replaced by "why the round order is not optimised" with the reviewer's numbers; proposed method D2/C1 in EXPERIMENTS, round-order check (identity vs cyclic shifts and reversals, 34 orders) added to E2; step 6 removed, optional step 10b (SA for Stage C) added |
+| 6 | removed | DECISIONS #29 |
+| 7–12 | not started | plan written 2026-12-06 |

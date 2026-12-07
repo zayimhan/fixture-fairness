@@ -29,13 +29,14 @@ round-robin league and assigns match days, case study Turkish Süper Lig.
 
 1. **Draw design (Stage A):** hard rules entered by the user (big-team spacing, city-group
    home cap, two-team shared stadiums) are guaranteed for every draw outcome by reserving
-   template slots per team class (ILP). The order of template rounds is chosen by
-   simulated annealing to reduce expected unfairness.
-2. **Draw (Stage B):** teams draw slots at random inside their class.
+   template slots per team class (ILP). The draw itself is not optimised for fairness
+   (DECISIONS #29): it gives every team an equal chance.
+2. **Draw (Stage B):** a random slot layout, then teams draw slots at random inside their
+   class.
 3. **Match days (Stage C):** every game gets a day (ILP, all weeks in one model) so that
-   penalty points (short rest around European games, short rest between league games,
-   breaks) are spread as **fairly** as possible: first minimise the worst team's penalty,
-   then the total.
+   penalty points (short rest around European games and between league games) are spread
+   as **fairly** as possible: first minimise the worst team's penalty, then the total.
+   Breaks are reported, not penalised.
 4. **Reschedule:** when a European date changes, only the match days of unplayed weeks are
    re-optimised, changing as few published days as possible.
 
@@ -44,7 +45,7 @@ round-robin league and assigns match days, case study Turkish Süper Lig.
 - **League- and season-independent code.** Nothing team-, city- or season-specific in
   `fixture_opt/`. Everything comes from the season input file (`docs/INPUT_SCHEMA.md`).
   If something seems to need a special case, change the schema and ask the user first.
-- **Fixed parameters** (rest days, penalty table, break penalty) live only in
+- **Fixed parameters** (rest days, penalty table) live only in
   `fixture_opt/params.py`. They are not user input.
 - **One penalty function.** All penalty points are computed by `fixture_opt/fairness.py`.
   Every optimisation model must reproduce it exactly; tests check this.

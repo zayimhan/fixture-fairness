@@ -81,7 +81,7 @@ def test_validate_file_reports_unreadable_and_invalid_files(tmp_path):
 
 def test_bad_arguments():
     s = synth18()
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(ValueError):
         api.design_draw(s, "D3")
     with pytest.raises(ValueError):
         api.assign_days(s, planned().fixture, method="C2")

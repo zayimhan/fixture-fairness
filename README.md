@@ -50,7 +50,7 @@ python -m fixture_opt.cli plan seasons/synth-18-hard/season.yaml --design D2 --s
 python -m fixture_opt.cli plan seasons/synth-18-hard/season.yaml --method C0 --json plan.json
 ```
 
-Options: `--design D0|D1|D2` (default D2; D3 comes with step 6), `--seed k`,
+Options: `--design D0|D1|D2` (default D2), `--seed k`,
 `--method C0|C1|C1-sum` (greedy, lexicographic min-max then sum, sum only; default C1),
 `--linearisation weak|strong` (default weak), `--time-limit` seconds per solver step,
 `--json PATH` (`-` = standard output) writes the full result.

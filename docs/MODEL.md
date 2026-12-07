@@ -64,8 +64,8 @@ BR_i = #{w : i plays in w and w+1 and is at home in both or away in both}
 BR_i is reported per team and in total (`FairnessReport.breaks`, `total_breaks`) but is
 not part of P_i, max_i P_i, Σ_i P_i or any Stage C objective: a break is not fatigue, and
 Stage C cannot change it (it is fixed by the draw). With a break weight in P_i the
-min–max pushed European penalties onto the two break-free teams. How breaks enter the
-draw design (round orders can increase them) is decided in step 6.
+min–max pushed European penalties onto the two break-free teams. The draw design keeps the
+identity round order, whose n − 2 breaks are the minimum (§5, DECISIONS #29).
 
 Here t_{i,(1)} ≤ t_{i,(2)} ≤ … are the dates of the league games L_i of team i sorted
 **by date** (chronologically consecutive league games), not by week. For schedules built
@@ -109,16 +109,16 @@ order is the standard template. Changing π changes breaks and which weeks are a
 
 ## 4. Stage A — draw design (ILP), given a round order π
 
-A **design** is a set of draw-level rules and a round order π (identity for D0–D2, chosen
-by SA for D3, §5):
+A **design** is a set of draw-level rules and a round order π (the identity for every
+design, §5):
 
 | Design | Rules guaranteed for every draw | Classes |
 | --- | --- | --- |
 | D0 | none (plain lottery) | one class with all padded teams |
 | D1 | big-team spacing | big / non-big |
-| D2, D3 | big-team spacing, city home cap, S_2 pairs | full signature (below) |
+| D2 | big-team spacing, city home cap, S_2 pairs | full signature (below) |
 
-In D2/D3, teams with the same membership signature (big?, city group, S_2-pair) form a
+In D2, teams with the same membership signature (big?, city group, S_2-pair) form a
 **class** k with n_k teams. For an S_2 pair {a, b}:
 
 - if a and b have the same other memberships (big?, city group), they form **one class k
@@ -131,7 +131,7 @@ only one: in the circle template the slots 1 and n−1 of the 0-based code have 
 venues in every round except the last, where both are away, so they are never at home
 together either.)
 
-`BYE` is a class of its own in D2/D3; in D0 and D1 it is drawn like any non-big team.
+`BYE` is a class of its own in D2; in D0 and D1 it is drawn like any non-big team.
 
 Variables: a_{kp} ∈ {0,1}, slot p reserved for class k (a **slot layout**).
 Shorthands: u_p = Σ_{k big} a_{kp}, v_p^g = Σ_{k ⊆ T_g} a_{kp}, home_π(p,w) = home(p, π(w)),
@@ -140,9 +140,9 @@ opp_π(p,w) = opp(p, π(w)).
 ```
 Σ_p a_{kp} = n_k                                              ∀k        (class size)
 Σ_k a_{kp} = 1                                                ∀p        (one class per slot)
-u_{opp_π(p,w)} + u_{opp_π(p,w+1)} ≤ 1                         ∀p, w<W   (big-team spacing; D1–D3)
-Σ_p home_π(p,w) · v_p^g ≤ c_g                                 ∀g, w     (city home cap; D2, D3)
-Σ_{p : home_π(p,w)=1} a_{k,p} ≤ 1                             ∀w, joint S_2 class k        (D2, D3)
+u_{opp_π(p,w)} + u_{opp_π(p,w+1)} ≤ 1                         ∀p, w<W   (big-team spacing; D1, D2)
+Σ_p home_π(p,w) · v_p^g ≤ c_g                                 ∀g, w     (city home cap; D2)
+Σ_{p : home_π(p,w)=1} a_{k,p} ≤ 1                             ∀w, joint S_2 class k        (D2)
 Σ_{p : home_π(p,w)=1} (a_{k1,p} + a_{k2,p}) ≤ 1               ∀w, split S_2 classes (k1,k2)
 ```
 
@@ -161,20 +161,26 @@ which rule causes it.
 The big-team spacing constraint is applied to every slot, including the one that
 `BYE` will occupy; this is slightly stronger than needed and is stated in the paper.
 
-## 5. Stage A' — round order (simulated annealing)
+## 5. Why the round order is not optimised (DECISIONS #29)
 
-State: round order π (start: identity). Move: swap two rounds. A state is feasible iff the
-Stage A ILP for π is feasible. Fitness of π: solve Stage A for π, run K draws with common
-random numbers (draws 1..K, same seeds for every π), assign days with the **fast surrogate**
-(greedy C0, section 7) and take the mean over draws of max_i P_i, then mean Σ_i P_i as a
-tie-break. Standard SA: geometric cooling, fixed seed, best state kept.
+An earlier plan chose π by simulated annealing to reduce expected unfairness (design
+"D3"). It was dropped after a measurement on synth-18 (n = 18, 17 rounds):
 
-Using the greedy surrogate instead of the ILP keeps one fitness evaluation in the order of
-milliseconds per draw. The experiments report the correlation between surrogate fitness
-and ILP fitness on a sample of states (validity check of the surrogate).
+- every single swap of two rounds raises the total breaks above n − 2 = 16 (136 of 136
+  swaps); random round orders give 74–202 breaks (median 136), and none of 6 tested was
+  feasible for Stage A;
+- only cyclic shifts (16 or 18 breaks) and the reversal (16) keep the template's
+  structure; among cyclic shifts the mean C1 max_i P_i on synth-18-hard over 20 draws was
+  4.60–4.85 (identity 4.65), i.e. no meaningful effect;
+- the European calendar (days, venues) is not known when the fixture is drawn, so an
+  order tuned to it could not be used in practice.
 
-Design names: **D0** plain lottery (one class, identity order), **D1** big-team rule only,
-**D2** all hard rules, **D3** = D2 + SA round order.
+Roles therefore: the **draw** gives every team an equal chance (random layout + random
+lottery, §6) and guarantees the hard rules (§4); **match-day assignment** (§7)
+distributes the rest penalties fairly. All designs use the identity order; the round
+order check of E2 (identity vs all cyclic shifts and their reversals) documents this.
+Design names: **D0** plain lottery (one class), **D1** big-team rule only, **D2** all
+hard rules (proposed).
 
 ## 6. Stage B — draw
 
@@ -265,7 +271,7 @@ Z* is not proven (`z_proven = False`).
 Ablation **C1-sum**: only step 2 without the Z* bound (minimise total penalty). It shows
 what the fairness objective changes.
 
-### C0 — greedy baseline (imitates manual planning, also SA surrogate)
+### C0 — greedy baseline (imitates manual planning)
 
 Weeks in order; inside a week games in fixture order; each game gets the day with
 capacity left (and no S_3 clash, no European same-date clash) that adds the least penalty
@@ -302,11 +308,10 @@ the strong linearisation on plays. Same lexicographic objective as C1 (rest pena
 only). Breaks are reported, not optimised (DECISIONS #26); whether R1 keeps break
 variables br_{iw} ≥ home_{iw} + home_{i,w+1} − 1, br_{iw} ≥ 1 − home_{iw} − home_{i,w+1}
 (e.g. as a constraint "no more breaks than the draw") and the valid inequality
-Σ_{i,w} br_{iw} ≥ n − 2 (de Werra 1981) is decided in step 8, together with the break
-handling of the draw design (step 6).
+Σ_{i,w} br_{iw} ≥ n − 2 (de Werra 1981) is decided in step 8.
 
 R1 is large (n = 18: ≈ 20,000 binaries) and solved under a time limit with a warm start
-from the best D3/C1 schedule. It is a reference that measures the **price of the draw**,
+from the best D2/C1 schedule. It is a reference that measures the **price of the draw**,
 not a production method.
 
 ## 10. Certification (learning outcome 3)
@@ -321,8 +326,7 @@ not a production method.
 
 ## 11. Problem class (for the paper)
 
-Stage A: pure 0-1 ILP (feasibility; random linear objective per draw). Stage A': combinatorial
-optimisation over permutations with a stochastic objective → metaheuristic (SA).
+Stage A: pure 0-1 ILP (feasibility; random linear objective per draw).
 Stage C, reschedule, R1: mixed 0-1 linear programs with a min–max (bottleneck) objective,
 solved lexicographically by branch and bound (CBC). The fairness criterion keeps all
 models linear; a variance-based criterion would make them MIQPs. Breaks are a separate

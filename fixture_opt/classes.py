@@ -5,7 +5,7 @@
   names have the same `name_key`. S_2 = stadiums of exactly two teams (handled in the
   draw: never both at home in one week), S_3 = stadiums of three or more teams (handled on match
   days).
-* Draw rules (`DrawRules`) of the designs: D0 none, D1 big-team spacing, D2/D3 big-team
+* Draw rules (`DrawRules`) of the designs: D0 none, D1 big-team spacing, D2 big-team
   spacing + city home cap + S_2 pairs. Classes depend on the rules: D0 one class with
   all padded teams, D1 big / non-big, D2 the full signature.
 * Team classes (D2): teams with the same membership signature (big?, city group, S_2
@@ -72,7 +72,6 @@ RULES: dict[str, DrawRules] = {
     "D0": DrawRules(big_spacing=False, city_cap=False, s2_pairs=False),
     "D1": DrawRules(big_spacing=True, city_cap=False, s2_pairs=False),
     "D2": DrawRules(),
-    "D3": DrawRules(),
 }
 ALL_RULES = RULES["D2"]
 

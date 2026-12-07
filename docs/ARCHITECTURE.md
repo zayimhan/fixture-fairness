@@ -23,7 +23,6 @@ fixture-fairness/
     solver.py                  # the only place that calls PuLP/CBC (limits, logs, gap, warm start)
     draw/
       design_ilp.py            # Stage A ILP (MODEL §4)
-      design_sa.py             # Stage A' simulated annealing over round orders (MODEL §5)
       enumerate.py             # exhaustive Stage A check for small instances
       diagnose.py              # why Stage A is infeasible
       lottery.py               # Stage B draw (MODEL §6)
@@ -90,8 +89,8 @@ load_season(path) -> Season                        # raises InputError(issues)
 validate(raw: dict) -> list[Issue]                 # for the UI: check before saving
 validate_file(path) -> list[Issue]                 # also reports unreadable / bad YAML
 
-design_draw(season, design="D2", seed=0, sa_options=None, order=None) -> DrawDesign
-    # D0 | D1 | D2 (D3 from step 6); contains rules, round order, classes, Stage A
+design_draw(season, design="D2", order=None) -> DrawDesign
+    # D0 | D1 | D2; contains rules, round order (identity, DECISIONS #29), classes, Stage A
     # feasibility (solve info); the slot layout itself is drawn per draw (DECISIONS #25)
 run_draw(season, design, draw_seed) -> Fixture     # random layout (Stage A) + lottery (Stage B)
 assign_days(season, fixture, method="C1", linearisation="weak",
@@ -123,7 +122,7 @@ score_fixture(season, rows) -> FairnessReport     # real fixture (week,date,home
 ## 5. Tests (`tests/`)
 
 - unit tests per module; hand-computed penalty examples for `fairness.py`;
-- property tests over many seeds: every D1/D2/D3 draw satisfies the hard rules;
+- property tests over many seeds: every D1/D2 draw satisfies the hard rules;
 - model–metric consistency: objective of C1 / reschedule / R1 equals `fairness`;
 - template properties for every even n in 4..30;
 - solver wrapper: time-limit status, gap parsing, warm start used;
