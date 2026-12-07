@@ -126,10 +126,19 @@ draws that reach R1's max_i P_i vs R1's total. R1 keeps the template's break str
 Result (8 workers, R1 1,800 s per step, ≈ 60 min): synth-8-hard R1 proven (1, 1) in
 < 1 s per step, equal to the best draw; 64.9 % of the draws reach max 1, 30.4 % max 2,
 4.7 % max 3. synth-18-hard: step 1 time limit, incumbent 4 = warm start (draw 452,
-(4, 19)), bound 3 (gap 0.25); step 2 incumbent 19, bound 12. No draw reaches 3; 25.3 %
-reach 4 (= R1's incumbent, mean Σ 22.8 at max 4), 74.7 % are at 5 or 6. The price of the
-draw on max_i P_i is therefore at most 1 point, and the best of 1,000 draws is as good
-as anything R1 found in 1 h.
+(4, 19)), bound 3 (gap 0.25); step 2 incumbent 19, bound 12. Two separate claims:
+
+- (a) **Best draw.** The best of 1,000 draws equals R1's incumbent (max 4); with R1's
+  bound 3, the price of the *best* draw is at most 1 point of max_i P_i.
+- (b) **Typical draw** — the main statement of the paper, because the league plays the
+  fixture that is actually drawn, not the best of 1,000. A D2/C1 draw has mean max_i P_i
+  4.75: on average 0.75 above the best known solution (4) and at most 1.75 above the
+  bound (3). Only 25.3 % of the draws reach 4, 74.7 % are at 5 or 6, none at 3.
+
+The 3–4 gap cannot be closed with a simple per-team bound (each team alone on its own
+allowed days, ignoring opponents and capacities): it is 0 for every team on
+synth-18-hard (checked on 20 D2 draws), so the bound 3 comes from the interaction of
+teams through pairings and capacities.
 
 ## E5 — Reschedule: fairness vs stability (step 9c)
 
