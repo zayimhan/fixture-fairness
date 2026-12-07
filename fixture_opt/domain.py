@@ -79,6 +79,16 @@ class ClosedDay:
 
 
 @dataclass(frozen=True)
+class WeekCapacity:
+    """Capacity of match day `day` in week `week` (0-based) only, replacing C_d there
+    (e.g. the real number of games per day of a published fixture)."""
+
+    week: int
+    day: str
+    capacity: int
+
+
+@dataclass(frozen=True)
 class PostponedGame:
     """Game `home`–`away` of week `week` (0-based) is played on `date`, outside the match
     days of its week (entered by hand, like European games). Stage C fixes it to `date`;
@@ -98,6 +108,7 @@ class Season:
     `weeks[w]` is the date of the first match day of week w (0-based); the match days of a
     week are `match_days` in calendar order, so day d of week w is on `date(w, d)`.
     `closed` lists (week, day) without league games (capacity 0 in that week only);
+    `week_capacities` replace C_d in single weeks (C_{wd});
     `postponed` lists games played on a fixed date outside their week.
     """
 
@@ -111,13 +122,18 @@ class Season:
     league: str = ""
     closed: tuple[ClosedDay, ...] = ()
     postponed: tuple[PostponedGame, ...] = ()
+    week_capacities: tuple[WeekCapacity, ...] = ()
     _stadium: dict[str, str] = field(init=False, repr=False, compare=False)
     _closed: frozenset[tuple[int, str]] = field(init=False, repr=False, compare=False)
+    _week_cap: dict[tuple[int, str], int] = field(init=False, repr=False, compare=False)
     _postponed: dict[tuple[int, str, str], dt.date] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "_stadium", {t.name: t.stadium for t in self.teams})
         object.__setattr__(self, "_closed", frozenset((c.week, c.day) for c in self.closed))
+        object.__setattr__(
+            self, "_week_cap", {(c.week, c.day): c.capacity for c in self.week_capacities}
+        )
         object.__setattr__(
             self, "_postponed", {(p.week, p.home, p.away): p.date for p in self.postponed}
         )
@@ -147,9 +163,12 @@ class Season:
         return tuple(m.day for m in self.match_days)
 
     def capacity(self, day: str, week: int | None = None) -> int:
-        """C_d; 0 in a week (0-based) in which `day` is closed."""
+        """C_{wd} in week `week` (0-based): 0 if `day` is closed in that week, else its
+        entry in `week_capacities`, else C_d. Without a week: C_d."""
         if week is not None and (week, day) in self._closed:
             return 0
+        if week is not None and (week, day) in self._week_cap:
+            return self._week_cap[week, day]
         return next(m.capacity for m in self.match_days if m.day == day)
 
     def postponed_date(self, game: Game) -> dt.date | None:
@@ -171,7 +190,8 @@ class Season:
     # ---- serialisation -------------------------------------------------------------
     def to_dict(self) -> dict[str, Any]:
         """JSON-safe dict in the season-file layout (docs/INPUT_SCHEMA.md); dates as ISO.
-        The optional `closed_days` and `postponed` are left out when empty."""
+        The optional `closed_days`, `week_capacities` and `postponed` are left out when
+        empty."""
         d = {
             "name": self.name,
             "league": self.league,
@@ -196,6 +216,10 @@ class Season:
             "closed_days": [
                 {"week": c.week + 1, "day": c.day, "note": c.note} for c in self.closed
             ],
+            "week_capacities": [
+                {"week": c.week + 1, "day": c.day, "capacity": c.capacity}
+                for c in self.week_capacities
+            ],
             "postponed": [
                 {
                     "home": p.home,
@@ -207,7 +231,8 @@ class Season:
                 for p in self.postponed
             ],
         }
-        return {k: v for k, v in d.items() if v or k not in ("closed_days", "postponed")}
+        optional = ("closed_days", "week_capacities", "postponed")
+        return {k: v for k, v in d.items() if v or k not in optional}
 
 
 # ---- fixtures and schedules ----------------------------------------------------------

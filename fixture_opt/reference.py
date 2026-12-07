@@ -234,8 +234,8 @@ def build_model(season: Season, params: Params = DEFAULT_PARAMS) -> ReferenceMod
         for j in slots[a + 1 :]:
             prob += pulp.lpSum(pair.get(frozenset((i, j)), [])) == 1, f"pair_{a}_{slots.index(j)}"
     for (w, d), hosts in on_date.items():
-        if len(hosts) > season.capacity(days[d]):
-            prob += pulp.lpSum(v for _, v in hosts) <= season.capacity(days[d]), f"cap_{w}_{d}"
+        if len(hosts) > season.capacity(days[d], w):
+            prob += pulp.lpSum(v for _, v in hosts) <= season.capacity(days[d], w), f"cap_{w}_{d}"
     for k, group in enumerate(s3_stadiums(season).values()):
         for (w, d), hosts in on_date.items():
             on = [v for i, v in hosts if i in group]

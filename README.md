@@ -77,6 +77,15 @@ It prints the moved games (old -> new date) and the per-team table with dP, the 
 each team's P against the published schedule. `--max-changes k` is a hard change budget;
 if k is too small, the reason says which games must move.
 
+Live demo on the real 2025-26 calendar ("UEFA reveal", E7): plan D2 draw 5 with every
+league-phase European game (from 2025-09-18) assumed on Thursday, reveal the real days
+after the 5 weeks played before it, reschedule (do nothing 3 / 8 → 3 changed games → 2 / 7):
+
+```bash
+python -m fixture_opt.cli reveal seasons/2025-26/season.yaml --from 2025-09-18 --seed 5 --budget-curve
+python -m fixture_opt.cli reveal seasons/2025-26/season.yaml --from 2025-09-18 --real seasons/2025-26/real_fixture.csv
+```
+
 ## Experiments
 
 One script per experiment in `experiments/` (`docs/EXPERIMENTS.md`). Raw rows go to

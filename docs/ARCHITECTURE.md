@@ -110,6 +110,16 @@ evaluate(season, schedule, params=None) -> FairnessReport   # per-team P_i and c
                                                    # max, total, breaks, hard-rule checks
 load_published(path) -> (Season, Schedule)       # JSON of `plan --json` / `reschedule --json`
 move_europe_game(season, team, old_date, new_date) -> Season   # validated new season
+europe_on_weekday(season, first_date, day="Thu") -> Season     # European games from a
+                                                   # date assumed on one weekday (planning)
+played_weeks_before(season, date) -> int           # w₀: weeks whose last match day < date
+reveal(season, first_date, day="Thu", fixture=None, draw_seed=0, max_changes=None,
+       budget_curve=False, time_limit=60) -> RevealResult
+    # plan on the assumed days (D2/C1 draw, or C1 days for `fixture`), reveal the real
+    # days after w₀ weeks, reschedule: moved European games, planned / do-nothing
+    # reports, RescheduleResult, budget curve (E5-B, E7, CLI `reveal`)
+same_slots(season, schedule) -> Season             # week_capacities = the schedule's games
+                                                   # per day and week (E7 same-slots)
 reschedule(season_new, published: Schedule, last_played_week, max_changes=None,
            season_published=None, linearisation="weak", time_limit=60) -> RescheduleResult
     # MODEL §8: new schedule, moves (game, old, new), Z*, Σ P, changes, steps, reason;
@@ -143,7 +153,7 @@ score_fixture(season, rows, params=None) -> FairnessReport   # a real fixture, s
 | `EuropeGame` | team, date, venue, competition, opponent |
 | `ClosedDay` | week, day, note: no league games on that day in that week |
 | `PostponedGame` | home, away, week, date, note: a game of the published fixture played on a fixed date between weeks |
-| `Season` | name, teams, big_teams, city_groups, match_days (day, capacity), weeks, europe, closed, postponed; helpers `date(w, d)`, `capacity(day, week=None)` (0 on a closed day), `postponed_date(game)`, `n`, `n_weeks` |
+| `Season` | name, teams, big_teams, city_groups, match_days (day, capacity), weeks, europe, closed, postponed, week_capacities; helpers `date(w, d)`, `capacity(day, week=None)` (C_{wd}: 0 on a closed day, else the week capacity, else C_d), `postponed_date(game)`, `n`, `n_weeks` |
 | `Game` | week, home, away |
 | `Fixture` | games per week (no days), the draw seed and design that produced it |
 | `Schedule` | fixture + **date** of every game (penalties use dates only, so real fixtures with postponed games fit); `Schedule.from_days(season, fixture, days)` for model schedules; helper `date_of(game)` |

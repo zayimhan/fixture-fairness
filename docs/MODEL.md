@@ -14,7 +14,7 @@ All data except the fixed parameters comes from the season input file
 | W = {1, …, n−1} | league weeks of the first half, in calendar order |
 | D = (d_1, …, d_K) | match days of a week in calendar order, e.g. (Fri, Sat, Sun, Mon) |
 | C_d | capacity: maximum number of games on day d of a week |
-| C_{wd} | capacity of day d in week w: C_d, or 0 if (w, d) is a **closed day** (e.g. no Monday games in the week before an international break) |
+| C_{wd} | capacity of day d in week w: 0 if (w, d) is a **closed day** (e.g. no Monday games in the week before an international break), else the **week capacity** of (w, d) if the season file gives one (`week_capacities`, e.g. a published fixture's games per day), else C_d |
 | date(w, d) | calendar date of day d in week w (week start date + weekday offset) |
 | B ⊆ T | big teams |
 | G | city groups; group g has teams T_g ⊆ T and weekly home cap c_g |

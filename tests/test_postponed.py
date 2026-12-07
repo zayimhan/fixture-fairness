@@ -7,6 +7,9 @@ docs/INPUT_SCHEMA.md).
   reschedule; ignored by a new draw (`plan`, `postponed=False`);
 * a game without an allowed day gets "Postpone this game" instead of "infeasible";
 * the real seasons 2024-25 (19 teams, BYE) and 2025-26 (18 teams) load and run.
+
+Step 10d: `week_capacities` (C_{wd} of single weeks), `same_slots`, the reveal scenario
+(`europe_on_weekday`, `played_weeks_before`, `reveal`) and the CLI command `reveal`.
 """
 
 import copy
@@ -90,6 +93,36 @@ def _issues(r: dict) -> dict[str, str]:
             "below 4 games",
         ),
         (
+            "week_capacities",
+            [{"week": 0, "day": "Fri", "capacity": 1}],
+            "week_capacities[0].week",
+            "not in 1..7",
+        ),
+        (
+            "week_capacities",
+            [{"week": 1, "day": "Wed", "capacity": 1}],
+            "week_capacities[0].day",
+            "not a match day",
+        ),
+        (
+            "week_capacities",
+            [{"week": 1, "day": "Sat", "capacity": -1}],
+            "week_capacities[0].capacity",
+            "negative",
+        ),
+        (
+            "week_capacities",
+            [{"week": 1, "day": "Sat", "capacity": 1}, {"week": 1, "day": "sat", "capacity": 2}],
+            "week_capacities[1]",
+            "two capacities",
+        ),
+        (
+            "week_capacities",
+            [{"week": 1, "day": "Sat", "capacity": 0}, {"week": 1, "day": "Sun", "capacity": 0}],
+            "week_capacities",
+            "below 4 games",
+        ),
+        (
             "postponed",
             [{"home": "Team 01", "away": "Team 99", "week": 1, "date": "2025-08-19"}],
             "postponed[0].away",
@@ -117,6 +150,28 @@ def test_broken_closed_days_and_postponed_games(field, value, path, text):
     r[field] = value
     issues = _issues(r)
     assert text in issues.get(path, ""), issues
+
+
+def test_week_capacity_and_closed_day_on_the_same_day():
+    r = raw()
+    r["closed_days"] = [{"week": 1, "day": "Fri"}]
+    r["week_capacities"] = [{"week": 1, "day": "Fri", "capacity": 1}]
+    assert "also in closed_days" in _issues(r)["week_capacities[0]"]
+
+
+def test_week_capacity_replaces_the_day_capacity_in_one_week():
+    r = raw()
+    days = [m["day"] for m in r["match_days"]]
+    r["week_capacities"] = [{"week": 2, "day": days[0], "capacity": 0}]
+    season = season_from_dict(r)
+    assert season.capacity(days[0], 1) == 0
+    assert season.capacity(days[0], 0) == season.capacity(days[0])
+    for method in ("C0", "C0-fair", "C1"):
+        a = api.assign_days(season, draw0(), method)
+        assert a.feasible and season.date(1, days[0]) not in a.schedule.dates
+    import yaml
+
+    assert season_from_dict(yaml.safe_load(season_to_yaml(season))) == season
 
 
 def test_round_trip_with_closed_days_and_postponed_games():
@@ -289,3 +344,68 @@ def test_real_schedule_reports_every_bad_row():
         api.real_schedule(season, rows)
     paths = [i.path for i in e.value.issues]
     assert paths == ["rows[0]", "rows[1].week", "rows[2]"]
+
+
+# ---- step 10d ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", REAL)
+def test_same_slots_reproduce_the_real_games_per_day(name):
+    """Week capacities = the real games per day: the real fixture fits them exactly, and
+    C1 on the same pairings keeps the real number of games on every day of every week."""
+    season, schedule = real(name)
+    same = api.same_slots(season, schedule)
+    assert api.evaluate(same, schedule).feasible
+    a = api.assign_days(same, schedule.fixture, "C1")
+    assert a.feasible and a.z_proven
+
+    def per_day(s: api.Schedule) -> dict:
+        out: dict = {}
+        for g, t in s.dated_games():
+            if not season.postponed_date(g):
+                out[g.week, t] = out.get((g.week, t), 0) + 1
+        return out
+
+    assert per_day(a.schedule) == per_day(schedule)
+    assert a.z_star <= api.evaluate(season, schedule).max
+
+
+def test_europe_on_weekday_and_played_weeks():
+    season, _ = real("2025-26")
+    first = dt.date(2025, 9, 18)
+    planned = api.europe_on_weekday(season, first, "Thu")
+    assert len(planned.europe) == len(season.europe)
+    for e in planned.europe:
+        assert e.date < first or e.date.weekday() == 3
+    assert {e for e in planned.europe if e.date < first} == {
+        e for e in season.europe if e.date < first
+    }
+    w0 = api.played_weeks_before(season, first)
+    last = season.day_names[-1]
+    assert season.date(w0 - 1, last) < first <= season.date(w0, last)
+
+
+def test_reveal_on_the_real_pairings():
+    """Plan on Thursday, reveal the real days: the published days under the real calendar
+    are "do nothing"; the reschedule is never worse and keeps the played weeks."""
+    season, schedule = real("2025-26")
+    r = api.reveal(season, dt.date(2025, 9, 18), fixture=schedule.fixture, budget_curve=True)
+    assert r.ok and r.last_played_week == 5 and len(r.moved) == 6
+    assert all(new.weekday() in (1, 2) and old.weekday() == 3 for _, old, new in r.moved)
+    assert r.nothing == api.evaluate(season, r.published)
+    assert r.result.z_star <= r.nothing.max
+    assert all(mv.game.week >= r.last_played_week for mv in r.result.moves)
+    assert len(r.budget) == r.result.changes
+
+
+def test_cli_reveal(capsys):
+    """The live demo: a D2/C1 draw planned on Thursday, real days revealed, rescheduled."""
+    from fixture_opt import cli
+
+    path = ROOT / "seasons" / "2025-26" / "season.yaml"
+    code = cli.main(["reveal", str(path), "--from", "2025-09-18", "--seed", "5", "--budget-curve"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "played weeks 1..5" in out and "European games on another day than planned: 6" in out
+    assert "Do nothing, real calendar:" in out and "Budget curve" in out
+    assert "(= unlimited)" in out

@@ -6,16 +6,23 @@ Per season (same code, same season-file format; 19 teams with BYE and 18 teams):
    the real dates, breaks, hard rules split into organiser-type rules and our own
    preferences, off-week games listed);
 2. **real/C0-fair, real/C1**: the same pairings, only the match days re-assigned, the
-   postponed games fixed to their real dates; **real/C1-inweek**: the same with the
-   postponed games played in their own week (what the postponements cost, and the
-   setting of a new draw, which has no postponed games);
+   postponed games fixed to their real dates; **real/C1-sameslots**: the same with, in
+   every week, exactly the real number of games per day (`api.same_slots`), so the model
+   has no more freedom than the TFF had; **real/C1-inweek**: the postponed games played
+   in their own week (what the postponements cost, and the setting of a new draw, which
+   has no postponed games);
 3. **D2/C1**: 1,000 draws (a new draw ignores the postponed list), then **R1**
    warm-started from the best draw, `--r1-limit` seconds per lexicographic step;
-4. reschedule on the real calendar: only if the data had a real European date change.
-   The collected data (step 10a) holds the final European dates only, so there is none
-   and the scenario is reported as not applicable.
+4. **reveal** (2025-26): the data has no real European date change, so the scenario is
+   the UEFA reveal of E5-B on the real calendar (`api.reveal`): plan with every
+   league-phase European game on the Thursday of its week (venue kept), reveal the real
+   days after w₀ = the weeks played before the first league-phase game, reschedule; for
+   the real pairings with C1 days and D2/C1 draws 0–9: do nothing, unlimited
+   reschedule, budget curve. Same as the CLI demo
+   `python -m fixture_opt.cli reveal seasons/2025-26/season.yaml --from 2025-09-18
+   --seed 5 --budget-curve`.
 
-Steps 1, 2 and R1 run in the main process after the draws (`followup`).
+Steps 1, 2, 4 and R1 run in the main process after the draws (`followup`).
 
     python -m experiments.e7_real [--workers 4] [--r1-limit 1800] [--quick]
 """
@@ -23,6 +30,7 @@ Steps 1, 2 and R1 run in the main process after the draws (`followup`).
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import math
 import time
 from collections.abc import Iterator, Sequence
@@ -53,6 +61,9 @@ SETTINGS = {s: file_season(s) for s in SEASONS}
 R1_LIMIT = 1800.0  # seconds per lexicographic step (full run)
 R1_LIMIT_QUICK = 5.0
 DRAWS, DRAWS_QUICK = 1000, 3
+REVEAL_SEASON = "2025-26"
+REVEAL_DRAWS, REVEAL_DRAWS_QUICK = 10, 2  # published D2/C1 draws 0..9
+REVEAL_DAY = "Thu"
 
 # hard rules the organiser itself applies (TFF: one game per team and date/week, no league
 # game on a European date, stadium clashes, big-team spacing) vs our own preferences
@@ -70,6 +81,7 @@ LABELS = {
     "real": "real (TFF)",
     "real/C0-fair": "real pairings, C0-fair days",
     "real/C1": "real pairings, C1 days",
+    "real/C1-sameslots": "same, real games per day and week",
     "real/C1-inweek": "same, postponed games in their week",
     "D2/C1": "D2/C1 draws",
     "R1": "R1 (no draw)",
@@ -93,7 +105,9 @@ R1_FIELDS = [
     "constraints",
 ]
 REAL_FIELDS = ["teams", "weeks", "v_org", "v_pref", "off_week", "off_week_games", "team_pen"]
-FIELDS = ["setting", "draw", "method", *METRICS, *REAL_FIELDS, *R1_FIELDS]
+REVEAL_FIELDS = ["pub", "w0", "moved_eu", "k", "feasible", "changes", "plan_max", "plan_total"]
+FIELDS = ["setting", "draw", "method", *METRICS, *REAL_FIELDS, *R1_FIELDS, *REVEAL_FIELDS]
+REAL_METHODS = ("real", "real/C0-fair", "real/C1", "real/C1-sameslots", "real/C1-inweek")
 
 
 def make_tasks(quick: bool) -> list[Task]:
@@ -153,24 +167,32 @@ def schedule_row(season: api.Season, schedule: api.Schedule) -> dict:
     return row
 
 
-def real_rows(setting: str) -> Iterator[dict]:
+def real_rows(setting: str, done: set[str] = frozenset()) -> Iterator[dict]:
+    """The real fixture and the same pairings with new days (methods not in `done`).
+    The rule split of every row uses the season file itself, so the same-slots
+    capacities (its own season) do not count as violations of the others."""
     season, real = season_of(SETTINGS[setting]), real_schedule(setting)
-    report = api.score_fixture(
-        season,
-        [
-            {"week": g.week + 1, "date": d.isoformat(), "home": g.home, "away": g.away}
-            for g, d in real.dated_games()
-        ],
-    )
-    row = schedule_row(season, real)
-    assert (row["max"], row["total"]) == (report.max, report.total)
-    yield {**row, "setting": setting, "draw": -1, "method": "real", "status": "real"}
-    for label, method, postponed in (
-        ("real/C0-fair", "C0-fair", True),
-        ("real/C1", "C1", True),
-        ("real/C1-inweek", "C1", False),
+    if "real" not in done:
+        report = api.score_fixture(
+            season,
+            [
+                {"week": g.week + 1, "date": d.isoformat(), "home": g.home, "away": g.away}
+                for g, d in real.dated_games()
+            ],
+        )
+        row = schedule_row(season, real)
+        assert (row["max"], row["total"]) == (report.max, report.total)
+        yield {**row, "setting": setting, "draw": -1, "method": "real", "status": "real"}
+    sameslots = api.same_slots(season, real)
+    for label, method, postponed, s in (
+        ("real/C0-fair", "C0-fair", True, season),
+        ("real/C1", "C1", True, season),
+        ("real/C1-sameslots", "C1", True, sameslots),
+        ("real/C1-inweek", "C1", False, season),
     ):
-        a = api.assign_days(season, real.fixture, method, postponed=postponed)
+        if label in done:
+            continue
+        a = api.assign_days(s, real.fixture, method, postponed=postponed)
         if not a.feasible:
             yield {"setting": setting, "draw": -1, "method": label, "status": "none"}
             continue
@@ -179,6 +201,58 @@ def real_rows(setting: str) -> Iterator[dict]:
         row.update(setting=setting, draw=-1, method=label, status=status)
         row.update(z_proven=a.z_proven, t_days=sum(s.seconds for s in a.steps))
         yield row
+
+
+def reveal_first_date(setting: str) -> dt.date:
+    """First league-phase European date of the season (`round` column of europe.csv)."""
+    rows = pd.read_csv(ROOT / "seasons" / setting / "europe.csv")
+    return dt.date.fromisoformat(rows[rows["round"] == "League phase"].date.min())
+
+
+def reveal_rows(setting: str, quick: bool) -> Iterator[dict]:
+    """Part 4: `api.reveal` for the real pairings (C1) and D2/C1 draws 0..9."""
+    season, first = season_of(SETTINGS[setting]), reveal_first_date(setting)
+    sources = [("real", -1, real_schedule(setting).fixture)]
+    sources += [("draw", k, None) for k in range(REVEAL_DRAWS_QUICK if quick else REVEAL_DRAWS)]
+    for pub, k, fixture in sources:
+        t0 = time.perf_counter()
+        r = api.reveal(season, first, REVEAL_DAY, fixture, max(k, 0), budget_curve=True)
+        base = {
+            "setting": setting,
+            "draw": k,
+            "pub": pub,
+            "w0": r.last_played_week,
+            "moved_eu": len(r.moved),
+        }
+        if r.result is None:
+            yield {**base, "method": "reveal/nothing", "status": "none"}
+            continue
+        yield {
+            **base,
+            "method": "reveal/nothing",
+            "status": "ok",
+            "feasible": r.nothing.feasible,
+            "changes": 0,
+            "max": r.nothing.max,
+            "total": r.nothing.total,
+            "plan_max": r.planned.max,
+            "plan_total": r.planned.total,
+        }
+        for method, kk, res in [("reveal/unlimited", None, r.result)] + [
+            ("reveal/budget", j, b) for j, b in enumerate(r.budget)
+        ]:
+            yield {
+                **base,
+                "method": method,
+                "status": "ok" if res.feasible else "infeasible",
+                "k": kk,
+                "feasible": res.feasible,
+                "changes": res.changes,
+                "max": res.z_star,
+                "total": res.total,
+                "z_proven": res.z_proven,
+                "t_days": time.perf_counter() - t0 if method == "reveal/unlimited" else None,
+            }
 
 
 def add_args(ap: argparse.ArgumentParser) -> None:
@@ -244,13 +318,17 @@ def r1_row(raw: pd.DataFrame, setting: str, limit: float) -> dict:
 
 
 def followup(raw: pd.DataFrame, a: argparse.Namespace) -> Iterator[dict]:
-    """Per season: the real fixture and the same pairings (if not in raw.csv), then R1
-    (if not run with the same limit). Each row is written as soon as it is yielded."""
+    """Per season: the real fixture and the same pairings (methods not yet in raw.csv),
+    the reveal scenario (if not yet run), then R1 (if not run with the same limit). Each
+    row is written as soon as it is yielded."""
     limit = r1_limit(a)
     for setting in SETTINGS:
         rows = raw[raw.setting == setting] if not raw.empty else raw
-        if rows.empty or "real" not in set(rows.method):
-            yield from real_rows(setting)
+        have = set(rows.method) if not rows.empty else set()
+        if not set(REAL_METHODS) <= have:
+            yield from real_rows(setting, have)
+        if setting == REVEAL_SEASON and "reveal/nothing" not in have:
+            yield from reveal_rows(setting, a.quick)
         done = rows[rows.method == "R1"] if not rows.empty else rows
         if done.empty or float(done.time_limit.iloc[0]) != limit:
             yield r1_row(raw, setting, limit)
@@ -267,6 +345,8 @@ def z_floor(r1: pd.Series) -> int:
 
 def report(raw: pd.DataFrame, paper: Path) -> list[Path]:
     out = [main_table(raw, paper), real_table(raw, paper)]
+    if not raw[raw.method == "reveal/unlimited"].empty:
+        out.append(reveal_table(raw, paper))
     draws = raw[(raw.method == "D2/C1") & (raw.status == "optimal")]
     if not draws.empty:
         out.append(draws_plot(raw, paper))
@@ -288,7 +368,7 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         if real is not None:
             head += f" ({real.teams:.0f} teams, {real.weeks:.0f} weeks)"
         rows.append([f"\\multicolumn{{8}}{{l}}{{\\textit{{{head}}}}}"])
-        for method in ("real", "real/C0-fair", "real/C1", "real/C1-inweek"):
+        for method in REAL_METHODS:
             r = _one(raw, setting, method)
             if r is None or r.status == "none":
                 continue
@@ -354,8 +434,9 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         rows,
         'E7: real S\\"uper Lig first halves vs the method, same season file and code for both '
         "seasons (19 teams with BYE, 18 teams). Real pairings: the real fixture with only "
-        "the match days re-assigned, postponed games fixed to their real dates (last: played "
-        "in their own week instead). D2/C1: mean "
+        "the match days re-assigned, postponed games fixed to their real dates; same: with "
+        "exactly the real number of games per day in every week, or with the postponed games "
+        "played in their own week instead. D2/C1: mean "
         r"(min--max) of $\max_i P_i$ over the draws (a new draw ignores the postponed list); "
         r"R1: incumbent and proven lower bound on $\max_i P_i$ of any fixture with the same "
         "rules (no postponed games). org./pref.: hard-rule violations of organiser-type "
@@ -393,10 +474,64 @@ def real_table(raw: pd.DataFrame, paper: Path) -> Path:
     )
 
 
-MARKS = (  # method, marker, filled, legend label
+def reveal_table(raw: pd.DataFrame, paper: Path) -> Path:
+    """Part 4: per published schedule planned max / sum, do nothing, unlimited
+    reschedule and the budget curve (max / sum for k = 0 .. changes − 1)."""
+    d = raw[(raw.setting == REVEAL_SEASON) & raw.method.astype(str).str.startswith("reveal/")]
+    rows = []
+    for (pub, k), g in d.groupby(["pub", "draw"], sort=False):
+        nothing = g[g.method == "reveal/nothing"].iloc[0]
+        unl = g[g.method == "reveal/unlimited"]
+        if unl.empty:
+            continue
+        u = unl.iloc[0]
+        budget = g[g.method == "reveal/budget"].sort_values("k")
+        curve = ", ".join(
+            f"{b['max']:.0f}/{b.total:.0f}" if str(b.feasible).lower() == "true" else "--"
+            for _, b in budget.iterrows()
+        )
+        name = "real pairings, C1" if pub == "real" else f"D2/C1 draw {int(k)}"
+        rows.append(
+            [
+                name,
+                f"{nothing.plan_max:.0f} / {nothing.plan_total:.0f}",
+                f"{nothing['max']:.0f} / {nothing.total:.0f}",
+                f"{u['max']:.0f} / {u.total:.0f}",
+                f"{u.changes:.0f}",
+                curve or "--",
+            ]
+        )
+    w0 = int(d.w0.dropna().iloc[0]) if not d.empty else 0
+    moved = int(d.moved_eu.dropna().iloc[0]) if not d.empty else 0
+    return latex_table(
+        paper / "tables" / "e7_reveal.tex",
+        [
+            "Published",
+            r"planned max / $\Sigma$",
+            r"do nothing",
+            r"resched.",
+            "changes",
+            r"budget $k=0,1,\dots$",
+        ],
+        rows,
+        f"E7, reveal scenario on the real {REVEAL_SEASON} calendar: planned with every "
+        "league-phase European game on the Thursday of its week, the real days revealed "
+        f"after $w_0={w0}$ played weeks ({moved} games on another day: Tuesday or "
+        "Wednesday), then the unplayed match days rescheduled (min $\\max_i P_i$, then "
+        r"changes, then $\Sigma_i P_i$). Values are $\max_i P_i$ / $\Sigma_i P_i$; "
+        "planned: under the assumed calendar; do nothing: the published days under the real "
+        "calendar; budget: at most $k$ changed games, for $k$ below the unlimited number of "
+        "changes.",
+        "tab:e7reveal",
+        align="lrrrrl",
+    )
+
+
+MARKS = (  # method, marker, filled, legend label (real pairings with new days)
     ("real", "v", False, "real (TFF)"),
-    ("real/C1", "D", True, "real pairings, C1"),
-    ("real/C1-inweek", "s", False, "real pairings, C1, postponed in week"),
+    ("real/C1", "D", True, "C1 days"),
+    ("real/C1-sameslots", "o", False, "C1, real slots"),
+    ("real/C1-inweek", "s", False, "C1, postp. in week"),
 )
 
 
@@ -444,8 +579,8 @@ def draws_plot(raw: pd.DataFrame, paper: Path) -> Path:
         ax.set_xlabel(r"$\mathrm{max}_i\,P_i$")
     np.atleast_1d(axes)[0].set_ylabel("share of draws")
     handles, labels = np.atleast_1d(axes)[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", ncol=2, frameon=False)
-    return save(fig, paper / "figures" / "e7_draws.pdf", rect=(0, 0, 1, 0.76))
+    fig.legend(handles, labels, loc="upper center", ncol=3, frameon=False, fontsize=7)
+    return save(fig, paper / "figures" / "e7_draws.pdf", rect=(0, 0, 1, 0.78))
 
 
 def teams_plot(raw: pd.DataFrame, paper: Path) -> Path:
@@ -454,6 +589,7 @@ def teams_plot(raw: pd.DataFrame, paper: Path) -> Path:
     lines = (
         ("real", "real (TFF)", "-"),
         ("real/C1", "real pairings, C1", "--"),
+        ("real/C1-sameslots", "real pairings, C1, real slots", "-."),
         ("real/C1-inweek", "real pairings, C1, postponed in week", ":"),
     )
     fig, axes = figure(2.3, ncols=len(SEASONS), sharey=True)
@@ -470,7 +606,7 @@ def teams_plot(raw: pd.DataFrame, paper: Path) -> Path:
     np.atleast_1d(axes)[0].set_ylabel(r"$P_i$")
     handles, labels = np.atleast_1d(axes)[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", ncol=2, frameon=False)
-    return save(fig, paper / "figures" / "e7_teams.pdf", rect=(0, 0, 1, 0.8))
+    return save(fig, paper / "figures" / "e7_teams.pdf", rect=(0, 0, 1, 0.74))
 
 
 def expected_wall_time(argv: Sequence[str] | None) -> str:
@@ -486,7 +622,7 @@ def expected_wall_time(argv: Sequence[str] | None) -> str:
         f"e7: expected wall time up to {(draws + r1 + 30) / 60:.0f} min (draws "
         f"{draws / 60:.1f} min on {a.workers} worker(s); R1 up to 2 x {limit:.0f} s per "
         f"season, {len(SEASONS)} seasons, in the main process; real fixture and same "
-        "pairings < 30 s)"
+        "pairings, reveal < 1 min)"
     )
 
 

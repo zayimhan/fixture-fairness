@@ -6,6 +6,9 @@
     python -m fixture_opt.cli reschedule <season_new.yaml> <published.json> --played-weeks N
                                   [--max-changes k] [--move-europe "TEAM,OLD_DATE,NEW_DATE"]
                                   [--json out.json]
+    python -m fixture_opt.cli reveal <season.yaml> --from DATE [--day Thu]
+                                  [--seed K | --real real_fixture.csv] [--max-changes k]
+                                  [--budget-curve] [--json out.json]
 
 `plan` prints the fixture week by week with the date and day of every game, a per-team
 table (P^EU, P^L, P = rest penalty; breaks in a separate column, they are not part of
@@ -18,6 +21,15 @@ European calendar (MODEL §8). `--move-europe` first moves one European game of 
 file (`move_europe_game`). It prints the moved games (old -> new date), then the per-team
 table with dP = P(new) - P(published schedule, published calendar), and what the
 unchanged published schedule would cost under the new calendar.
+
+`reveal` is the "UEFA reveal" scenario (EXPERIMENTS E5-B, E7) in one command: every
+European game from DATE on is assumed on `--day` (venue kept), a schedule is published
+on that calendar (D2 draw `--seed` with C1 days, or `--real`: the pairings of a real
+fixture CSV with new C1 days and the season's postponed games fixed), the real days of
+the season file are revealed after the weeks played before DATE, and the unplayed match
+days are rescheduled. It prints the European games that moved, "do nothing" (the
+published days under the real calendar), the reschedule and, with `--budget-curve`,
+max / sum for every change budget below the unlimited number of changes.
 
 Exit codes: 0 ok, 1 invalid input, 2 no plan (infeasible design, match days or budget).
 The formatting functions return strings, so they are tested without a terminal. This
@@ -177,6 +189,46 @@ def format_reschedule(
     return "\n".join(parts) + "\n"
 
 
+def format_reveal(r: api.RevealResult, source: str) -> str:
+    s = r.season_real
+    lines = [
+        f"Reveal {s.name} | published: {source} | played weeks 1..{r.last_played_week}",
+        f"European games on another day than planned: {len(r.moved)}",
+    ]
+    for team, old, new in r.moved:
+        lines.append(
+            f"  {team}: planned {old.strftime('%a')} {old} -> real {new.strftime('%a')} {new}"
+        )
+    if r.result is None:
+        return "\n".join([*lines, f"No plan: {r.message}"]) + "\n"
+    p, n, res = r.planned, r.nothing, r.result
+    lines += [
+        "",
+        f"Published schedule, planned calendar:  max {p.max}  sum {p.total}",
+        f"Do nothing, real calendar:             max {n.max}  sum {n.total}"
+        f"  ({len(n.hard_violations)} hard violations)",
+    ]
+    if not res.feasible:
+        return "\n".join([*lines, f"Reschedule: no plan: {res.reason}"]) + "\n"
+    budget = "unlimited" if res.max_changes is None else f"budget {res.max_changes}"
+    lines += [
+        f"{'Reschedule (' + budget + '):':<39}max {res.z_star}  sum {res.total}"
+        f"  changes {res.changes}",
+        "",
+        format_moves(res),
+        "",
+        format_report(s, evaluate_new(s, res), n).rstrip("\n"),
+    ]
+    if r.budget:
+        lines += ["", "Budget curve (k = allowed changes):", "     k   max   sum"]
+        lines += [
+            f"  {k:>4}  {b.z_star if b.feasible else '-':>4}  {b.total if b.feasible else '-':>4}"
+            for k, b in enumerate(r.budget)
+        ]
+        lines.append(f"  {res.changes:>4}  {res.z_star:>4}  {res.total:>4}  (= unlimited)")
+    return "\n".join(lines) + "\n"
+
+
 def evaluate_new(season_new: Season, result: RescheduleResult) -> FairnessReport:
     return api.evaluate(season_new, result.schedule)
 
@@ -249,6 +301,49 @@ def _reschedule(a: argparse.Namespace) -> int:
     return 0 if result.feasible else 2
 
 
+def _reveal(a: argparse.Namespace) -> int:
+    try:
+        season = api.load_season(a.season)
+        fixture, source = None, f"D2 draw seed {a.seed} with C1 days"
+        if a.real:
+            fixture = api.load_real_fixture(season, a.real).fixture
+            source = "real pairings with C1 days"
+        r = api.reveal(
+            season,
+            dt.date.fromisoformat(a.from_date),
+            a.day,
+            fixture,
+            a.seed,
+            a.max_changes,
+            a.budget_curve,
+            a.time_limit,
+        )
+    except api.InputError as e:
+        sys.stdout.write(format_issues(e.issues))
+        return 1
+    except ValueError as e:
+        sys.stdout.write(f"ERROR: {e}\n")
+        return 1
+    sys.stdout.write(format_reveal(r, source))
+    if a.json and r.result is not None:
+        data = {
+            "season": r.season_real.to_dict(),
+            "season_planned": r.season_planned.to_dict(),
+            "moved_europe": [
+                {"team": t, "planned": o.isoformat(), "real": n.isoformat()} for t, o, n in r.moved
+            ],
+            "planned_report": r.planned.to_dict(),
+            "nothing_report": r.nothing.to_dict(),
+            **r.result.to_dict(),
+            "budget_curve": [
+                {"k": k, "feasible": b.feasible, "max": b.z_star, "total": b.total}
+                for k, b in enumerate(r.budget)
+            ],
+        }
+        _write_json(a.json, data)
+    return 0 if r.ok else 2
+
+
 def _validate(a: argparse.Namespace) -> int:
     issues = api.validate_file(a.season)
     sys.stdout.write(format_issues(issues))
@@ -285,6 +380,26 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--time-limit", type=float, default=60, help="seconds per solver step")
     r.add_argument("--json", metavar="PATH", help="write the result as JSON ('-' = stdout)")
     r.set_defaults(func=_reschedule)
+
+    e = sub.add_parser(
+        "reveal", help="plan on assumed European days, reveal the real ones, reschedule"
+    )
+    e.add_argument("season", help="season file with the real European days")
+    e.add_argument(
+        "--from",
+        dest="from_date",
+        required=True,
+        metavar="DATE",
+        help="first European date not known when planning (YYYY-MM-DD)",
+    )
+    e.add_argument("--day", default="Thu", help="assumed weekday of those games (Thu)")
+    e.add_argument("--seed", type=int, default=0, help="D2 draw seed (without --real)")
+    e.add_argument("--real", metavar="CSV", help="publish the pairings of this real fixture")
+    e.add_argument("--max-changes", type=int, help="change budget k (default: unlimited)")
+    e.add_argument("--budget-curve", action="store_true", help="also solve k = 0, 1, ...")
+    e.add_argument("--time-limit", type=float, default=60, help="seconds per solver step")
+    e.add_argument("--json", metavar="PATH", help="write the result as JSON ('-' = stdout)")
+    e.set_defaults(func=_reveal)
 
     v = sub.add_parser("validate", help="check a season file and print all issues")
     v.add_argument("season", help="season file (YAML or JSON)")

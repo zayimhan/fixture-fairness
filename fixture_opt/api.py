@@ -19,6 +19,12 @@ whole-flow tests, the CLI and the future UI.
     move_europe_game(season, team, old_date, new_date) -> Season
     reschedule(season_new, published, last_played_week, max_changes=None,
                season_published=None) -> RescheduleResult       MODEL §8
+    europe_on_weekday(season, first_date, day="Thu") -> Season   planned European days
+    played_weeks_before(season, date) -> int                     w₀ before a date
+    reveal(season, first_date, day="Thu", fixture=None, draw_seed=0,
+           max_changes=None, budget_curve=False) -> RevealResult  plan on assumed
+                                 European days, reschedule on the real ones (E5-B, E7)
+    same_slots(season, schedule) -> Season        week capacities = a schedule's slots
     solve_reference(season, time_limit=600, warm_start=None) -> ReferenceResult   R1, §9
     synth_params(preset) -> SynthParams;  synth_season(preset, **overrides) -> Season
     certify_days(season, fixture, params=None) -> dict           MODEL §10 (a)
@@ -56,9 +62,11 @@ from .draw.diagnose import Diagnosis, diagnose
 from .draw.lottery import run_draw as _run_draw
 from .fairness import penalties
 from .inputs.issues import InputError, Issue
+from .inputs.load import europe_on_weekday as _europe_on_weekday
 from .inputs.load import load_season as _load_season
 from .inputs.load import move_europe_game as _move_europe_game
 from .inputs.load import read_raw as _read_raw
+from .inputs.load import same_slots as _same_slots
 from .inputs.load import validate as _validate
 from .inputs.published import load_published as _load_published
 from .inputs.published import read_fixture_csv, schedule_from_rows
@@ -84,6 +92,7 @@ __all__ = [
     "Move",
     "Params",
     "PlanResult",
+    "RevealResult",
     "ReferenceResult",
     "ReferenceStep",
     "RescheduleResult",
@@ -95,15 +104,19 @@ __all__ = [
     "certify_days",
     "certify_draw",
     "design_draw",
+    "europe_on_weekday",
     "evaluate",
     "load_published",
     "load_season",
     "move_europe_game",
     "plan",
+    "played_weeks_before",
     "reschedule",
+    "reveal",
     "run_draw",
     "load_real_fixture",
     "real_schedule",
+    "same_slots",
     "score_fixture",
     "solve_reference",
     "synth_params",
@@ -310,6 +323,103 @@ def reschedule(
         linearisation,
         time_limit,
     )
+
+
+def europe_on_weekday(season: Season, first_date: dt.date, day: str = "Thu") -> Season:
+    """The season with every European game on or after `first_date` assumed on weekday
+    `day` of its calendar week (venue kept): the calendar a league plans with before
+    UEFA publishes the real days."""
+    return _europe_on_weekday(season, first_date, day)
+
+
+def played_weeks_before(season: Season, date: dt.date) -> int:
+    """w₀ = number of league weeks whose last match day is before `date`."""
+    last = season.day_names[-1]
+    return sum(season.date(w, last) < date for w in range(season.n_weeks))
+
+
+@dataclass(frozen=True)
+class RevealResult:
+    """The "reveal" scenario: a schedule published on assumed European days
+    (`season_planned`), the real days revealed after `last_played_week` weeks, then
+    "do nothing" (`nothing`, the published days under the real calendar) vs the
+    reschedule (`result`, unlimited or with `max_changes`) and, optionally, the budget
+    curve k = 0 .. changes − 1 (`budget`). `message` is set if no schedule was published."""
+
+    season_planned: Season
+    season_real: Season
+    last_played_week: int
+    moved: tuple[tuple[str, dt.date, dt.date], ...]  # (team, assumed date, real date)
+    published: Schedule | None = None
+    planned: FairnessReport | None = None  # published schedule, assumed calendar
+    nothing: FairnessReport | None = None  # published schedule, real calendar
+    result: RescheduleResult | None = None
+    budget: tuple[RescheduleResult, ...] = ()
+    message: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return self.result is not None and self.result.feasible
+
+
+def reveal(
+    season: Season,
+    first_date: dt.date,
+    day: str = "Thu",
+    fixture: Fixture | None = None,
+    draw_seed: int = 0,
+    max_changes: int | None = None,
+    budget_curve: bool = False,
+    time_limit: float | None = 60,
+) -> RevealResult:
+    """Plan with every European game from `first_date` on weekday `day`, reveal the real
+    days of `season` after w₀ = `played_weeks_before(season, first_date)` weeks and
+    reschedule (MODEL §8). With `fixture` (e.g. the real pairings) only the match days
+    are planned (C1, the season's postponed games fixed); otherwise draw `draw_seed` of
+    D2 with C1 days (`plan`, postponed list ignored)."""
+    real = season if fixture is not None else without_postponed(season)
+    planned_season = europe_on_weekday(real, first_date, day)
+    w0 = played_weeks_before(real, first_date)
+    before = {(e.team, e.competition, e.opponent, e.venue): e.date for e in planned_season.europe}
+    moved = tuple(
+        sorted(
+            (e.team, before[e.team, e.competition, e.opponent, e.venue], e.date)
+            for e in real.europe
+            if before.get((e.team, e.competition, e.opponent, e.venue), e.date) != e.date
+        )
+    )
+    base = RevealResult(planned_season, real, w0, moved)
+    if fixture is not None:
+        a = assign_days(planned_season, fixture, "C1", time_limit=time_limit)
+        published = a.schedule if a.feasible else None
+        why = a.reason
+    else:
+        p = plan(planned_season, "D2", draw_seed, "C1", time_limit=time_limit)
+        published, why = p.schedule if p.ok else None, p.message
+    if published is None:
+        return dataclasses.replace(base, message=f"no published schedule: {why}")
+    result = reschedule(real, published, w0, max_changes, planned_season, time_limit=time_limit)
+    budget: tuple[RescheduleResult, ...] = ()
+    if budget_curve and result.feasible and max_changes is None:
+        budget = tuple(
+            reschedule(real, published, w0, k, planned_season, time_limit=time_limit)
+            for k in range(result.changes or 0)
+        )
+    return dataclasses.replace(
+        base,
+        published=published,
+        planned=evaluate(planned_season, published),
+        nothing=evaluate(real, published),
+        result=result,
+        budget=budget,
+    )
+
+
+def same_slots(season: Season, schedule: Schedule) -> Season:
+    """The season with `week_capacities` = the games of `schedule` per match day and week
+    (in-week games only; closed days stay closed): new days for the same pairings with
+    exactly the published number of games per day (E7)."""
+    return _same_slots(season, schedule)
 
 
 # ---- R1 reference (MODEL §9) --------------------------------------------------------------

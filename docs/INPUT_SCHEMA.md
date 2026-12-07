@@ -38,6 +38,8 @@ europe:                        # every European game of the league's teams in th
   # ...
 closed_days:                   # optional: a match day without league games in one week
   - {week: 4, day: Mon, note: week before an international break}
+week_capacities:               # optional: capacity of one match day in one week only
+  - {week: 2, day: Sat, capacity: 3}   # (replaces C_d there; e.g. a published fixture's slots)
 postponed:                     # optional: games of the PUBLISHED fixture played on a
                                # fixed date between league weeks (entered by hand)
   - {home: Team 03, away: Team 09, week: 1, date: 2025-09-17, note: European play-off}
@@ -59,6 +61,7 @@ Validation collects **all** problems and returns them as a list of readable mess
 | `weeks` | list of dates | exactly n − 1 dates, n = number of teams after BYE padding (17 for 18 teams, 19 for 19 teams); strictly increasing; consecutive weeks do not overlap; weekday of each date = first match day |
 | `europe` | list of {team, date, venue, competition?, opponent?} | team in `teams`; venue ∈ {home, away}; date not equal to any match-day date of a week (warning, not error: such a team simply cannot play that day); no team with two European games on one date |
 | `closed_days` | optional list of {week, day, note?} | week in 1..number of weeks (1-based); day is one of `match_days`; no (week, day) twice; every week keeps room for its games: Σ capacity of its open days ≥ ⌊n/2⌋ − postponed games of that week |
+| `week_capacities` | optional list of {week, day, capacity} | week in 1..number of weeks (1-based); day is one of `match_days`; capacity ≥ 0; no (week, day) twice; not also in `closed_days`; every week keeps room for its games (as for `closed_days`, with these capacities) |
 | `postponed` | optional list of {home, away, week, date, note?} | teams in `teams`, different; week in 1..number of weeks (1-based); date **not** on the match days of any week (it lies between weeks, e.g. a Wednesday); a team at most once per week; a European game of either team on that date is a warning |
 
 General rules:

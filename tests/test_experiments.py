@@ -63,6 +63,7 @@ SCRIPTS = {
         [
             "tables/e7_main.tex",
             "tables/e7_real.tex",
+            "tables/e7_reveal.tex",
             "figures/e7_draws.pdf",
             "figures/e7_teams.pdf",
         ],
@@ -164,10 +165,17 @@ def test_e7_real_rows(tmp_path):
     raw = pd.read_csv(out / "raw.csv")
     for setting, (teams, off) in {"2024-25": (19, 3), "2025-26": (18, 6)}.items():
         r = raw[raw.setting == setting].set_index("method", drop=False)
-        assert {"real", "real/C0-fair", "real/C1", "real/C1-inweek", "D2/C1", "R1"} <= set(r.method)
+        assert set(e7_real.REAL_METHODS) | {"D2/C1", "R1"} <= set(r.method)
         real = r.loc["real"]
         assert (real.teams, real.off_week) == (teams, off)
         assert len(real.off_week_games.split("; ")) == off
         assert r.loc["real/C1"].off_week == off and r.loc["real/C1-inweek"].off_week == 0
         assert r.loc["real/C1"]["max"] <= real["max"]
+        assert r.loc["real/C1-sameslots"]["max"] >= r.loc["real/C1"]["max"]
         assert (r[["v_org", "v_pref"]].fillna(0) == 0).all().all()
+    rev = raw[raw.method.str.startswith("reveal/")]
+    assert set(rev.setting) == {e7_real.REVEAL_SEASON}
+    assert set(rev[rev.method == "reveal/nothing"].draw) == {-1, 0, 1}
+    unl = rev[rev.method == "reveal/unlimited"].set_index("draw")
+    nothing = rev[rev.method == "reveal/nothing"].set_index("draw")
+    assert (unl["max"] <= nothing.loc[unl.index, "max"]).all()

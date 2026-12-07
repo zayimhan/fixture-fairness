@@ -50,6 +50,12 @@ class ClosedDayIn(_Model):
     note: str = ""
 
 
+class WeekCapacityIn(_Model):
+    week: int  # 1-based
+    day: str
+    capacity: int
+
+
 class PostponedIn(_Model):
     home: str
     away: str
@@ -68,4 +74,5 @@ class SeasonIn(_Model):
     weeks: list[dt.date]
     europe: list[EuropeGameIn] = Field(default_factory=list)
     closed_days: list[ClosedDayIn] = Field(default_factory=list)
+    week_capacities: list[WeekCapacityIn] = Field(default_factory=list)
     postponed: list[PostponedIn] = Field(default_factory=list)

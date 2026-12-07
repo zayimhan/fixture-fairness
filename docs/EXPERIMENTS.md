@@ -215,15 +215,26 @@ independence). Per season:
 1. **real**: the real TFF first half scored with `api.score_fixture` (rest penalties
    from the real dates, breaks, hard-rule checks, off-week games listed).
 2. **Same pairings, new days**: the real fixture with only the match days re-assigned,
-   C0-fair and C1, postponed games fixed to their real dates; plus **C1 with the
-   postponed games played in their own week** (`postponed=False`), which shows what the
-   postponements cost and is the setting of a new draw.
+   C0-fair and C1, postponed games fixed to their real dates. The season capacities are
+   the maxima per weekday over all weeks (2025-26: Fri 2, Sat 5, Sun 4, Mon 3 = 14 slots
+   for 9 games), so this has more freedom than the TFF had in any single week; hence
+   also **C1 with the real slots** (real/C1-sameslots, step 10d): in every week exactly
+   the real number of games per day (`api.same_slots` → `week_capacities`, DECISIONS
+   #36). Plus **C1 with the postponed games played in their own week**
+   (`postponed=False`), which shows what the postponements cost under our rest model and
+   is the setting of a new draw.
 3. **D2/C1**, 1,000 draws (a new draw ignores the postponed list, DECISIONS #32), then
    **R1** warm-started from the best draw, `--r1-limit` seconds per step (default 1,800;
    R1 ignores the postponed list too).
-4. **Reschedule on the real calendar**: only if the data had a real European date change.
-   The collected data (10a) holds the final European dates only, with no record of a
-   changed date in either source, so there is no real scenario; E5 covers reschedules.
+4. **Reveal on the real calendar** (2025-26, step 10d). The collected data (10a) holds
+   the final European dates only, with no record of a changed date, so there is no real
+   date-change scenario. Instead, the UEFA reveal of E5-B on the real calendar
+   (`api.reveal`): plan with every league-phase European game on the Thursday of its
+   week (venue kept), reveal the real days (`europe.csv`) after w₀ = the weeks played
+   before the first league-phase game (2025-09-18, w₀ = 5), reschedule. Published
+   schedules: the real pairings with C1 days (postponed games fixed) and D2/C1 draws
+   0–9. Reported like E5-B: do nothing, unlimited reschedule (changes, max, Σ), budget
+   curve. The same scenario is the CLI command `reveal` (live demo, README).
 
 Hard rules are reported in two groups: organiser-type rules (one game per team and date
 or week, league game on a European date, stadium clash, big-team spacing) and our own
@@ -231,33 +242,54 @@ preferences (day capacities incl. closed days, city-group home cap). The prefere
 taken from the real fixtures (capacities and city cap = their maxima, DECISIONS #35), so
 the real fixtures meet them by construction. Output: `e7_main.tex` (all schedules per
 season, share of draws below / equal to / above the real max_i P_i), `e7_real.tex`
-(off-week games), `e7_draws.pdf` (draw distribution with the real fixture, the real
-pairings with C1 days and R1's bound), `e7_teams.pdf` (sorted P_i per team).
+(off-week games), `e7_reveal.tex` (reveal scenario), `e7_draws.pdf` (draw distribution
+with the real fixture, the real pairings with C1 days (season / real slots / postponed
+games in their week) and R1's bound), `e7_teams.pdf` (sorted P_i per team).
 
 **Results** (full run, commit f4d1035 + 10c code, 10 workers; draws ≈ 3 min, R1 1,800 s
-per step, ≈ 60 min in total; every C1 solve proven optimal), max_i P_i / Σ_i P_i:
+per step, ≈ 60 min in total; same-slots and reveal rows added in 10d, < 1 min; every C1
+solve proven optimal), max_i P_i / Σ_i P_i:
 
 | schedule | 2024-25 (19 teams) | 2025-26 (18 teams) |
 |---|---|---|
 | real (TFF) | 6 / 18 | 5 / 30 |
 | real pairings, C0-fair days | 4 / 17 | 5 / 24 |
 | real pairings, C1 days | 4 / 17 | 3 / 16 |
+| same, real games per day and week | 4 / 17 | 3 / 22 |
 | same, postponed games in their week | 2 / 6 | 2 / 5 |
 | D2/C1, 1,000 draws | 2.06 (2–3) / 6.8 | 2.00 (2–2) / 5.3 |
 | R1 | 2 (bound 1) / 4 (bound 3) | 2 (proven) / 5 (proven) |
 
 * Both real fixtures break no organiser-type rule and no preference; the only notes are
-  the postponed games (3 in 2024-25, 6 in 2025-26, `e7_real.tex`), each with a club in
-  a European qualifier or play-off.
-* Keeping the real pairings and the real postponement dates, C1 alone lowers the worst
-  team's penalty 6 → 4 and 5 → 3 (C0-fair: 6 → 4, 5 → 5). Most of the remaining penalty
-  comes from the postponed midweek games: played in their own week, the same pairings
-  reach max 2 (Σ 6 and 5).
-* Every one of the 1,000 D2/C1 draws has a lower max than the real fixture (2024-25: 93.7 %
-  at 2, 6.3 % at 3; 2025-26: all at 2), at ≈ 0.3 s of Stage C per draw.
+  the postponed games (3 in 2024-25, 6 in 2025-26, `e7_real.tex`), each involving a club
+  in a UEFA qualifier or play-off.
+* The postponements were not forced by our rules: with the postponed list removed, no
+  game of either real fixture has zero allowed days (every game keeps ≥ 3 allowed days).
+* Most of the real penalty is league rest around these midweek games: league rest is
+  14 of 18 points in 2024-25 (all 14 in rest pairs that contain a postponed game) and
+  26 of 30 in 2025-26 (23 in such pairs). Under our rest model the postponements made the
+  first half less fair: with the same pairings played in their own week the worst team
+  has 2 points instead of 6 (2024-25) and 5 (2025-26). The real decisions may reflect
+  factors outside the model (club requests, travel, UEFA scheduling); the comparison
+  says what they cost in rest, not that they were wrong.
+* Keeping the real pairings and the real postponement dates, C1 lowers the worst team's
+  penalty 6 → 4 and 5 → 3 (C0-fair: 6 → 4, 5 → 5). With exactly the real number of
+  games per day and week the max is the same (4 and 3; Σ 17 and 22), so the gain does not
+  come from the extra slots of the season capacities.
+* Every one of the 1,000 D2/C1 draws has a lower max than the real fixture (2024-25:
+  93.7 % at 2, 6.3 % at 3; 2025-26: all at 2), at ≈ 0.3 s of Stage C per draw.
 * R1: 2025-26 proven optimal in ≈ 5 s, (2, 5) = the best draw, so the price of the draw
   is 0 there; 2024-25 hit the time limit in both steps (23,940 binaries): the warm
   start (draw 30, (2, 4)) was not improved and the bounds are 1 / 3, so a draw's max 2
   is at most 1 above any fixture with the same rules.
-* The pipeline runs unchanged on 19 teams (BYE) and 18 teams; no real European date
-  change exists in the data, so there is no real reschedule scenario (item 4).
+* Reveal (2025-26, `e7_reveal.tex`): 6 league-phase games are on another day than the
+  assumed Thursday (Fenerbahçe once on Wednesday, Galatasaray five times on Tuesday or
+  Wednesday). Real pairings with C1 days: planned 3 / 16, do nothing 3 / 17, no change
+  helps (0 changes). D2/C1 draws 0–9 (planned max 2, Σ 6): do nothing keeps max 2 in 9
+  of 10 (Σ +0 or +1); draw 5 goes to 3 / 8 and the reschedule brings it back to 2 / 7
+  with 3 changed games (budget k = 0, 1, 2: 3 / 8, 3 / 7, 3 / 7). No published day
+  becomes forbidden (0 hard violations when doing nothing). Planning on Thursday is
+  therefore cheap on this calendar; the reschedule repairs the one draw where the
+  revealed days raise the worst team's penalty. ≈ 0.4 s per scenario (≤ 1.1 s with
+  the budget curve).
+* The pipeline runs unchanged on 19 teams (BYE) and 18 teams.

@@ -5,6 +5,11 @@
     load_season(path) -> Season           YAML or JSON file
     season_to_yaml(season) -> str         Season -> YAML text (round trip)
     dump_season(season, path)             writes season_to_yaml to a file
+    move_europe_game(season, team, old, new) -> Season     one European game moved
+    europe_on_weekday(season, first_date, day) -> Season   European games from a date
+                                                           assumed on one weekday
+    same_slots(season, schedule) -> Season                 week capacities = the games
+                                                           per day of a dated schedule
 
 Team names in `big_teams`, `city_groups` and `europe` are matched to the team list with
 `domain.name_key` (case, whitespace and Turkish İ/I/ı/i insensitive) and stored with the
@@ -33,8 +38,10 @@ from ..domain import (
     EuropeGame,
     MatchDay,
     PostponedGame,
+    Schedule,
     Season,
     Team,
+    WeekCapacity,
     name_key,
     weekday_offset,
 )
@@ -405,6 +412,58 @@ def _check_closed_days(
     return out
 
 
+def _check_week_capacities(
+    s: SeasonIn, days: list[MatchDay] | None, closed: list[ClosedDay], issues: list[Issue]
+) -> list[WeekCapacity]:
+    """Capacities of single (week, day) pairs (week 1-based in the file), replacing C_d."""
+    out: list[WeekCapacity] = []
+    names = [d.day for d in days] if days is not None else None
+    shut = {(c.week, c.day) for c in closed}
+    seen: set[tuple[int, str]] = set()
+    for i, c in enumerate(s.week_capacities):
+        path = f"week_capacities[{i}]"
+        ok = True
+        if not 1 <= c.week <= len(s.weeks):
+            issues.append(_err(f"{path}.week", f"week {c.week} is not in 1..{len(s.weeks)}"))
+            ok = False
+        day = normalise_day(c.day)
+        if day is None:
+            issues.append(
+                _err(
+                    f"{path}.day",
+                    f"{c.day!r} is not a weekday",
+                    f"use one of {', '.join(WEEKDAYS)}",
+                )
+            )
+            ok = False
+        elif names is not None and day not in names:
+            issues.append(
+                _err(f"{path}.day", f"{day} is not a match day", f"use one of {', '.join(names)}")
+            )
+            ok = False
+        if c.capacity < 0:
+            issues.append(_err(f"{path}.capacity", f"capacity {c.capacity} is negative"))
+            ok = False
+        if not ok:
+            continue
+        w = c.week - 1
+        if (w, day) in seen:
+            issues.append(_err(path, f"{day} of week {c.week} has two capacities"))
+            continue
+        if (w, day) in shut:
+            issues.append(
+                _err(
+                    path,
+                    f"{day} of week {c.week} is also in closed_days",
+                    "keep one of the two (a closed day has capacity 0)",
+                )
+            )
+            continue
+        seen.add((w, day))
+        out.append(WeekCapacity(w, day, c.capacity))
+    return out
+
+
 def _check_postponed(
     s: SeasonIn,
     teams: _Teams,
@@ -472,22 +531,27 @@ def _check_week_capacity(
     s: SeasonIn,
     days: list[MatchDay] | None,
     closed: list[ClosedDay],
+    week_caps: list[WeekCapacity],
     postponed: list[PostponedGame],
     issues: list[Issue],
 ) -> None:
-    """With closed days, every week must still have room for its games (postponed games
-    are outside the capacity)."""
-    if days is None or not closed:
+    """With closed days or week capacities, every week must still have room for its
+    games (postponed games are outside the capacity)."""
+    if days is None or not (closed or week_caps):
         return
     shut = {(c.week, c.day) for c in closed}
+    cap = {(c.week, c.day): c.capacity for c in week_caps}
+    path = "week_capacities" if week_caps else "closed_days"
     games = len(s.teams) // 2
     for w in range(len(s.weeks)):
-        room = sum(max(0, d.capacity) for d in days if (w, d.day) not in shut)
+        room = sum(
+            0 if (w, d.day) in shut else max(0, cap.get((w, d.day), d.capacity)) for d in days
+        )
         need = games - sum(p.week == w for p in postponed)
         if room < need:
             issues.append(
                 _err(
-                    "closed_days",
+                    path,
                     f"week {w + 1}: capacity {room} of the open days is below {need} games",
                     "open a day or raise a capacity",
                 )
@@ -518,8 +582,9 @@ def _check(s: SeasonIn) -> tuple[list[Issue], Season | None]:
     _check_weeks(s, days, issues)
     europe = _check_europe(s, teams, days, issues)
     closed = _check_closed_days(s, days, issues)
+    week_caps = _check_week_capacities(s, days, closed, issues)
     postponed = _check_postponed(s, teams, days, europe, issues)
-    _check_week_capacity(s, days, closed, postponed, issues)
+    _check_week_capacity(s, days, closed, week_caps, postponed, issues)
     if errors(issues) or days is None:
         return issues, None
     season = Season(
@@ -533,6 +598,9 @@ def _check(s: SeasonIn) -> tuple[list[Issue], Season | None]:
         europe=tuple(sorted(europe, key=lambda e: (e.date, e.team))),
         closed=tuple(sorted(closed, key=lambda c: (c.week, WEEKDAYS.index(c.day)))),
         postponed=tuple(sorted(postponed, key=lambda p: (p.week, p.date, p.home))),
+        week_capacities=tuple(
+            sorted(week_caps, key=lambda c: (c.week, [d.day for d in days].index(c.day)))
+        ),
     )
     return issues, season
 
@@ -608,4 +676,43 @@ def move_europe_game(season: Season, team: str, old_date: dt.date, new_date: dt.
             [_err("europe", f"{team} has no European game on {old_date}", "check team and date")]
         )
     hits[0]["date"] = new_date.isoformat()
+    return season_from_dict(raw)
+
+
+def europe_on_weekday(season: Season, first_date: dt.date, day: str = "Thu") -> Season:
+    """The season as planned before the real European days are known: every European
+    game on or after `first_date` is moved to weekday `day` of its calendar week
+    (Monday–Sunday; venue, competition and opponent kept), validated again. Used for the
+    "reveal" scenario (EXPERIMENTS E5-B, E7): plan on this season, then reschedule on
+    the real one."""
+    wd = normalise_day(day)
+    if wd is None:
+        raise InputError([_err("day", f"{day!r} is not a weekday", f"use one of {WEEKDAYS}")])
+    target = WEEKDAYS.index(wd)
+    raw = season.to_dict()
+    for e in raw["europe"]:
+        t = dt.date.fromisoformat(e["date"])
+        if t >= first_date:
+            e["date"] = (t + dt.timedelta(days=target - t.weekday())).isoformat()
+    return season_from_dict(raw)
+
+
+def same_slots(season: Season, schedule: Schedule) -> Season:
+    """The season with `week_capacities` = the number of games of `schedule` per match
+    day in every week (games inside their week only; postponed games are outside the
+    capacity anyway; closed days stay closed). Re-assigning the days of `schedule` on
+    this season uses exactly its slots per week (E7, real/C1-sameslots)."""
+    used: dict[tuple[int, str], int] = {}
+    for g, t in schedule.dated_games():
+        for d in season.day_names:
+            if season.date(g.week, d) == t:
+                used[g.week, d] = used.get((g.week, d), 0) + 1
+    shut = {(c.week, c.day) for c in season.closed}
+    raw = season.to_dict()
+    raw["week_capacities"] = [
+        {"week": w + 1, "day": d, "capacity": used.get((w, d), 0)}
+        for w in range(season.n_weeks)
+        for d in season.day_names
+        if (w, d) not in shut
+    ]
     return season_from_dict(raw)
