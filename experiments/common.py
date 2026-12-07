@@ -122,9 +122,11 @@ def solve_draw(
     order: tuple[int, ...] | None = None,
     time_limit: float | None = 60,
     params: api.Params | None = None,
+    postponed: bool = True,
 ) -> dict[str, Any]:
     """Draw k of `design` (round order `order`) and match days by `method` (rest
-    parameters `params`, sensitivity only): metrics row."""
+    parameters `params`, sensitivity only; `postponed=False` for a real season, whose
+    postponed games belong to the real fixture, not to a new draw): metrics row."""
     season = season_of(spec)
     d = design_of(spec, design, order)
     if not d.feasible:
@@ -132,7 +134,9 @@ def solve_draw(
     t0 = time.perf_counter()
     fixture = api.run_draw(season, d, draw)
     t1 = time.perf_counter()
-    a = api.assign_days(season, fixture, method, time_limit=time_limit, params=params)
+    a = api.assign_days(
+        season, fixture, method, time_limit=time_limit, params=params, postponed=postponed
+    )
     t2 = time.perf_counter()
     if not a.feasible:
         return {"status": "infeasible_days", "t_draw": t1 - t0, "t_days": t2 - t1}

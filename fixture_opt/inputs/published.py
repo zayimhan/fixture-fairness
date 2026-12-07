@@ -7,16 +7,24 @@ reschedule), each `{"week": w (0-based), "date": ISO, "home": ..., "away": ...}`
     load_published(path) -> (Season, Schedule)      raises InputError(issues)
     published_from_dict(raw) -> (Season, Schedule)
 
+A real fixture (`real_fixture.csv` next to a season file, columns week,date,home,away
+with 1-based weeks; step 10) is read the same way:
+
+    read_fixture_csv(path) -> list[dict]            rows as strings
+    schedule_from_rows(season, rows) -> Schedule    raises InputError(issues)
+
 The check that the schedule belongs to a (new) season is done by `days.reschedule`.
 """
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from ..domain import Fixture, Game, Schedule, Season
+from ..domain import Fixture, Game, Schedule, Season, name_key
 from .issues import InputError, Issue
 from .load import read_raw, season_from_dict
 
@@ -81,3 +89,47 @@ def _prefixed(issue: Issue) -> Issue:
 
 def _err(path: str, message: str, hint: str = "") -> Issue:
     return Issue(path, "error", message, hint)
+
+
+# ---- real fixture (week,date,home,away; weeks 1-based) -----------------------------------
+
+
+def read_fixture_csv(path: str | Path) -> list[dict[str, str]]:
+    """Rows of a fixture CSV (header week,date,home,away); InputError if unreadable."""
+    path = Path(path)
+    try:
+        with path.open(encoding="utf-8", newline="") as f:
+            return list(csv.DictReader(f))
+    except OSError as exc:
+        raise InputError([_err("", f"cannot read {path}: {exc.strerror or exc}")]) from exc
+
+
+def schedule_from_rows(season: Season, rows: Iterable[Mapping[str, Any]]) -> Schedule:
+    """A dated schedule of `season` from rows {week (1-based), date, home, away}. Team names
+    are matched like the season file (`name_key`) and stored with the season's spelling.
+    InputError lists every row with a missing field, a bad date, an unknown team or a
+    week outside 1..n_weeks. Hard rules are not checked here (that is `fairness`)."""
+    team_of = {name_key(t): t for t in season.team_names}
+    games, dates, issues = [], [], []
+    for j, row in enumerate(rows):
+        where = f"rows[{j}]"
+        try:
+            week = int(row["week"])
+            date = dt.date.fromisoformat(str(row["date"]).strip())
+            home, away = str(row["home"]), str(row["away"])
+        except (KeyError, TypeError, ValueError) as exc:
+            issues.append(_err(where, f"needs week, date (YYYY-MM-DD), home and away: {exc}"))
+            continue
+        names = [team_of.get(name_key(x)) for x in (home, away)]
+        for x, found in zip((home, away), names, strict=True):
+            if found is None:
+                issues.append(_err(where, f"unknown team {x!r}", f"not in season {season.name}"))
+        if not 1 <= week <= season.n_weeks:
+            issues.append(_err(f"{where}.week", f"week {week} is not in 1..{season.n_weeks}"))
+        if None in names or not 1 <= week <= season.n_weeks:
+            continue
+        games.append(Game(week - 1, names[0], names[1]))
+        dates.append(date)
+    if issues:
+        raise InputError(issues)
+    return Schedule(Fixture(tuple(games), design="real"), tuple(dates))

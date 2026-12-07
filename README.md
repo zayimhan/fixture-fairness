@@ -92,6 +92,7 @@ python -m experiments.e3_lexicographic --workers 4
 python -m experiments.e4_reference --workers 4 --r1-limit 1800 # R1: about 1 h
 python -m experiments.e5_reschedule --workers 4                # reschedule scenarios
 python -m experiments.e6_sensitivity --workers 4               # sensitivity + certification
+python -m experiments.e7_real --workers 4 --r1-limit 1800      # real seasons: up to 2 h
 ```
 
 From Python, use `fixture_opt.api` (`plan`, `design_draw`, `run_draw`, `assign_days`,

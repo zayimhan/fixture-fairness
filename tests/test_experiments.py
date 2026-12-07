@@ -14,6 +14,7 @@ from experiments import (
     e4_reference,
     e5_reschedule,
     e6_sensitivity,
+    e7_real,
 )
 
 SCRIPTS = {
@@ -55,6 +56,15 @@ SCRIPTS = {
             "tables/e6_sensitivity.tex",
             "tables/e6_certification.tex",
             "figures/e6_sensitivity.pdf",
+        ],
+    ),
+    "e7": (
+        e7_real,
+        [
+            "tables/e7_main.tex",
+            "tables/e7_real.tex",
+            "figures/e7_draws.pdf",
+            "figures/e7_teams.pdf",
         ],
     ),
 }
@@ -143,3 +153,21 @@ def test_e5_scenarios_and_budget_curve(tmp_path):
             ok = d[d.feasible]
             assert ok["max"].min() == unl.loc[draw, "max"]
             assert ok["max"].is_monotonic_decreasing
+
+
+def test_e7_real_rows(tmp_path):
+    """E7 quick run: per season the real fixture (only off-week games, listed), the real
+    pairings with new days (postponed games kept on their dates), the in-week variant,
+    the draws and R1; every row is free of hard-rule violations."""
+    out = tmp_path / "results"
+    e7_real.main(["--quick", "--out", str(out), "--paper", str(tmp_path / "p")])
+    raw = pd.read_csv(out / "raw.csv")
+    for setting, (teams, off) in {"2024-25": (19, 3), "2025-26": (18, 6)}.items():
+        r = raw[raw.setting == setting].set_index("method", drop=False)
+        assert {"real", "real/C0-fair", "real/C1", "real/C1-inweek", "D2/C1", "R1"} <= set(r.method)
+        real = r.loc["real"]
+        assert (real.teams, real.off_week) == (teams, off)
+        assert len(real.off_week_games.split("; ")) == off
+        assert r.loc["real/C1"].off_week == off and r.loc["real/C1-inweek"].off_week == 0
+        assert r.loc["real/C1"]["max"] <= real["max"]
+        assert (r[["v_org", "v_pref"]].fillna(0) == 0).all().all()

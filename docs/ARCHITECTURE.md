@@ -130,7 +130,9 @@ capacity_duals(season, fixture, linearisation="weak", params=None) -> list[dict]
 # DEFAULT_PARAMS; varied only in the sensitivity analysis (DECISIONS #9)
 synth_params(preset) -> SynthParams                # synthetic presets (experiments)
 synth_season(preset, **overrides) -> Season       # e.g. competitions, europe_big, seed
-score_fixture(season, rows) -> FairnessReport     # real fixture (week,date,home,away)
+real_schedule(season, rows) -> Schedule            # rows {week (1-based), date, home, away}
+load_real_fixture(season, path) -> Schedule        # real_fixture.csv; InputError per bad row
+score_fixture(season, rows, params=None) -> FairnessReport   # a real fixture, same metrics
 ```
 
 ## 4. Main data types (`domain.py`)

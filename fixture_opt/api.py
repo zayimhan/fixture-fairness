@@ -11,6 +11,9 @@ whole-flow tests, the CLI and the future UI.
                                  Stage C (C0 | C0-prio | C0-fair | C1 | C1-sum)
     without_postponed(season) -> Season          the season for a new draw
     evaluate(season, schedule, params=None) -> FairnessReport    MODEL §2
+    real_schedule(season, rows) -> Schedule       rows {week (1-based), date, home, away}
+    load_real_fixture(season, path) -> Schedule   real_fixture.csv of a season folder
+    score_fixture(season, rows, params=None) -> FairnessReport   a real fixture, MODEL §2
     plan(season, design="D2", draw_seed=0, method="C1", ...) -> PlanResult   A → B → C
     load_published(path) -> (Season, Schedule)                   JSON of `plan --json`
     move_europe_game(season, team, old_date, new_date) -> Season
@@ -28,8 +31,7 @@ analysis: the rest days and the penalty table are fixed, not user input (DECISIO
 Errors are results, not stack traces: an infeasible draw design carries the `diagnose`
 explanation, an infeasible match-day assignment or change budget its reason (ARCHITECTURE
 §2, rule 6); invalid input raises InputError with readable issues.
-`score_fixture` is added in step 10. The draw design is
-not optimised for fairness (no round-order search, DECISIONS #29).
+The draw design is not optimised for fairness (no round-order search, DECISIONS #29).
 """
 
 from __future__ import annotations
@@ -59,6 +61,7 @@ from .inputs.load import move_europe_game as _move_europe_game
 from .inputs.load import read_raw as _read_raw
 from .inputs.load import validate as _validate
 from .inputs.published import load_published as _load_published
+from .inputs.published import read_fixture_csv, schedule_from_rows
 from .params import DEFAULT_PARAMS, PENALTY_TABLES, Params
 from .reference import ReferenceResult, ReferenceStep
 from .reference import solve_reference as _solve_reference
@@ -99,6 +102,9 @@ __all__ = [
     "plan",
     "reschedule",
     "run_draw",
+    "load_real_fixture",
+    "real_schedule",
+    "score_fixture",
     "solve_reference",
     "synth_params",
     "synth_season",
@@ -174,6 +180,26 @@ def assign_days(
 def evaluate(season: Season, schedule: Schedule, params: Params | None = None) -> FairnessReport:
     """Penalties P_i, max, total, breaks and hard-rule checks of a dated schedule."""
     return penalties(season, schedule, params or DEFAULT_PARAMS)
+
+
+def real_schedule(season: Season, rows: Sequence[dict[str, Any]]) -> Schedule:
+    """A real (or any external) fixture with dates: rows {week (1-based), date, home,
+    away}; InputError lists every bad row. Games played outside their week (postponed)
+    keep their real date."""
+    return schedule_from_rows(season, rows)
+
+
+def load_real_fixture(season: Season, path: str | Path) -> Schedule:
+    """`real_schedule` of a CSV file with header week,date,home,away."""
+    return schedule_from_rows(season, read_fixture_csv(path))
+
+
+def score_fixture(
+    season: Season, rows: Sequence[dict[str, Any]], params: Params | None = None
+) -> FairnessReport:
+    """Score a real fixture with THE penalty function: rest penalties from the real dates,
+    breaks, hard-rule checks and off-week games (marked if listed in `postponed`)."""
+    return evaluate(season, real_schedule(season, rows), params)
 
 
 @dataclass(frozen=True)

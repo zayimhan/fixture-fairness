@@ -264,3 +264,28 @@ def test_pipeline_runs_on_the_real_seasons(name):
             assert a.schedule.date_of(g) == season.postponed_date(g)
     p = api.plan(season, "D2", 0)
     assert p.ok and p.report.feasible
+
+
+def test_score_fixture_matches_evaluate():
+    season, schedule = real("2025-26")
+    rows = [
+        {"week": g.week + 1, "date": d.isoformat(), "home": g.home.upper(), "away": g.away}
+        for g, d in schedule.dated_games()
+    ]
+    report = api.score_fixture(season, rows)  # names matched like the season file
+    assert report == api.evaluate(season, schedule)
+    path = ROOT / "seasons" / "2025-26" / "real_fixture.csv"
+    assert api.load_real_fixture(season, path).dates == schedule.dates
+
+
+def test_real_schedule_reports_every_bad_row():
+    season, _ = real("2025-26")
+    rows = [
+        {"week": 1, "date": "2025-08-08", "home": "Galatasaray", "away": "Nobody"},
+        {"week": 40, "date": "2025-08-08", "home": "Galatasaray", "away": "Fenerbahçe"},
+        {"week": 1, "date": "8 Aug", "home": "Galatasaray", "away": "Fenerbahçe"},
+    ]
+    with pytest.raises(api.InputError) as e:
+        api.real_schedule(season, rows)
+    paths = [i.path for i in e.value.issues]
+    assert paths == ["rows[0]", "rows[1].week", "rows[2]"]
