@@ -19,12 +19,14 @@ C1:     step 1  min Z  s.t. P_i(y) ≤ Z ∀i                       → Z* (roun
         step 2  min Σ_i P_i(y)  s.t. P_i(y) ≤ Z* ∀i              → schedule
 C1-sum: step 2 only, without the Z* bound.
 
+Z is an integer variable and both steps stop at an absolute gap < 1 (GAP_ABS), which
+proves optimality because every objective is integer at integer y (DECISIONS #27).
 If step 1 stops on the time limit, step 2 uses its incumbent Z and `z_proven` is False.
+Default linearisation: weak (DECISIONS #28); strong is kept for the ablation.
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 import pulp
@@ -34,7 +36,10 @@ from ..params import DEFAULT_PARAMS, Params
 from ..solver import SolveInfo, solve
 from .data import DayAssignment, DayData, StepInfo, day_data, infeasible, schedule_from_choice
 
-LINEARISATIONS = ("strong", "weak")
+LINEARISATIONS = ("weak", "strong")
+DEFAULT_LINEARISATION = "weak"  # DECISIONS #28: same results, much faster on synth-18-hard
+# every Stage C objective is integer at integer y, so an absolute gap < 1 proves optimality
+GAP_ABS = 0.99  # DECISIONS #27
 METHODS = ("C1", "C1-sum")
 
 
@@ -106,7 +111,7 @@ def build_model(data: DayData, linearisation: str = "strong", relax: bool = Fals
             ]
 
     penalty = {t: pulp.lpSum(terms[t]) for t in season.team_names}
-    z_max = pulp.LpVariable("Z", 0)
+    z_max = pulp.LpVariable("Z", 0, cat="Continuous" if relax else "Integer")
     return DayModel(data, prob, y, penalty, z_max)
 
 
@@ -114,7 +119,7 @@ def assign_ilp(
     season: Season,
     fixture: Fixture,
     method: str = "C1",
-    linearisation: str = "strong",
+    linearisation: str = DEFAULT_LINEARISATION,
     time_limit: float | None = 60,
     params: Params = DEFAULT_PARAMS,
 ) -> DayAssignment:
@@ -133,23 +138,23 @@ def assign_ilp(
         for i, p in enumerate(penalty.values()):
             prob += p <= model.z_max, f"max_{i}"
         prob.setObjective(model.z_max)
-        info = solve(prob, time_limit=time_limit)
+        info = solve(prob, time_limit=time_limit, gap_abs=GAP_ABS)
         steps.append(_step("max", info))
         if not info.feasible:
             return infeasible(method, linearisation, _no_solution(info), steps)
-        z_star = math.ceil(info.objective - 1e-6)  # penalties are integers
+        z_star = round(model.z_max.varValue)  # Z is integer
         z_proven = info.proven_optimal
         for i, p in enumerate(penalty.values()):
             prob += p <= z_star, f"fix_{i}"
 
     prob.setObjective(pulp.lpSum(penalty.values()))
-    info = solve(prob, time_limit=time_limit)
+    info = solve(prob, time_limit=time_limit, gap_abs=GAP_ABS)
     steps.append(_step("total", info))
     if not info.feasible:
         return infeasible(method, linearisation, _no_solution(info), steps)
 
     choice = model.choice()
-    values = {t: round(pulp.value(p)) for t, p in penalty.items()}
+    values = {t: round(pulp.value(p)) for t, p in penalty.items()}  # integer at integer y
     if method == "C1-sum":
         z_star = max(values.values(), default=0)
     return DayAssignment(
@@ -157,7 +162,7 @@ def assign_ilp(
         linearisation=linearisation,
         schedule=schedule_from_choice(data, choice),
         z_star=z_star,
-        total=round(info.objective),
+        total=sum(values.values()),
         steps=tuple(steps),
         z_proven=z_proven if method == "C1" else info.proven_optimal,
         reason="" if info.proven_optimal else "step 2 stopped before proving optimality",

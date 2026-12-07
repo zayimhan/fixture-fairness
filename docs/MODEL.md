@@ -253,7 +253,12 @@ step 1:  min Z         s.t. P_i(y) ≤ Z  ∀i,  hard constraints               
 step 2:  min Σ_i P_i(y)  s.t. P_i(y) ≤ Z*  ∀i,  hard constraints             → schedule
 ```
 
-Penalties are integers, so Z* is rounded up from the step-1 objective before it is fixed.
+Penalties are integers, so every Stage C objective (Z, Σ_i P_i) is integer at integer y.
+Z is therefore an integer variable, and both steps (and C1-sum) are solved with an
+absolute gap of 0.99: a stop with incumbent − bound < 1 proves optimality, because no
+integer lies strictly between them (DECISIONS #27). Z* and P_i are taken from the model
+values, rounded. Default linearisation: weak; strong is kept for the ablation
+(DECISIONS #28).
 If step 1 stops on the time limit, step 2 uses its incumbent Z and the result records that
 Z* is not proven (`z_proven = False`).
 
@@ -308,7 +313,8 @@ not a production method.
 
 - Stage A: LP relaxation bound and exhaustive enumeration on small instances.
 - Stage C / R1: incumbent, best bound and gap from the solver log (`solver.py`); LP bound
-  of each lexicographic step; weak vs strong linearisation.
+  of each lexicographic step; weak vs strong linearisation. Integer-valued objectives are
+  certified with an absolute gap < 1 (DECISIONS #27).
 - Sensitivity: parameter sweeps (re-solve), and LP duals of the capacity and city-cap
   constraints of the relaxation as an *indicator* only (duals of an LP relaxation are not
   prices of the integer problem; the paper says so).

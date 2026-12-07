@@ -34,3 +34,11 @@ def test_threads_one_is_not_passed():
     """CBC 2.10.3 hung with `-threads 1`; the wrapper must not pass it (this returns)."""
     prob, _, _ = small_problem()
     assert solve(prob, threads=1, time_limit=10).status == "optimal"
+
+
+def test_absolute_gap_is_passed_and_still_optimal():
+    """gap_abs < 1 on an integer objective: CBC stops with a proven optimum."""
+    prob, _, _ = small_problem()
+    info = solve(prob, gap_abs=0.99)
+    assert info.status == "optimal" and info.objective == 3
+    assert "allowableGap was changed from 1e-10 to 0.99" in info.log

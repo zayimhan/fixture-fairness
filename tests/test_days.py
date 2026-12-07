@@ -1,8 +1,9 @@
 """Stage C: C0 greedy, C1 lexicographic ILP, C1-sum; weak and strong (docs/MODEL.md §7).
 
-Normal suite: 20 draws of synth-18 (D2), weak = strong on 5 of them, and 2 draws of
-synth-18-hard; `slow`: 50 draws of synth-18 with every check and the LP bounds of weak vs
-strong (printed, for the paper), and the step 4b criteria on 20 draws of synth-18-hard.
+Default linearisation: weak (DECISIONS #28); strong must give the same Z* and Σ P.
+Normal suite: 20 draws of synth-18 (D2) and 5 of synth-18-hard, strong compared on all of
+them; `slow`: 50 draws of synth-18 with the LP bounds of weak vs strong (printed, for the
+paper), and the step 4b criteria on 20 draws of synth-18-hard.
 """
 
 import datetime as dt
@@ -14,7 +15,7 @@ import pytest
 
 from fixture_opt.days.data import day_data
 from fixture_opt.days.greedy import assign_greedy
-from fixture_opt.days.ilp import assign_ilp, lp_bound
+from fixture_opt.days.ilp import DEFAULT_LINEARISATION, assign_ilp, lp_bound
 from fixture_opt.domain import Fixture, Game, weekday_offset
 from fixture_opt.draw.design_ilp import design_draw
 from fixture_opt.draw.lottery import draws
@@ -22,7 +23,7 @@ from fixture_opt.fairness import fixture_breaks, penalties
 from fixture_opt.inputs.load import load_season, season_from_dict
 
 ROOT = Path(__file__).resolve().parents[1]
-N_NORMAL, N_WEAK, N_SLOW = 20, 5, 50
+N_NORMAL, N_SLOW = 20, 50
 
 
 @cache
@@ -37,14 +38,14 @@ def fixtures(count: int) -> tuple[Fixture, ...]:
 
 
 @cache
-def solved(k: int, method: str, linearisation: str = "strong"):
+def solved(k: int, method: str, linearisation: str = DEFAULT_LINEARISATION):
     s, f = synth18(), fixtures(N_SLOW if k >= N_NORMAL else N_NORMAL)[k]
     if method == "C0":
         return assign_greedy(s, f)
     return assign_ilp(s, f, method, linearisation)
 
 
-def check_draw(k: int, weak: bool) -> None:
+def check_draw(k: int) -> None:
     s = synth18()
     c0, c1, c1sum = solved(k, "C0"), solved(k, "C1"), solved(k, "C1-sum")
     for a in (c1, c1sum):
@@ -58,21 +59,20 @@ def check_draw(k: int, weak: bool) -> None:
     assert c1.z_star <= c0.z_star
     assert c1.z_star <= c1sum.z_star
     assert c1sum.total <= c1.total
-    if weak:
-        w = solved(k, "C1", "weak")
-        assert (w.z_star, w.total) == (c1.z_star, c1.total)
-        assert penalties(s, w.schedule).feasible
+    strong = solved(k, "C1", "strong")
+    assert strong.z_proven and (strong.z_star, strong.total) == (c1.z_star, c1.total)
+    assert penalties(s, strong.schedule).feasible
 
 
 @pytest.mark.parametrize("k", range(N_NORMAL))
 def test_c1_on_synth_18_draws(k):
-    check_draw(k, weak=k < N_WEAK)
+    check_draw(k)
 
 
 @pytest.mark.slow
 def test_c1_on_50_draws_and_lp_bounds():
     for k in range(N_SLOW):
-        check_draw(k, weak=True)
+        check_draw(k)
     s = synth18()
     print("\nLP relaxation bounds on synth-18 D2 draws (weak / strong):")
     for k in range(5):
@@ -160,7 +160,7 @@ def test_s3_stadium_hosts_once_per_date():
 def test_result_to_dict_is_json_safe():
     a = solved(0, "C1")
     data = json.loads(json.dumps(a.to_dict()))
-    assert data["method"] == "C1" and data["linearisation"] == "strong"
+    assert data["method"] == "C1" and data["linearisation"] == "weak"
     assert [st["name"] for st in data["steps"]] == ["max", "total"]
     assert len(data["schedule"]["games"]) == 153
 
@@ -174,10 +174,10 @@ def test_bad_arguments():
 
 
 # ---- synth-18-hard (step 4b) --------------------------------------------------------------
-# The weak linearisation is used here: on this season step 1 of the strong form often hits
-# the time limit, the weak form proves the optimum in seconds (PLAN status, step 4b).
+# Before the absolute gap (DECISIONS #27) step 1 of the strong form often hit the time
+# limit here; with gap_abs = 0.99 both forms prove the optimum in about a second.
 
-N_HARD_NORMAL, N_HARD_SLOW = 2, 20
+N_HARD_NORMAL, N_HARD_SLOW = 5, 20
 
 
 @cache
@@ -192,11 +192,11 @@ def hard_fixtures() -> tuple[Fixture, ...]:
 
 
 @cache
-def hard_solved(k: int, method: str):
+def hard_solved(k: int, method: str, linearisation: str = DEFAULT_LINEARISATION):
     s, f = hard_season(), hard_fixtures()[k]
     if method == "C0":
         return assign_greedy(s, f)
-    return assign_ilp(s, f, method, "weak", time_limit=120)
+    return assign_ilp(s, f, method, linearisation, time_limit=120)
 
 
 def check_hard_draw(k: int) -> None:
@@ -210,6 +210,8 @@ def check_hard_draw(k: int) -> None:
         assert report.feasible
     assert c1.z_star <= c0.z_star and c1.z_star <= c1sum.z_star
     assert c1sum.total <= c1.total
+    strong = hard_solved(k, "C1", "strong")
+    assert strong.z_proven and (strong.z_star, strong.total) == (c1.z_star, c1.total)
 
 
 @pytest.mark.parametrize("k", range(N_HARD_NORMAL))

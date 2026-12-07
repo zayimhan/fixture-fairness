@@ -1,7 +1,15 @@
 """The only module that calls PuLP/CBC (docs/ARCHITECTURE.md §2, rule 4).
 
-solve(problem, time_limit, msg, threads) -> SolveInfo with status, proven_optimal,
-objective, seconds and the CBC log text. Handles the known CBC pitfalls:
+solve(problem, time_limit, msg, threads, gap_abs) -> SolveInfo with status,
+proven_optimal, objective, seconds and the CBC log text.
+
+`gap_abs` is CBC's absolute gap (incumbent − best bound) at which it stops. For an
+objective that is integer at every integer solution, gap_abs < 1 still proves optimality
+(no integer value lies strictly between bound and incumbent); docs/DECISIONS.md #27.
+CBC then reports "Optimal solution found", so status "optimal" means "optimal within
+gap_abs"; callers pass gap_abs < 1 only for integer-valued objectives.
+
+Handles the known CBC pitfalls:
 
 * PuLP reports "Optimal" even when CBC stops on the time limit → the true result is
   read from the CBC log ("Result - ..." line);
@@ -56,6 +64,7 @@ def solve(
     time_limit: float | None = None,
     msg: bool = False,
     threads: int | None = None,
+    gap_abs: float | None = None,
 ) -> SolveInfo:
     """Solve `problem` with the bundled CBC and return its true status."""
     start = time.perf_counter()
@@ -64,6 +73,8 @@ def solve(
         options = {"msg": msg, "logPath": log_path}
         if time_limit is not None:
             options["timeLimit"] = time_limit
+        if gap_abs is not None:
+            options["gapAbs"] = gap_abs
         if threads is not None and threads > 1:  # `-threads 1` hangs CBC 2.10.3
             options["threads"] = threads
         solver = pulp.PULP_CBC_CMD(**options)
