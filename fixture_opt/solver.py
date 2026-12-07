@@ -1,7 +1,8 @@
-"""The only module that calls PuLP/CBC (docs/ARCHITECTURE.md §2, rule 4).
+r"""The only module that calls PuLP/CBC (docs/ARCHITECTURE.md §2, rule 4).
 
-solve(problem, time_limit, msg, threads, gap_abs) -> SolveInfo with status,
-proven_optimal, objective, seconds and the CBC log text.
+solve(problem, time_limit, msg, threads, gap_abs, warm_start) -> SolveInfo with status,
+proven_optimal, objective (incumbent), best bound, gap, nodes, warm-start facts, seconds
+and the CBC log text.
 
 `gap_abs` is CBC's absolute gap (incumbent − best bound) at which it stops. For an
 objective that is integer at every integer solution, gap_abs < 1 still proves optimality
@@ -9,20 +10,26 @@ objective that is integer at every integer solution, gap_abs < 1 still proves op
 CBC then reports "Optimal solution found", so status "optimal" means "optimal within
 gap_abs"; callers pass gap_abs < 1 only for integer-valued objectives.
 
-Handles the known CBC pitfalls:
+CBC is run here, not through `problem.solve`, to handle the known pitfalls:
 
 * PuLP reports "Optimal" even when CBC stops on the time limit → the true result is
-  read from the CBC log ("Result - ..." line);
-* the bundled CBC 2.10.3 hung with `-threads 1` → threads are passed only when > 1;
-* solver files and the log live in a temp dir managed here (no files left behind).
+  read from the CBC log ("Result - ..." line), with bound, gap and nodes;
+* PuLP passes absolute file names; the bundled CBC 2.10.3 on Windows prefixes ".\" to the
+  MIP-start file name (`opening mipstart file .\C:\...`) and silently ignores the warm
+  start → CBC runs with its temp dir as working directory and relative file names
+  (`subprocess(cwd=...)`, no global `os.chdir`);
+* `-threads 1` hung CBC 2.10.3 → threads are passed only when > 1.
 
-Step 8 completes this wrapper (best bound, gap, nodes, warm start that is really used on
-Windows); the signature only gains keyword arguments.
+PuLP's own helpers write the MPS / MIP-start files and read the solution (values, duals,
+reduced costs), so variable values and `constraint.pi` are set exactly as with
+`problem.solve`. Solver files live in a temp dir managed here (no files left behind).
 """
 
 from __future__ import annotations
 
 import os
+import re
+import subprocess
 import tempfile
 import time
 from dataclasses import dataclass
@@ -34,12 +41,25 @@ STATUSES = ("optimal", "infeasible", "unbounded", "time_limit", "not_solved")
 
 @dataclass(frozen=True)
 class SolveInfo:
-    """Result of one solver call. `status` is one of STATUSES (true status from the log)."""
+    """Result of one solver call. `status` is one of STATUSES (true status from the log).
+
+    `objective` is the incumbent (None without a solution), `bound` the best bound of a
+    MIP (= objective when proven optimal; the LP value for an LP), `gap` = |incumbent −
+    bound| / max(1, |incumbent|) (0 when proven optimal; same convention for every
+    solve, CBC's own "Gap:" line is kept in the log). `warm_start_used`: CBC read the MIP
+    start and accepted it as a solution of cost `warm_start_objective`;
+    `first_incumbent` is the first integer solution CBC reports.
+    """
 
     status: str
     objective: float | None
     seconds: float
     log: str = ""
+    bound: float | None = None
+    nodes: int | None = None
+    warm_start_used: bool = False
+    warm_start_objective: float | None = None
+    first_incumbent: float | None = None
 
     @property
     def proven_optimal(self) -> bool:
@@ -50,11 +70,21 @@ class SolveInfo:
         """True if a solution is available (optimal, or a time-limit stop with incumbent)."""
         return self.objective is not None
 
+    @property
+    def gap(self) -> float | None:
+        if self.objective is None or self.bound is None:
+            return None
+        return abs(self.objective - self.bound) / max(1.0, abs(self.objective))
+
     def to_dict(self) -> dict:
         return {
             "status": self.status,
             "proven_optimal": self.proven_optimal,
             "objective": self.objective,
+            "bound": self.bound,
+            "gap": None if self.gap is None else round(self.gap, 6),
+            "nodes": self.nodes,
+            "warm_start_used": self.warm_start_used,
             "seconds": round(self.seconds, 3),
         }
 
@@ -65,30 +95,123 @@ def solve(
     msg: bool = False,
     threads: int | None = None,
     gap_abs: float | None = None,
+    warm_start: bool = False,
 ) -> SolveInfo:
-    """Solve `problem` with the bundled CBC and return its true status."""
+    """Solve `problem` with the bundled CBC and return its true status.
+
+    `warm_start=True` passes the current variable values (`setInitialValue`) as a MIP
+    start. `msg=True` also prints the CBC log.
+    """
     start = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="fixture_opt_cbc_") as tmp:
-        log_path = os.path.join(tmp, "cbc.log")
-        options = {"msg": msg, "logPath": log_path}
-        if time_limit is not None:
-            options["timeLimit"] = time_limit
-        if gap_abs is not None:
-            options["gapAbs"] = gap_abs
-        if threads is not None and threads > 1:  # `-threads 1` hangs CBC 2.10.3
-            options["threads"] = threads
-        solver = pulp.PULP_CBC_CMD(**options)
-        solver.tmpDir = tmp
-        pulp_status = problem.solve(solver)
-        log = _read(log_path)
+        pulp_status, log = _run_cbc(problem, tmp, time_limit, threads, gap_abs, warm_start)
     seconds = time.perf_counter() - start
+    if msg:
+        print(log)
 
     status = _status_from_log(log) or _status_from_pulp(pulp_status)
     objective = None
     if status == "optimal" or (status == "time_limit" and _has_values(problem)):
         objective = pulp.value(problem.objective)
         objective = 0.0 if objective is None else float(objective)
-    return SolveInfo(status=status, objective=objective, seconds=seconds, log=log)
+    facts = parse_log(log)
+    bound = facts.get("bound")
+    if status == "optimal" and (bound is None or not problem.isMIP()):
+        bound = objective
+    return SolveInfo(
+        status=status,
+        objective=objective,
+        seconds=seconds,
+        log=log,
+        bound=bound,
+        nodes=facts.get("nodes"),
+        warm_start_used=facts.get("warm_start_objective") is not None,
+        warm_start_objective=facts.get("warm_start_objective"),
+        first_incumbent=facts.get("first_incumbent"),
+    )
+
+
+def _run_cbc(
+    problem: pulp.LpProblem,
+    tmp: str,
+    time_limit: float | None,
+    threads: int | None,
+    gap_abs: float | None,
+    warm_start: bool,
+) -> tuple[int, str]:
+    """Write model (and MIP start), run CBC in `tmp` with relative names, read the result
+    back into `problem` with PuLP's reader. Returns (PuLP status, log text)."""
+    options: dict = {"msg": False}
+    if gap_abs is not None:
+        options["gapAbs"] = gap_abs
+    if threads is not None and threads > 1:  # `-threads 1` hangs CBC 2.10.3
+        options["threads"] = threads
+    cbc = pulp.PULP_CBC_CMD(**options)
+
+    vs, var_names, con_names, _ = problem.writeMPS(os.path.join(tmp, "model.mps"), rename=1)
+    args = [cbc.path, "model.mps"]
+    if problem.sense == pulp.LpMaximize:
+        args.append("-max")
+    if warm_start:
+        cbc.writesol(os.path.join(tmp, "start.mst"), problem, vs, var_names, con_names)
+        args += ["-mips", "start.mst"]
+    if time_limit is not None:
+        args += ["-sec", str(time_limit)]
+    for option in cbc.getOptions():
+        args += ("-" + option).split()
+    args += ["-branch" if problem.isMIP() else "-initialSolve"]
+    args += ["-printingOptions", "all", "-solution", "solution.txt"]
+
+    log_path = os.path.join(tmp, "cbc.log")
+    with open(log_path, "w") as out:
+        kwargs = {}
+        if os.name == "nt":  # no console window when called from a GUI
+            info = subprocess.STARTUPINFO()
+            info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            kwargs["startupinfo"] = info
+        code = subprocess.call(
+            args, cwd=tmp, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kwargs
+        )
+    log = _read(log_path)
+    sol_path = os.path.join(tmp, "solution.txt")
+    if code != 0 or not os.path.exists(sol_path):
+        raise pulp.PulpSolverError(f"CBC failed (exit code {code}):\n{log[-2000:]}")
+    status, values, reduced, duals, slacks, sol_status = cbc.readsol_MPS(
+        sol_path, problem, vs, var_names, con_names
+    )
+    problem.assignVarsVals(values)
+    problem.assignVarsDj(reduced)
+    problem.assignConsPi(duals)
+    problem.assignConsSlack(slacks, activity=True)
+    problem.assignStatus(status, sol_status)
+    return status, log
+
+
+# ---- log parsing --------------------------------------------------------------------------
+
+_NUMBER = r"(-?[0-9.]+(?:e[-+]?[0-9]+)?)"
+
+
+def parse_log(log: str) -> dict:
+    """Best bound ("Lower bound" when minimising, "Upper bound" with -max), nodes,
+    warm-start cost and first incumbent from a CBC log (missing keys when CBC did not
+    print them, e.g. no bound line after a proven optimum). The incumbent lines of a
+    maximisation are printed with CBC's internal (negated) sign; callers here minimise."""
+    facts: dict = {}
+    patterns = {
+        "bound": rf"^(?:Lower|Upper) bound:\s+{_NUMBER}",
+        "nodes": r"^Enumerated nodes:\s+(\d+)",
+        "warm_start_objective": rf"MIPStart provided solution with cost {_NUMBER}",
+        "first_incumbent": rf"Integer solution of {_NUMBER} found",
+    }
+    for key, pattern in patterns.items():
+        m = re.search(pattern, log, flags=re.MULTILINE | re.IGNORECASE)
+        if m:
+            facts[key] = int(m.group(1)) if key == "nodes" else float(m.group(1))
+    if "warm_start_objective" in facts:
+        # the accepted MIP start is the first incumbent
+        facts["first_incumbent"] = facts["warm_start_objective"]
+    return facts
 
 
 def _read(path: str) -> str:

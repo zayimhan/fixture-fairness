@@ -14,11 +14,12 @@ whole-flow tests, the CLI and the future UI.
     move_europe_game(season, team, old_date, new_date) -> Season
     reschedule(season_new, published, last_played_week, max_changes=None,
                season_published=None) -> RescheduleResult       MODEL §8
+    solve_reference(season, time_limit=600, warm_start=None) -> ReferenceResult   R1, §9
 
 Errors are results, not stack traces: an infeasible draw design carries the `diagnose`
 explanation, an infeasible match-day assignment or change budget its reason (ARCHITECTURE
 §2, rule 6); invalid input raises InputError with readable issues.
-R1 and `score_fixture` are added in steps 8 and 10. The draw design is
+`score_fixture` is added in step 10. The draw design is
 not optimised for fairness (no round-order search, DECISIONS #29).
 """
 
@@ -47,6 +48,8 @@ from .inputs.load import move_europe_game as _move_europe_game
 from .inputs.load import read_raw as _read_raw
 from .inputs.load import validate as _validate
 from .inputs.published import load_published as _load_published
+from .reference import ReferenceResult, ReferenceStep
+from .reference import solve_reference as _solve_reference
 
 __all__ = [
     "DESIGNS",
@@ -62,6 +65,8 @@ __all__ = [
     "Issue",
     "Move",
     "PlanResult",
+    "ReferenceResult",
+    "ReferenceStep",
     "RescheduleResult",
     "Schedule",
     "Season",
@@ -74,6 +79,7 @@ __all__ = [
     "plan",
     "reschedule",
     "run_draw",
+    "solve_reference",
     "validate",
     "validate_file",
 ]
@@ -244,3 +250,20 @@ def reschedule(
         linearisation,
         time_limit,
     )
+
+
+# ---- R1 reference (MODEL §9) --------------------------------------------------------------
+
+
+def solve_reference(
+    season: Season,
+    time_limit: float | None = 600,
+    warm_start: Schedule | None = None,
+) -> ReferenceResult:
+    """R1, the no-draw reference: fixture and days in one ILP with the D2 rules and the
+    template's break structure (DECISIONS #31); lexicographic min max_i P_i, then
+    Σ_i P_i, `time_limit` seconds per step. `warm_start` (e.g. the best D2/C1 schedule)
+    is passed to CBC as a MIP start. The result has the schedule and, per step,
+    incumbent, best bound, gap and whether it is proven optimal. Even n only (BYE: step
+    10)."""
+    return _solve_reference(season, time_limit, warm_start)

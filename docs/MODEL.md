@@ -316,31 +316,62 @@ removed or moved on or before the last match day of week w₀.
 
 ## 9. R1 — no-draw reference model
 
-Fixture and days decided together: x_{ijwd} ∈ {0,1} (i hosts j in week w on day d, i ≠ j).
-Derived: plays_{iwd} = Σ_j (x_{ijwd} + x_{jiwd}), home_{iw} = Σ_{j,d} x_{ijwd}.
+Fixture and days decided together (n even; odd n with `BYE` is added in step 10):
+x_{ijwd} ∈ {0,1} (i hosts j in week w on day d, i ≠ j), not created on a European date of
+i or j (same-date ban) or a day with C_d = 0. Derived: plays_{iwd} = Σ_j (x_{ijwd} +
+x_{jiwd}), home_{iw} = Σ_{j,d} x_{ijwd}.
 
-Hard: every team plays once per week, every pair meets once, day capacity, big-team
-spacing, city home cap, S_2 pairs (home_{aw} + home_{bw} ≤ 1), S_3 stadium per day,
-European same-date ban. Penalties: European part linear in plays_{iwd}; league rest with
-the strong linearisation on plays. Same lexicographic objective as C1 (rest penalties
-only). Breaks are reported, not optimised (DECISIONS #26); whether R1 keeps break
-variables br_{iw} ≥ home_{iw} + home_{i,w+1} − 1, br_{iw} ≥ 1 − home_{iw} − home_{i,w+1}
-(e.g. as a constraint "no more breaks than the draw") and the valid inequality
-Σ_{i,w} br_{iw} ≥ n − 2 (de Werra 1981) is decided in step 8.
+```
+Σ_{j,d} (x_{ijwd} + x_{jiwd}) = 1                    ∀i, w        (one game per week)
+Σ_{w,d} (x_{ijwd} + x_{jiwd}) = 1                    ∀i < j       (every pair once)
+Σ_{i≠j} x_{ijwd} ≤ C_d                               ∀w, d        (capacity)
+Σ_{i∈s, j} x_{ijwd} ≤ 1                              ∀s ∈ S_3, w, d
+big_{iw} + big_{i,w+1} ≤ 1,  big_{iw} = Σ_{b∈B,d} (x_{ibwd} + x_{biwd})   ∀i, w   (big spacing)
+Σ_{i∈T_g} home_{iw} ≤ c_g                            ∀g, w        (city cap)
+home_{aw} + home_{bw} ≤ 1                            ∀{a,b} ∈ S_2, w
+br_{iw} ≥ home_{iw} + home_{i,w+1} − 1,  br_{iw} ≥ 1 − home_{iw} − home_{i,w+1},  br ≥ 0
+Σ_w br_{iw} ≤ 1  ∀i,     Σ_{i,w} br_{iw} = n − 2                  (break structure)
+```
 
-R1 is large (n = 18: ≈ 20,000 binaries) and solved under a time limit with a warm start
-from the best D2/C1 schedule. It is a reference that measures the **price of the draw**,
-not a production method.
+**Break structure (DECISIONS #31).** br may be larger than the real number of breaks, but
+a single round robin of even n has at least n − 2 breaks (de Werra 1981). So the real
+total is exactly n − 2 and every team has at most one break — the structure of the
+circle template. Every D2 draw satisfies all constraints of R1, hence R1's optimum is a
+bound for every draw, and R1 cannot buy rest with extra breaks (which DECISIONS #26
+does not count as a penalty).
 
-## 10. Certification (learning outcome 3)
+Penalty (rest only, DECISIONS #26), from the cost helpers of `calendar.py`:
 
-- Stage A: LP relaxation bound and exhaustive enumeration on small instances.
-- Stage C / R1: incumbent, best bound and gap from the solver log (`solver.py`); LP bound
-  of each lexicographic step; weak vs strong linearisation. Integer-valued objectives are
-  certified with an absolute gap < 1 (DECISIONS #27).
-- Sensitivity: parameter sweeps (re-solve), and LP duals of the capacity and city-cap
-  constraints of the relaxation as an *indicator* only (duals of an LP relaxation are not
-  prices of the integer problem; the paper says so).
+```
+P_i = Σ_{w,d} c^EU_i(date(w,d)) · plays_{iwd} + Σ_{w,d,d'} ℓ(date(w,d), date(w+1,d')) · z_{iwdd'}
+z_{iwdd'} ≥ plays_{iwd} + plays_{i,w+1,d'} − 1   (weak linearisation, only where ℓ > 0)
+```
+
+Consecutive games are those of consecutive weeks (one game per week, weeks in date
+order). Objective as C1: step 1 min Z (Z integer) s.t. P_i ≤ Z, step 2 min Σ_i P_i s.t.
+P_i ≤ Z*, each with an absolute gap < 1 (DECISIONS #27). A warm start (e.g. the best
+D2/C1 schedule) sets every variable and is passed to CBC as a MIP start; step 2 starts
+from the step 1 solution. Each step reports incumbent, best bound, gap and proof.
+
+R1 is large (n = 18: ≈ 20,000 binaries) and solved under a time limit. It is a
+reference that measures the **price of the draw**, not a production method.
+
+## 10. Certification (learning outcome 3, `certify.py`)
+
+- Solver facts (`solver.py`): true status, incumbent, best bound, gap
+  |incumbent − bound| / max(1, |incumbent|), nodes and whether the MIP start was
+  accepted, all read from the CBC log. Integer-valued objectives are certified with an
+  absolute gap < 1 (DECISIONS #27).
+- Stage C: LP relaxation bound of step 1 (weak and strong); if ⌈LP⌉ = Z*, the integer
+  optimum is **certified by the LP bound alone** (e.g. synth-18-hard draw 0: LP 4.6,
+  Z* = 5).
+- Stage A: LP relaxation value of max Σ w_{kp} a_{kp} of draw k vs the ILP value and the
+  best of the exhaustively enumerated feasible layouts (synth-8: 38 layouts).
+- Day capacities: LP duals of the capacity rows of the step 1 relaxation, summed over
+  weeks per match day (C_d is one number for all weeks), next to the actual change of
+  the integer (Z*, Σ P) when C_d is increased by 1 (re-solve). Duals of an LP relaxation
+  are not prices of the integer problem; they are an *indicator* only (the paper says
+  so). Parameter sweeps (E6) re-solve.
 
 ## 11. Problem class (for the paper)
 

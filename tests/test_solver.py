@@ -1,6 +1,10 @@
-"""Basic solver wrapper (docs/ARCHITECTURE.md §2 rule 4): true status from the CBC log."""
+"""Solver wrapper (docs/ARCHITECTURE.md §2 rule 4): true status, bound, gap, nodes and
+warm start from the CBC log; LP duals."""
+
+import re
 
 import pulp
+import pytest
 
 from fixture_opt.solver import solve
 
@@ -42,3 +46,73 @@ def test_absolute_gap_is_passed_and_still_optimal():
     info = solve(prob, gap_abs=0.99)
     assert info.status == "optimal" and info.objective == 3
     assert "allowableGap was changed from 1e-10 to 0.99" in info.log
+
+
+# ---- step 8: bound, gap, nodes, warm start ------------------------------------------------
+
+
+def covering(seed: int = 3, n: int = 300, m: int = 40) -> tuple[pulp.LpProblem, list]:
+    """Random 0-1 set covering: min Σ c_i x_i s.t. Σ a_ji x_i ≥ b_j (hard enough for CBC
+    to stop on a 1 s time limit with a gap)."""
+    import random
+
+    r = random.Random(seed)
+    x = [pulp.LpVariable(f"x{i}", cat="Binary") for i in range(n)]
+    prob = pulp.LpProblem("cover", pulp.LpMinimize)
+    prob += pulp.lpSum(r.randint(10, 99) * v for v in x)
+    for j in range(m):
+        a = [r.randint(5, 60) for _ in x]
+        prob += pulp.lpSum(c * v for c, v in zip(a, x, strict=True)) >= sum(a) // 3, f"c{j}"
+    return prob, x
+
+
+def test_time_limit_reports_bound_and_gap():
+    """Stopped on the time limit with an incumbent: not proven, bound < incumbent, the
+    gap is (incumbent − bound) / incumbent and agrees with CBC's own "Gap:" line."""
+    prob, _ = covering()
+    info = solve(prob, time_limit=1)
+    assert info.status == "time_limit" and not info.proven_optimal and info.feasible
+    assert info.bound is not None and info.bound < info.objective
+    assert info.gap == pytest.approx((info.objective - info.bound) / info.objective)
+    cbc_gap = float(re.search(r"^Gap:\s+([0-9.]+)", info.log, re.MULTILINE).group(1))
+    assert info.gap == pytest.approx(cbc_gap, abs=0.006)  # CBC prints 2 decimals
+    assert info.nodes is not None and info.nodes > 0
+    assert info.to_dict()["proven_optimal"] is False
+
+
+def test_optimal_has_zero_gap():
+    prob, _, _ = small_problem()
+    info = solve(prob)
+    assert (info.bound, info.gap) == (3, 0) and info.nodes == 0
+
+
+def test_warm_start_is_used():
+    """A feasible start (every x_i = 1 covers everything) is read by CBC from a relative
+    file name, accepted, and is the first incumbent."""
+    prob, x = covering()
+    for v in x:
+        v.setInitialValue(1)
+    start_cost = pulp.value(prob.objective)
+    info = solve(prob, time_limit=1, warm_start=True)
+    assert (
+        r"opening mipstart file .\start.mst" in info.log
+        or "opening mipstart file ./start.mst" in info.log
+    )
+    assert "MIPStart values read for 300 variables" in info.log
+    assert info.warm_start_used and info.warm_start_objective == start_cost
+    assert info.first_incumbent == start_cost
+    assert info.objective <= start_cost
+    cold = solve(covering()[0], time_limit=1)
+    assert not cold.warm_start_used
+
+
+def test_lp_duals_are_read():
+    """LP relaxation: duals of the constraints are set (`constraint.pi`)."""
+    x = pulp.LpVariable("x", 0)
+    y = pulp.LpVariable("y", 0)
+    prob = pulp.LpProblem("lp", pulp.LpMinimize)
+    prob += 2 * x + 3 * y
+    prob += x + y >= 4, "demand"
+    info = solve(prob)
+    assert info.status == "optimal" and info.objective == 8
+    assert prob.constraints["demand"].pi == pytest.approx(2)

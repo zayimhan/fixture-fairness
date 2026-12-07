@@ -21,7 +21,8 @@ fixture-fairness/
     classes.py                 # team classes, S_2 pairs, S_3 stadiums, BYE padding
     calendar.py                # date(w,d), European rest costs c^EU, league rest costs ℓ(d,d')
     fairness.py                # THE penalty function P_i (MODEL §2) + FairnessReport
-    solver.py                  # the only place that calls PuLP/CBC (limits, logs, gap, warm start)
+    solver.py                  # the only place that calls PuLP/CBC: runs CBC in its temp dir (relative
+                               # names → working MIP start on Windows), status/bound/gap/nodes from the log
     draw/
       design_ilp.py            # Stage A ILP (MODEL §4)
       enumerate.py             # exhaustive Stage A check for small instances
@@ -108,7 +109,9 @@ reschedule(season_new, published: Schedule, last_played_week, max_changes=None,
 plan(season, design="D2", draw_seed=0, method="C1", linearisation="weak",
      time_limit=60) -> PlanResult                  # A -> B -> C in one call; ok, message,
                                                    # fixture, assignment, report, diagnosis
-solve_reference(season, time_limit=600, warm_start=None) -> Schedule  # R1
+solve_reference(season, time_limit=600, warm_start=None) -> ReferenceResult
+    # R1 (MODEL §9): schedule, Z*, Σ P, model size, per step incumbent / bound / gap /
+    # proven / warm start used; even n only until step 10
 score_fixture(season, rows) -> FairnessReport     # real fixture (week,date,home,away)
 ```
 
