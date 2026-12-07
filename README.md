@@ -77,6 +77,19 @@ It prints the moved games (old -> new date) and the per-team table with dP, the 
 each team's P against the published schedule. `--max-changes k` is a hard change budget;
 if k is too small, the reason says which games must move.
 
+## Experiments
+
+One script per experiment in `experiments/` (`docs/EXPERIMENTS.md`). Raw rows go to
+`results/<experiment>/raw.csv` (resumable), tables to `paper/tables/`, figures to
+`paper/figures/`. Each script prints an estimate of its run time:
+
+```bash
+python -m experiments.e1_manual_vs_method --quick            # < 1 min, into results/e1-quick
+python -m experiments.e1_manual_vs_method --workers 4        # full run (1,000 draws per season)
+python -m experiments.e2_draw_design --workers 4
+python -m experiments.e2_draw_design --report-only           # tables/figures from raw.csv
+```
+
 From Python, use `fixture_opt.api` (`plan`, `design_draw`, `run_draw`, `assign_days`,
 `evaluate`, `reschedule`, `move_europe_game`; see `docs/ARCHITECTURE.md` §3).
 

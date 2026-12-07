@@ -15,6 +15,7 @@ whole-flow tests, the CLI and the future UI.
     reschedule(season_new, published, last_played_week, max_changes=None,
                season_published=None) -> RescheduleResult       MODEL §8
     solve_reference(season, time_limit=600, warm_start=None) -> ReferenceResult   R1, §9
+    synth_params(preset) -> SynthParams;  synth_season(preset, **overrides) -> Season
 
 Errors are results, not stack traces: an infeasible draw design carries the `diagnose`
 explanation, an infeasible match-day assignment or change budget its reason (ARCHITECTURE
@@ -25,6 +26,7 @@ not optimised for fairness (no round-order search, DECISIONS #29).
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -50,6 +52,7 @@ from .inputs.load import validate as _validate
 from .inputs.published import load_published as _load_published
 from .reference import ReferenceResult, ReferenceStep
 from .reference import solve_reference as _solve_reference
+from .synth import PRESETS, SynthParams, make_season
 
 __all__ = [
     "DESIGNS",
@@ -70,6 +73,7 @@ __all__ = [
     "RescheduleResult",
     "Schedule",
     "Season",
+    "SynthParams",
     "assign_days",
     "design_draw",
     "evaluate",
@@ -80,6 +84,8 @@ __all__ = [
     "reschedule",
     "run_draw",
     "solve_reference",
+    "synth_params",
+    "synth_season",
     "validate",
     "validate_file",
 ]
@@ -267,3 +273,19 @@ def solve_reference(
     incumbent, best bound, gap and whether it is proven optimal. Even n only (BYE: step
     10)."""
     return _solve_reference(season, time_limit, warm_start)
+
+
+# ---- synthetic seasons (experiments) ------------------------------------------------------
+
+
+def synth_params(preset: str = "synth-18-hard") -> SynthParams:
+    """Parameters of a synthetic preset (`synth-18`, `synth-18-hard`, `synth-8`)."""
+    if preset not in PRESETS:
+        raise ValueError(f"unknown preset {preset!r}, expected one of {sorted(PRESETS)}")
+    return PRESETS[preset]
+
+
+def synth_season(preset: str = "synth-18-hard", **overrides: Any) -> Season:
+    """A validated synthetic season: the preset with some parameters replaced (e.g.
+    `competitions`, `europe_big`, `seed`, `name`); pure, randomness from `seed` only."""
+    return make_season(dataclasses.replace(synth_params(preset), **overrides))

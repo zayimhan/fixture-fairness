@@ -112,6 +112,8 @@ plan(season, design="D2", draw_seed=0, method="C1", linearisation="weak",
 solve_reference(season, time_limit=600, warm_start=None) -> ReferenceResult
     # R1 (MODEL §9): schedule, Z*, Σ P, model size, per step incumbent / bound / gap /
     # proven / warm start used; even n only until step 10
+synth_params(preset) -> SynthParams                # synthetic presets (experiments)
+synth_season(preset, **overrides) -> Season       # e.g. competitions, europe_big, seed
 score_fixture(season, rows) -> FairnessReport     # real fixture (week,date,home,away)
 ```
 

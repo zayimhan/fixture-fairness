@@ -1,15 +1,37 @@
 # Experiments
 
 Every table and figure of the paper is produced by one script in `experiments/`, through
-`fixture_opt.api` only, with fixed seeds. Raw outputs go to `results/<season>/`
-(gitignored); tables to `paper/tables/*.tex`, figures to `paper/figures/*.pdf`.
-Each script prints the hardware/time summary used in Section V of the paper.
+`fixture_opt.api` only, with fixed seeds (draw k = `random.Random(k)`).
 
 Experiments E1–E6 run on **synthetic seasons** (developed first, no real-data fitting):
-`synth-18` ("easy": rest penalties are rare, C1 reaches max_i P_i = 2 in every draw) and
-`synth-18-hard` (stress season with more European teams, qualifiers and tighter
-capacities, where rest penalties are frequent and the draw matters).
-E7 compares with **real seasons** (2025-26 and 2024-25, step 10).
+`synth-18` ("easy": rest penalties are rare) and `synth-18-hard` (stress season with
+more European teams, qualifiers and tighter capacities, where rest penalties are
+frequent and the draw matters). E7 compares with **real seasons** (2025-26 and 2024-25,
+step 10).
+
+## Rules for every experiment script
+
+1. **Raw results first.** A script solves and writes one CSV row per (setting, draw,
+   method) to `results/<experiment>/raw.csv` (gitignored): seed, solver status, times
+   and every metric. Tables (`paper/tables/*.tex`, booktabs) and figures
+   (`paper/figures/*.pdf`, IEEE single-column width 3.5 in, readable in grayscale) are
+   made from the raw CSV by a separate `report` function, without re-solving
+   (`--report-only`).
+2. **Resumable and parallel.** A rerun skips rows already in raw.csv; rows are appended
+   as they finish. `--workers N` runs draws in N processes (one CBC process each).
+3. **Quick mode.** `--quick` (a few draws, short time limits) runs in under a minute; the
+   test suite runs every script in quick mode into a temp dir and checks that the tables
+   and figures are produced. Full runs are started by the user; every script prints an
+   estimate of the full run time at start.
+4. **Provenance.** `results/<experiment>/summary.json` records machine, Python, PuLP,
+   git commit, arguments and total time (Section V of the paper).
+
+Full run of one experiment (example):
+
+```bash
+python -m experiments.e1_manual_vs_method --workers 4
+python -m experiments.e1_manual_vs_method --report-only
+```
 
 ## Methods compared
 
@@ -18,65 +40,75 @@ E7 compares with **real seasons** (2025-26 and 2024-25, step 10).
 | D0/C0 | plain lottery | greedy (manual-like) — main baseline |
 | D0/C1 | plain lottery | fairness ILP |
 | D1/C1 | big-team rule only | fairness ILP |
-| D2/C1 | all hard rules | fairness ILP — proposed method |
-| D2/C1-sum | as above | total-penalty ILP (ablation of the fairness objective) |
-| R1 | no draw | joint ILP — reference / bound |
+| D2/C1 | all hard rules | fairness ILP — **proposed method** |
+| D2/C1-sum | all hard rules | total-penalty ILP (ablation of the fairness objective) |
+| R1 | no draw | joint ILP — reference / bound (MODEL §9) |
+
+The draw is not optimised for fairness (DECISIONS #29): every design uses the identity
+round order. Stage C uses the weak linearisation (DECISIONS #28) unless stated.
 
 ## Metrics (from `fairness.py`)
 
 Per schedule: max_i P_i (main), Σ_i P_i, range max − min, number of teams with P_i > 0,
-components P^EU / P^L, hard-rule violations (big spacing, city cap, shared
-stadium; must be 0 for D2), solve time. **Breaks** are a separate metric (per team and total; not part of P_i,
-DECISIONS #26) and are reported next to the penalty metrics. Over draws: mean, median, 95th percentile,
+components ΣP^EU / ΣP^L, hard-rule violations (big spacing, city cap, shared stadium,
+same-date; must be 0 for D2), solve time and status. P_i is the **rest penalty only**
+(P^EU + P^L); **breaks** are a separate metric (per team and total, DECISIONS #26) and
+are reported next to the penalty metrics. Over draws: mean, median, 95th percentile,
 worst, and the share of draws reaching the best known value.
 
-## E1 — Does the method beat manual-like planning?
+## E1 — Does the method beat manual-like planning? (step 9a)
 
-D0/C0 vs D2/C1 on synthetic seasons (18 teams; 3, 5 and 7 teams in Europe; 3 seeds each),
-1,000 draws per setting. Output: Table (mean (worst) of the metrics), box plot of max_i P_i.
+D0/C0 vs D2/C1, 1,000 draws each on synth-18 and synth-18-hard. Sweep over the number of
+European teams m ∈ {3, …, 7} (synth-18-hard with the first m of its competitions, season
+seeds 1–3), 200 draws per setting. Output: table (mean (worst) of the metrics, share of
+draws where D2/C1 beats D0/C0), box plot of max_i P_i, mean max_i P_i vs m.
 
-## E2 — What does each part of the draw design contribute?
+## E2 — What does each part of the draw design contribute? (step 9a)
 
-D0/C1, D1/C1, D2/C1, same draws. Output: table + per-team penalty distribution plot.
+D0/C1, D1/C1, D2/C1 on the same draw seeds, 1,000 draws each on both seasons. Output:
+table (fairness metrics and hard-rule violations: the rules D2 guarantees and what they
+cost in fairness) + distribution of the per-team penalties on synth-18-hard.
 
 **Round order check** (MODEL §5, DECISIONS #29): D2/C1 with the identity order vs all
 cyclic shifts and their reversals (2 · (n − 1) = 34 orders for n = 18) on synth-18-hard,
-same draws: Stage A feasibility, total breaks, mean / worst max_i P_i and mean Σ_i P_i
-per order. Shows why the round order is not optimised.
+200 draws each: Stage A feasibility, total breaks, mean / worst max_i P_i and mean
+Σ_i P_i per order. Shows why the round order is not optimised.
 
-## E3 — Fairness objective vs total objective
+## E3 — Fairness objective vs total objective (step 9b)
 
-D2/C1 vs D2/C1-sum on the same draws: max, total, range, Lorenz-style plot of sorted team
-penalties. Expected story: a small increase in total buys a large decrease of the worst
-team's penalty.
+D2/C1 vs D2/C1-sum on the same draws (1,000 per season): max, total, range,
+Lorenz-style plot of sorted team penalties. Expected story: a small increase in total
+buys a large decrease of the worst team's penalty.
 
-## E4 — Price of the draw
+## E4 — Price of the draw (step 9b)
 
-R1 (time limit, warm start from the best D2/C1 schedule) vs the distribution of D2/C1
-over 1,000 draws, same objective. Report incumbent, best bound, gap, and where the draws
-fall relative to the bound. Ablation of the n − 2 break cut only if R1 keeps break variables (decided in step 8,
-DECISIONS #26).
+R1 on synth-18-hard (long time limit, e.g. 30 min per step, warm start from the best
+D2/C1 draw) vs the distribution of D2/C1 over 1,000 draws, same objective. Report
+incumbent, best bound, gap per step, and where the draws fall relative to the bound.
+R1 keeps the template's break structure (DECISIONS #31), so it is a true bound for every
+draw; no break-cut ablation.
 
-## E5 — Reschedule: fairness vs stability
+## E5 — Reschedule: fairness vs stability (step 9c)
 
-Start from a published D2/C1 schedule. Perturb European dates (move a game by ±1 day,
-Tue↔Wed↔Thu; 100 random scenarios per setting; last played week w₀ ∈ {3, 8, 12}).
-Run reschedule with change budget k = 0, 1, 2, …, unlimited. Output: curve of max_i P_i
-(and Σ P_i) vs number of changed games; share of scenarios where k = 0 is infeasible;
-solve times (should be seconds → live demo).
+Start from a published D2/C1 schedule. Perturb European dates (move one game by ±1 day,
+Tue↔Wed↔Thu; 100 random scenarios per w₀ ∈ {3, 8, 12}). Reschedule (order: min Z →
+min changed games → min Σ P, DECISIONS #30) with change budget k = 0, 1, 2, … up to the
+unlimited result. Output: curve of max_i P_i (and Σ_i P_i) vs number of changed games;
+share of scenarios where k = 0 is infeasible; solve times (seconds → live demo).
 
-## E6 — Sensitivity and certification
+## E6 — Sensitivity and certification (step 9c)
 
-- Parameter sweeps: r_A^away ∈ {3, 4, 5}, r_L ∈ {4, 5, 6}, Monday capacity ∈ {1, 2, 3},
-  city cap ∈ {cap−1, cap, cap+1}, number of teams in Europe ∈ {3, …, 7}, penalty table
-  (linear vs increasing). Output: one sensitivity figure (max_i P_i vs parameter).
-- Certification: LP bound and gap for each lexicographic step; weak vs strong
-  linearisation (LP bound, nodes, time); Stage A ILP vs exhaustive enumeration on small
-  instances; LP duals of capacity / city cap constraints as indicators.
+- Parameter sweeps, 200 draws per setting: r_A^away ∈ {3, 4, 5}, r_L ∈ {4, 5, 6},
+  Monday capacity ∈ {1, 2, 3}, city cap ∈ {cap−1, cap, cap+1}, penalty table (linear vs
+  increasing). Output: one sensitivity figure (max_i P_i vs parameter).
+- Certification table: share of draws whose Z* is certified by ⌈LP⌉ = Z*; weak vs strong
+  linearisation (LP bound, nodes, time); Stage A ILP vs exhaustive enumeration on
+  synth-8; LP duals of the day capacities vs the integer change on re-solve (indicator
+  only, MODEL §10).
 
-## E7 — Real seasons
+## E7 — Real seasons (step 10)
 
-For 2025-26 and 2024-25 (step 10 data):
+For 2025-26 and 2024-25:
 1. Score the real TFF first half with `score_fixture` (same metrics, hard-rule checks;
    rescheduled games listed separately).
 2. Run D2/C1 (1,000 draws) and R1 on the same season input and compare with the real
