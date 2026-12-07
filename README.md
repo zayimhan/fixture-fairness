@@ -64,7 +64,7 @@ small, 4 would work"). Exit codes: 0 plan found, 1 invalid season file, 2 no pla
 
 Reschedule after a European date change (MODEL §8): weeks 1..N are played, the match
 days of the later weeks are re-optimised (pairings never change), first for fairness,
-then the total, then the fewest changed games. The published plan is the JSON written by
+then the fewest changed games, then the total. The published plan is the JSON written by
 `plan --json`; `--move-europe` moves one European game of the season file first:
 
 ```bash

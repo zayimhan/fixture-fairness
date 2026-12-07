@@ -287,12 +287,13 @@ fixed to y⁰ (only y_{m,d⁰(m)} exists, so their costs are constants of P_i); 
 counted over the whole first half, so later weeks can balance earlier penalties. For
 weeks > w₀ the C1 model (§7, same code) is solved with the new data in three
 lexicographic steps, each with an absolute gap < 1 (all objectives are integer, DECISIONS
-#27):
+#27). Stability comes before the total (DECISIONS #30): a published game is moved to
+protect the worst-off team, not for a small gain in the total.
 
 ```
-step 1: min Z                         s.t. P_i ≤ Z ∀i                          (fairness)
-step 2: min Σ_i P_i   s.t. P_i ≤ Z* ∀i                                          (total)
-step 3: min Σ_{m : w(m) > w₀} (1 − y_{m,d⁰(m)})   s.t. P_i ≤ Z* ∀i, Σ P ≤ ΣP*   (changed games)
+step 1: min Z                                        s.t. P_i ≤ Z ∀i                  (fairness)
+step 2: min C = Σ_{m : w(m) > w₀} (1 − y_{m,d⁰(m)})   s.t. P_i ≤ Z* ∀i  → C*          (changed games)
+step 3: min Σ_i P_i                                  s.t. P_i ≤ Z* ∀i, C ≤ C*         (total)
 ```
 
 A game whose published day is no longer allowed (a European game of one of its teams now
@@ -300,9 +301,10 @@ falls on that date) has no variable y_{m,d⁰(m)}: it is a **forced change** and
 the constant 1.
 
 Variant with a change budget k (for the fairness–stability curve): add
-Σ_m (1 − y_{m,d⁰(m)}) ≤ k as a hard constraint and run steps 1–2; step 3 is run as well so
-that no change beyond the needed ones is reported. The smallest k at which (max, Σ)
-reaches the unlimited result equals the number of changes of step 3 (tested). An
+C ≤ k as a hard constraint, then min Z, then min Σ_i P_i (no change step: within the
+budget, moves may also lower the total). max_i P_i is non-increasing in k; the smallest k
+at which it reaches the unlimited Z* equals C*, and at k = C* the budget model is the
+unlimited step 3, so Σ is equal too (tested). An
 infeasible budget is explained, not hidden: if the forced changes alone exceed k, they
 are listed with the European game that blocks them; otherwise one more model
 (min changes subject to the hard rules only) gives the smallest feasible k.

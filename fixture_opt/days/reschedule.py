@@ -5,18 +5,20 @@ European calendar changes. Pairings never change. Games of the played weeks w(m)
 keep their published day (y fixed through `day_data(fixed=...)`, so their costs stay in
 P_i as constants and later weeks can balance them). For the other games the C1 model of
 `days/ilp.py` is solved with the new data in three lexicographic steps, each with an
-absolute gap < 1 (all objectives are integer, DECISIONS #27):
+absolute gap < 1 (all objectives are integer, DECISIONS #27). Stability comes before the
+total (DECISIONS #30): a published game is moved to protect the worst-off team, not for
+a small gain in the total.
 
-    step 1  min Z                    s.t. P_i(y) ≤ Z ∀i                       → Z*
-    step 2  min Σ_i P_i(y)           s.t. P_i(y) ≤ Z* ∀i                      → ΣP*
-    step 3  min Σ_{w(m) > w₀} (1 − y_{m,d⁰(m)})   s.t. P_i ≤ Z*, Σ_i P_i ≤ ΣP*   (changes)
+    step 1  min Z                                  s.t. P_i(y) ≤ Z ∀i           → Z*
+    step 2  min Σ_{w(m) > w₀} (1 − y_{m,d⁰(m)})    s.t. P_i(y) ≤ Z* ∀i          → changes*
+    step 3  min Σ_i P_i(y)                         s.t. P_i ≤ Z*, changes ≤ changes*
 
 A game whose published day is no longer allowed (a European game of one of its teams now
 falls on that date, or the day has capacity 0) has no variable y_{m,d⁰(m)}: it is a
 forced change and counts as the constant 1.
 
-Budget variant (fairness–stability curve): Σ changes ≤ k as a hard constraint, then the
-same steps (step 3 keeps only the changes that are needed). An infeasible budget is
+Budget variant (fairness–stability curve): Σ changes ≤ k as a hard constraint, then
+min Z, then min Σ_i P_i (no change step). An infeasible budget is
 explained: the forced changes if they alone exceed k, otherwise the smallest feasible
 number of changes (one more solve: min changes subject to the hard rules only).
 
@@ -243,20 +245,20 @@ def reschedule(
         )
     z_star, z_proven = bound_max(model), info.proven_optimal
 
-    step, info = minimise(model, "total", pulp.lpSum(model.penalty.values()), time_limit)
-    steps.append(step)
-    if not info.feasible:
-        return result(
-            schedule=None,
-            feasible=False,
-            reason=no_solution(info),
-            steps=tuple(steps),
-            forced=forced,
-        )
-    total_star = sum(penalty_values(model).values())
-    model.problem += pulp.lpSum(model.penalty.values()) <= total_star, "fix_total"
+    if max_changes is None:  # stability before the total (DECISIONS #30)
+        step, info = minimise(model, "changes", changes, time_limit)
+        steps.append(step)
+        if not info.feasible:
+            return result(
+                schedule=None,
+                feasible=False,
+                reason=no_solution(info),
+                steps=tuple(steps),
+                forced=forced,
+            )
+        model.problem += changes <= round(pulp.value(changes)), "fix_changes"
 
-    step, info = minimise(model, "changes", changes, time_limit)
+    step, info = minimise(model, "total", pulp.lpSum(model.penalty.values()), time_limit)
     steps.append(step)
     if not info.feasible:
         return result(

@@ -65,8 +65,8 @@ def test_hand_case_one_moved_european_game():
     UEFA moves the game to Thu 08-21; week 1 is played (N = 1). Unchanged, A–D on Fri
     08-22 is 1 day after it: φ(3 − 1) = 3 for A. Moving A–D to Sat (2 days) costs φ(1) = 1,
     to Sun 08-24 (3 days) 0; C–A on Sun 08-17 is 4 days before the new date (r_B = 3 → 0)
-    and D's rest Sat 08-16 → Sun 08-24 is 8 days. So step 1 gives Z* = 0, step 2 ΣP* = 0,
-    and step 3 one change: A–D Fri 08-22 → Sun 08-24 (Sun capacity 2, B–C stays on Sat).
+    and D's rest Sat 08-16 → Sun 08-24 is 8 days. So step 1 gives Z* = 0, step 2 (changes)
+    one change: A–D Fri 08-22 → Sun 08-24 (Sun capacity 2, B–C stays on Sat), step 3 Σ = 0.
     With budget k = 0 nothing may move: max = Σ = 3 (A)."""
     old, new = small(D(2025, 8, 14)), small(D(2025, 8, 21))
     assert api.evaluate(old, published()).total == 0
@@ -76,10 +76,11 @@ def test_hand_case_one_moved_european_game():
     assert r.feasible and (r.z_star, r.total, r.changes) == (0, 0, 1)
     assert [(m.game, m.old, m.new) for m in r.moves] == [(AD, D(2025, 8, 22), D(2025, 8, 24))]
     assert api.evaluate(new, r.schedule).total == 0
-    assert [s.name for s in r.steps] == ["max", "total", "changes"]
+    assert [s.name for s in r.steps] == ["max", "changes", "total"]
 
     k0 = api.reschedule(new, published(), 1, max_changes=0, season_published=old)
     assert k0.feasible and (k0.z_star, k0.total, k0.changes) == (3, 3, 0)
+    assert [s.name for s in k0.steps] == ["max", "total"]  # budget: no change step
 
 
 def test_hand_case_budget_too_small_is_explained():
@@ -179,16 +180,22 @@ def test_one_moved_european_game():
 
 
 def test_budget_curve():
-    """max_i P_i is non-increasing in k; the smallest k at which max and Σ reach the
-    unlimited result equals the number of changes of step 3."""
+    """Stability before total (DECISIONS #30): max_i P_i is non-increasing in k, and the
+    smallest k at which it reaches the unlimited Z* equals the number of changes of the
+    unlimited run (its step 2). At that k the budget model solves the same problem as
+    step 3 (min Σ with Z ≤ Z*, changes ≤ changes*), so Σ is equal too; a larger k may
+    lower Σ further (more moves for the total)."""
     free = budget(None)
-    curve = [budget(k) for k in range(free.changes + 2)]
+    curve = [budget(k) for k in range(free.changes + 3)]
     assert all(r.feasible and r.changes <= k for k, r in enumerate(curve))
     maxes = [r.z_star for r in curve]
     assert maxes == sorted(maxes, reverse=True)
-    reached = [k for k, r in enumerate(curve) if (r.z_star, r.total) == (free.z_star, free.total)]
+    reached = [k for k, r in enumerate(curve) if r.z_star == free.z_star]
     assert reached[0] == free.changes
     assert reached == list(range(free.changes, len(curve)))
+    assert curve[free.changes].total == free.total
+    totals = [r.total for r in curve[free.changes :]]
+    assert totals == sorted(totals, reverse=True)
     for r in curve:
         report = api.evaluate(moved_season(), r.schedule)
         assert (r.z_star, r.total) == (report.max, report.total)

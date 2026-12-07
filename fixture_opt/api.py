@@ -231,8 +231,8 @@ def reschedule(
     time_limit: float | None = 60,
 ) -> RescheduleResult:
     """Re-optimise the match days of the weeks after `last_played_week` (1-based count of
-    played weeks) for the new European calendar: min max_i P_i, then Σ_i P_i, then the
-    number of changed games; `max_changes` = change budget k (hard). Pairings never
+    played weeks) for the new European calendar: min max_i P_i, then the number of changed
+    games, then Σ_i P_i (DECISIONS #30); `max_changes` = change budget k (hard). Pairings never
     change. Raises InputError if `published` does not belong to `season_new` or (when
     `season_published` is given) a European game changed inside the played weeks."""
     return _reschedule(
