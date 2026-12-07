@@ -7,7 +7,7 @@ import json
 import pandas as pd
 import pytest
 
-from experiments import e1_manual_vs_method, e2_draw_design
+from experiments import e1_manual_vs_method, e2_draw_design, e3_lexicographic, e4_reference
 
 SCRIPTS = {
     "e1": (
@@ -29,6 +29,14 @@ SCRIPTS = {
             "figures/e2_team_penalties.pdf",
             "figures/e2_round_order.pdf",
         ],
+    ),
+    "e3": (
+        e3_lexicographic,
+        ["tables/e3_main.tex", "tables/e3_paired.tex", "figures/e3_sorted_penalties.pdf"],
+    ),
+    "e4": (
+        e4_reference,
+        ["tables/e4_reference.tex", "figures/e4_draws_vs_r1.pdf"],
     ),
 }
 

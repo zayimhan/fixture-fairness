@@ -96,17 +96,40 @@ optimised.
 
 ## E3 — Fairness objective vs total objective (step 9b)
 
-D2/C1 vs D2/C1-sum on the same draws (1,000 per season): max, total, range,
-Lorenz-style plot of sorted team penalties. Expected story: a small increase in total
-buys a large decrease of the worst team's penalty.
+`experiments/e3_lexicographic.py`. D2/C1 vs D2/C1-sum on the same draws (1,000 per
+season, synth-18 and synth-18-hard), with D2/C0-fair (the strongest greedy) as a
+reference. Output: table (max mean (worst), p95, Σ_i P_i, teams sharing the max (the
+range equals the max: some team always has P_i = 0), teams with P_i > 0,
+Σ P^L), paired table (D2/C1 vs C1-sum and vs C0-fair, on max_i P_i and on Σ_i P_i,
+rule 4) and a sorted-penalty figure on synth-18-hard: mean penalty of the k-th worst-off
+team and the Lorenz-style share of Σ_i P_i carried by the k worst-off teams. Expected
+story: a small increase in total buys a decrease of the worst team's penalty.
+Result (6,000 rows, 4 workers, ≈ 9.5 min): on synth-18-hard D2/C1 has mean max 4.75
+(worst 6) vs C1-sum 6.58 (11) and C0-fair 5.22 (7); Σ_i P_i is 25.23 vs 25.21 (equal in
+98.6 % of draws) and 27.61. Paired D2/C1 − C1-sum: Δ max −1.83 [−1.90, −1.76], Δ Σ
++0.01 [0.01, 0.02]; vs C0-fair Δ Σ −2.38 [−2.48, −2.29]. On synth-18 Δ max −0.65 at
+Δ Σ 0.00. Fairness first is almost free in total; C1-sum piles the penalty onto 1–2
+teams (1.36 teams at the max vs 3.85 for C1).
 
 ## E4 — Price of the draw (step 9b)
 
-R1 on synth-18-hard (long time limit, e.g. 30 min per step, warm start from the best
-D2/C1 draw) vs the distribution of D2/C1 over 1,000 draws, same objective. Report
-incumbent, best bound, gap per step, and where the draws fall relative to the bound.
-R1 keeps the template's break structure (DECISIONS #31), so it is a true bound for every
-draw; no break-cut ablation.
+`experiments/e4_reference.py`. Per season, 1,000 D2/C1 draws, then R1 warm-started from
+the best draw (min max_i P_i, then min Σ_i P_i), `--r1-limit` seconds per lexicographic
+step (default 1,800 = 30 min; R1 runs in the main process after the draws; the script
+prints the expected wall time, ≈ 1 h). Seasons: synth-18-hard (R1 not expected to be
+proven; its bound is what counts) and the 8-team hard variant of step 8 (4 European
+teams, one game per match day, 2 qualifier midweeks), where R1 is proven optimal.
+Report: R1 incumbent, best bound and gap per step; the share of draws whose max_i P_i is
+at the proven lower bound ⌈bound⌉, one above, two or more above; the mean Σ_i P_i of the
+draws that reach R1's max_i P_i vs R1's total. R1 keeps the template's break structure
+(DECISIONS #31), so its bound holds for every draw; no break-cut ablation.
+Result (8 workers, R1 1,800 s per step, ≈ 60 min): synth-8-hard R1 proven (1, 1) in
+< 1 s per step, equal to the best draw; 64.9 % of the draws reach max 1, 30.4 % max 2,
+4.7 % max 3. synth-18-hard: step 1 time limit, incumbent 4 = warm start (draw 452,
+(4, 19)), bound 3 (gap 0.25); step 2 incumbent 19, bound 12. No draw reaches 3; 25.3 %
+reach 4 (= R1's incumbent, mean Σ 22.8 at max 4), 74.7 % are at 5 or 6. The price of the
+draw on max_i P_i is therefore at most 1 point, and the best of 1,000 draws is as good
+as anything R1 found in 1 h.
 
 ## E5 — Reschedule: fairness vs stability (step 9c)
 

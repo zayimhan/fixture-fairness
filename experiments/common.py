@@ -388,13 +388,20 @@ def run_experiment(
     run_task: Callable[[Task], list[dict]],
     report: Callable[[pd.DataFrame, Path], list[Path]],
     description: str = "",
+    add_args: Callable[[argparse.ArgumentParser], None] | None = None,
+    followup: Callable[[pd.DataFrame, argparse.Namespace], Iterable[dict]] | None = None,
 ) -> dict[str, Any]:
+    """`add_args` adds experiment options; `followup(raw, args)` runs after the draw tasks
+    (e.g. a long reference solve that needs their results) and yields more raw rows, each
+    written as soon as it is yielded."""
     ap = argparse.ArgumentParser(prog=f"python -m experiments.{name}", description=description)
     ap.add_argument("--quick", action="store_true", help="a few draws, < 1 min")
     ap.add_argument("--workers", type=int, default=1, help="processes (one CBC each)")
     ap.add_argument("--out", type=Path, default=None, help="results dir (default results/<exp>)")
     ap.add_argument("--paper", type=Path, default=ROOT / "paper", help="tables/ and figures/")
     ap.add_argument("--report-only", action="store_true", help="only tables/figures from raw.csv")
+    if add_args is not None:
+        add_args(ap)
     a = ap.parse_args(argv)
     out = a.out or ROOT / "results" / (name + ("-quick" if a.quick else ""))
     out.mkdir(parents=True, exist_ok=True)
@@ -416,6 +423,11 @@ def run_experiment(
             flush=True,
         )
         new_rows = _run(tasks, run_task, raw_path, fields, a.workers)
+        if followup is not None:
+            for row in followup(read_raw(raw_path), a):
+                with open(raw_path, "a", newline="", encoding="utf-8") as f:
+                    writer = csv.DictWriter(f, fieldnames=list(fields), extrasaction="ignore")
+                    new_rows += _write(writer, f, [row])
 
     raw = read_raw(raw_path)
     outputs = report(raw, a.paper) if not raw.empty else []

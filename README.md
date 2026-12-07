@@ -88,6 +88,8 @@ python -m experiments.e1_manual_vs_method --quick            # < 1 min, into res
 python -m experiments.e1_manual_vs_method --workers 4        # full run (1,000 draws per season)
 python -m experiments.e2_draw_design --workers 4
 python -m experiments.e2_draw_design --report-only           # tables/figures from raw.csv
+python -m experiments.e3_lexicographic --workers 4
+python -m experiments.e4_reference --workers 4 --r1-limit 1800 # R1: about 1 h
 ```
 
 From Python, use `fixture_opt.api` (`plan`, `design_draw`, `run_draw`, `assign_days`,
