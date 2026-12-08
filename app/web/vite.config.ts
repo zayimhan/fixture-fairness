@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -12,4 +13,6 @@ export default defineConfig({
     proxy: { "/api": "http://127.0.0.1:8000" },
   },
   build: { outDir: "dist", emptyOutDir: true },
+  // unit tests of the data transforms (`npm test`); e2e/ belongs to Playwright
+  test: { include: ["src/**/*.test.ts"], environment: "node" },
 });

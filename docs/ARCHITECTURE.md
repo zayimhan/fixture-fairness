@@ -52,8 +52,8 @@ fixture-fairness/
                                # errors.py (InputError / bad request -> 422 + issues),
                                # routers/ season, plan, reschedule (+ reveal), real;
                                # openapi.py writes web/openapi.json; __main__ runs it
-    web/                       # Vite + React + TypeScript client; openapi.json and the
-                               # generated types src/api/schema.d.ts (npm run gen:types)
+    web/                       # Vite + React + TypeScript client (section 3, "Web client");
+                               # openapi.json and the generated types src/api/schema.d.ts
   docs/
 ```
 
@@ -180,6 +180,29 @@ endpoints, so solves run in FastAPI's worker thread pool; `time_limit` ≤ 120 s
 The OpenAPI schema is written to `app/web/openapi.json` (`python -m app.server.openapi`;
 a test fails if it is stale) and turned into TypeScript types (`npm run gen:types`;
 `npm run check:types` fails if they are stale).
+
+### Web client (`app/web`, steps 11b–11c)
+
+Vite + React 19 + TypeScript (strict, `noUncheckedIndexedAccess`,
+`exactOptionalPropertyTypes`), TanStack Query, react-router, Radix primitives (tabs,
+toggle group) styled in `styles.css`; no UI kit, no chart library (hand-written SVG).
+Design: `docs/DESIGN.md`.
+
+| Folder / file | Holds |
+| --- | --- |
+| `src/api/` | `schema.d.ts` (generated), `types.ts` (names + `SeasonDict`), `client.ts` (fetch, `ApiError` with the 422 issues), `hooks.ts` (one TanStack Query hook per endpoint; the query key is the whole request, results never go stale, solver calls survive leaving a screen) |
+| `src/state/store.tsx` | shared state: the loaded season (+ real fixture, kept in localStorage), plan controls, last calendar / real requests |
+| `src/season/` | `edit.ts` (normalise a season dict, rename/remove a team with its references, issues ↔ field paths, date helpers), `SeasonScreen.tsx` (editor of every field) |
+| `src/plan/` | `transform.ts` (season + games + report → map rows, week games, moved games), `layout.ts` (map geometry), `explain.ts` (penalty terms → Turkish sentences), `SeasonMap.tsx` (the SVG map), `MapPanel.tsx` (map + legend + explanation + week games), `PlanScreen.tsx` |
+| `src/calendar/` | `CalendarScreen.tsx` (UEFA reveal, move one European game), `Outcome.tsx` (do nothing vs reschedule, moved games), `BudgetChart.tsx` |
+| `src/real/` | `RealScreen.tsx` (real fixture vs same pairings vs draws), `DrawStrip.tsx`, `stats.ts` |
+| `src/strings.ts` | every Turkish UI string and date format (DECISIONS #37) |
+| `src/**/*.test.ts` | Vitest unit tests of the pure transforms (on the real 2025-26 plan, `src/data/plan-2025-26-d2-5.json`, written by `python -m app.server.snapshot`) |
+| `e2e/` | Playwright: `smoke.spec.ts` (four screens against the real API), `screens-11c.spec.ts` (screenshots) |
+
+Routes: `/sezon`, `/plan`, `/takvim`, `/gercek` (the server returns `index.html` for
+them). The client never computes a penalty: every number on screen comes from an API
+response, so it agrees with `fixture_opt.fairness`.
 
 ## 4. Main data types (`domain.py`)
 

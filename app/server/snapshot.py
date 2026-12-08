@@ -1,6 +1,7 @@
-"""Write the API response of one plan as JSON for the web client's static screens and
-tests (step 11b): `python -m app.server.snapshot` → app/web/src/data/plan-2025-26-d2-5.json
-(2025-26, D2 draw 5 with C1 days, the live-demo draw)."""
+"""Write the API response of one plan as JSON for the web client's unit tests (step 11b
+used it for the static Plan screen): `python -m app.server.snapshot` →
+app/web/src/data/plan-2025-26-d2-5.json (2025-26, D2 draw 5 with C1 days, the live-demo
+draw)."""
 
 from __future__ import annotations
 

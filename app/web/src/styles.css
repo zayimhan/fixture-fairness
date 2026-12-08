@@ -385,6 +385,485 @@ ol.explain-list li + li {
   color: var(--graphite);
 }
 
+/* ---- moved games (calendar change) ---- */
+.mark.moved {
+  stroke: var(--moved);
+  stroke-width: 2;
+}
+.ghost {
+  fill: none;
+  stroke: var(--moved);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+/* ---- shared: buttons, notes, status, issues ---- */
+button.plain {
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+button.plain:disabled {
+  color: var(--graphite);
+  text-decoration: none;
+  cursor: default;
+}
+.controls button.secondary,
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.controls button:disabled {
+  background: var(--graphite);
+  cursor: default;
+}
+.controls button[aria-disabled="true"] {
+  color: var(--graphite);
+  border-color: var(--graphite);
+}
+.controls label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.controls label.file-button {
+  flex-direction: row;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink);
+}
+.file-button:focus-within,
+.visually-hidden:focus-visible + .file-button {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.status {
+  margin-top: 16px;
+  color: var(--graphite);
+}
+.intro {
+  max-width: 110ch;
+  margin-top: 6px;
+  color: var(--graphite);
+}
+.note {
+  margin-top: 16px;
+  padding: 10px 0 10px 14px;
+  border-left: 3px solid var(--graphite);
+}
+.note.error {
+  border-left-color: var(--f3);
+}
+.note p + p,
+.note p + ul {
+  margin-top: 4px;
+}
+.issues {
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+.issues li {
+  padding-left: 10px;
+  border-left: 3px solid var(--f2);
+}
+.issues li.error {
+  border-left-color: var(--f3);
+}
+.issues li + li {
+  margin-top: 2px;
+}
+.issues strong {
+  font-weight: 600;
+}
+.issue-path,
+.issue-hint {
+  color: var(--graphite);
+}
+.stale,
+.map-section.stale .map-scroll {
+  opacity: 0.45;
+}
+.plain-list {
+  padding: 0;
+  list-style: none;
+}
+.plain-list li + li {
+  margin-top: 2px;
+}
+
+/* ---- section rows: title on the left, content on the right (like .explain) ---- */
+.outcome,
+.week-games,
+.season-part {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  column-gap: 24px;
+}
+.part-head .hint {
+  margin-top: 4px;
+}
+.part-body > * + * {
+  margin-top: 8px;
+}
+
+/* ---- week games ---- */
+.week-nav {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+}
+.week-label {
+  font-weight: 600;
+}
+.week-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 40px;
+  margin-top: 8px;
+}
+.week-day h3 {
+  margin: 0 0 2px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--graphite);
+}
+.week-day ul {
+  padding: 0;
+  list-style: none;
+}
+.week-pen {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--graphite);
+}
+
+/* ---- tabs and segmented toggles (Radix, styled here) ---- */
+.tabs {
+  display: flex;
+  gap: 28px;
+  margin-top: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.tab {
+  padding: 8px 0 7px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--graphite);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.tab[data-state="active"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--ink);
+}
+.tab-panel > .controls {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.view-switch {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--graphite);
+}
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+}
+.segmented button {
+  height: 30px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: #fff;
+  border: 0;
+  cursor: pointer;
+}
+.segmented button + button {
+  border-left: 1px solid var(--ink);
+}
+.segmented button[data-state="on"] {
+  color: var(--paper);
+  background: var(--ink);
+  font-weight: 600;
+}
+.wide-select {
+  max-width: 420px;
+}
+
+/* ---- comparison tables ---- */
+.compare {
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.compare th,
+.compare td {
+  padding: 5px 0 5px 28px;
+  text-align: right;
+  border-bottom: 1px solid var(--rule);
+}
+.compare th:first-child,
+.compare td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.compare thead th {
+  font-weight: 600;
+  vertical-align: bottom;
+}
+.compare thead .sub {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--graphite);
+}
+.compare tbody th {
+  font-weight: 500;
+}
+.compare .key-col {
+  font-weight: 600;
+}
+.compare td.hint {
+  text-align: left;
+}
+.europe-moved {
+  margin-top: 8px;
+}
+.europe-moved summary {
+  cursor: pointer;
+  color: var(--graphite);
+}
+
+/* ---- charts ---- */
+.chart {
+  display: block;
+  overflow: visible;
+}
+.chart .grid {
+  stroke: var(--rule);
+}
+.chart .axis {
+  font-size: 12px;
+  fill: var(--graphite);
+}
+.chart .label {
+  font-size: 13px;
+  font-weight: 500;
+  fill: var(--ink);
+}
+.chart .val {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.chart .line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.chart .dot {
+  fill: var(--ink);
+}
+.chart .ref {
+  stroke: var(--f3);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.chart .real-line {
+  stroke: var(--f3);
+  stroke-width: 2;
+}
+figure {
+  margin: 8px 0 0;
+}
+.strip figcaption {
+  font-size: 14px;
+}
+.strip figcaption span {
+  color: var(--graphite);
+}
+
+/* ---- season editor ---- */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 12px 28px;
+}
+.tools-note {
+  flex-basis: 100%;
+  text-align: right;
+  color: var(--f3-line);
+}
+.source {
+  color: var(--graphite);
+}
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+}
+.fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--graphite);
+}
+.season-screen input[type="text"],
+.season-screen input[type="number"],
+.season-screen input[type="date"],
+.season-screen select {
+  height: 30px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #a9b0aa;
+  border-radius: 2px;
+}
+.season-screen input[type="text"] {
+  width: 200px;
+}
+.season-screen input.wide {
+  width: 380px;
+}
+.season-screen input.num-input {
+  width: 72px;
+}
+.season-screen [aria-invalid="true"] {
+  border-color: var(--f3);
+  box-shadow: inset 0 0 0 1px var(--f3);
+}
+.edit-table {
+  border-collapse: collapse;
+}
+.edit-table th {
+  padding: 0 12px 4px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--graphite);
+  text-align: left;
+}
+.edit-table td {
+  padding: 2px 12px 2px 0;
+  vertical-align: middle;
+}
+.edit-table .idx,
+.week-list .idx {
+  width: 28px;
+  color: var(--graphite);
+  text-align: right;
+}
+.edit-table tr.has-issues td {
+  padding-top: 6px;
+}
+.edit-table .issue-row td {
+  padding: 0 0 8px 40px;
+}
+.weekday {
+  margin-left: 6px;
+  font-size: 13px;
+  color: var(--graphite);
+}
+.week-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 4px 24px;
+  padding: 0;
+  list-style: none;
+}
+.week-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.week-list .weekday {
+  width: 70px;
+  margin: 0;
+}
+.week-list .issues {
+  flex-basis: 100%;
+}
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.group + .group {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--rule);
+}
+.checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 2px 16px;
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+}
+.checks label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.remove {
+  font-size: 14px;
+  color: var(--graphite) !important;
+}
+.add {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
 @media (max-width: 1100px) {
   :root {
     --pad: 20px;
@@ -392,7 +871,10 @@ ol.explain-list li + li {
   .app-head {
     gap: 24px;
   }
-  .explain {
+  .explain,
+  .outcome,
+  .week-games,
+  .season-part {
     grid-template-columns: 1fr;
   }
 }

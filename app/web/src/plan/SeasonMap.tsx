@@ -1,13 +1,16 @@
 // The season map (docs/DESIGN.md): rows = teams, columns = weeks; inside a week the
 // game's match day; European games in the midweek gutters; penalty points as digits on
 // the fatigue scale; the team table continues every row on the right. Hand-written SVG.
-import { useMemo, useRef, useState } from "react";
+// After a reschedule the moved games travel from their old match day to the new one
+// (the only motion of the interface, off under prefers-reduced-motion) and keep a dashed
+// outline at the old day.
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { tr } from "../strings";
 import { shortReason } from "./explain";
 import { layoutMap } from "./layout";
 import type { Cell, EuropeMark, MapModel } from "./transform";
-import { fatigueStep } from "./transform";
+import { fatigueStep, weekBefore } from "./transform";
 
 interface Props {
   model: MapModel;
@@ -17,13 +20,14 @@ interface Props {
   selectedTeam: string | undefined;
   onGame: (key: string) => void;
   onTeam: (team: string) => void;
+  moved?: Map<string, number> | undefined; // game key → old match-day index
 }
 
 type Hover =
-  | { kind: "game"; cell: Cell; team: string; x: number; y: number }
+  | { kind: "game"; cell: Cell; team: string; x: number; y: number; oldDay?: string | undefined }
   | { kind: "europe"; e: EuropeMark; x: number; y: number };
 
-export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGame, onTeam }: Props) {
+export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGame, onTeam, moved }: Props) {
   const L = useMemo(
     () => layoutMap(width, model.weeks, model.days.length, model.rows.length, rowH),
     [width, model, rowH],
@@ -31,6 +35,32 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
   const [hover, setHover] = useState<Hover | null>(null);
   const [focus, setFocus] = useState({ r: 0, w: 0 });
   const refs = useRef(new Map<string, SVGGElement>());
+  const marks = useRef(new Map<string, SVGGElement>());
+
+  // moved games travel from the old match day to the new one, once per new result
+  useLayoutEffect(() => {
+    if (!moved || moved.size === 0) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const anims: Animation[] = [];
+    model.rows.forEach((row, r) =>
+      row.cells.forEach((c, w) => {
+        const old = c ? moved.get(c.key) : undefined;
+        const el = marks.current.get(`${r}:${w}`);
+        if (!c || c.dayIndex < 0 || old === undefined || old < 0 || !el || typeof el.animate !== "function") return;
+        const dx = (old - c.dayIndex) * L.slotW;
+        anims.push(
+          el.animate([{ transform: `translateX(${dx}px)` }, { transform: "translateX(0)" }], {
+            duration: 900,
+            delay: 250 + r * 25,
+            easing: "cubic-bezier(0.2, 0, 0, 1)",
+            fill: "backwards",
+          }),
+        );
+      }),
+    );
+    return () => anims.forEach((a) => a.cancel());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- replay only for a new result
+  }, [moved]);
 
   const move = (e: KeyboardEvent, r: number, w: number) => {
     const step: Record<string, [number, number]> = {
@@ -148,8 +178,12 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
         );
     });
 
-    // European games in the gutters (several in one gutter are stacked)
+    // European games in the gutters (several in one gutter are stacked); an off-week
+    // (postponed) league game of the row takes the middle of its gutter first
     const perGutter = new Map<number, number>();
+    row.cells.forEach((c) => {
+      if (c && c.dayIndex < 0) perGutter.set(weekBefore(model.weeks, c.date), 1);
+    });
     row.europe.forEach((e) => {
       const k = perGutter.get(e.after) ?? 0;
       perGutter.set(e.after, k + 1);
@@ -169,12 +203,16 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
 
     // games
     row.cells.forEach((c, w) => {
-      if (!c || c.dayIndex < 0) return;
-      const x = L.slotX(w, c.dayIndex) + 1;
-      const mw = Math.max(6, L.slotW - 2);
+      if (!c) return;
+      // an off-week game is drawn on its real date, narrow, in the gutter it falls in
+      const off = c.dayIndex < 0;
+      const mw = off ? 8 : Math.max(6, L.slotW - 2);
+      const x = off ? L.gutterX(weekBefore(model.weeks, c.date)) - mw / 2 : L.slotX(w, c.dayIndex) + 1;
       const step = fatigueStep(c.points);
       const isSel = c.key === selectedGame;
       const focused = focus.r === r && focus.w === w;
+      const old = moved?.get(c.key);
+      const isMoved = old !== undefined;
       out.push(
         <g
           key={`g${r}:${w}`}
@@ -186,14 +224,11 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
           role="button"
           tabIndex={focused ? 0 : -1}
           aria-pressed={isSel}
-          aria-label={tr.map.gameLabel(
-            row.team,
-            c.week,
-            c.opponent,
-            tr.venue[c.venue],
-            tr.date.long(c.date),
-            c.points,
-          )}
+          aria-label={
+            tr.map.gameLabel(row.team, c.week, c.opponent, tr.venue[c.venue], tr.date.long(c.date), c.points) +
+            (isMoved ? tr.map.movedSuffix : "") +
+            (off ? tr.map.offWeekSuffix : "")
+          }
           onClick={() => {
             setFocus({ r, w });
             onGame(c.key);
@@ -203,17 +238,48 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
             move(e, r, w);
           }}
           onFocus={() => setFocus({ r, w })}
-          onMouseEnter={() => setHover({ kind: "game", cell: c, team: row.team, x: x + mw / 2, y })}
+          onMouseEnter={() =>
+            setHover({
+              kind: "game",
+              cell: c,
+              team: row.team,
+              x: x + mw / 2,
+              y,
+              oldDay: isMoved && old >= 0 ? model.days[old] : undefined,
+            })
+          }
           onMouseLeave={() => setHover(null)}
         >
+          {isMoved && !off && old >= 0 && old !== c.dayIndex && (
+            <rect
+              x={L.slotX(w, old) + 1.5}
+              y={y + 4.5}
+              width={mw - 1}
+              height={markH - 1}
+              className="ghost"
+            />
+          )}
           <rect x={x - 2} y={y + 2} width={mw + 4} height={rowH - 4} className="focus" />
           {isSel && <rect x={x - 2} y={y + 2} width={mw + 4} height={rowH - 4} className="sel" />}
-          <rect x={x} y={y + 4} width={mw} height={markH} className={`mark f${step}`} />
-          {c.points > 0 && (
-            <text x={x + mw / 2} y={cy} dy="0.36em" textAnchor="middle" className={`digit f${step}`}>
-              {c.points}
-            </text>
-          )}
+          <g
+            ref={(el) => {
+              if (el) marks.current.set(`${r}:${w}`, el);
+              else marks.current.delete(`${r}:${w}`);
+            }}
+          >
+            <rect
+              x={x}
+              y={y + 4}
+              width={mw}
+              height={markH}
+              className={`mark f${step}${isMoved ? " moved" : ""}`}
+            />
+            {c.points > 0 && (
+              <text x={x + mw / 2} y={cy} dy="0.36em" textAnchor="middle" className={`digit f${step}`}>
+                {c.points}
+              </text>
+            )}
+          </g>
         </g>,
       );
     });
@@ -240,6 +306,7 @@ function Tooltip({ hover, width }: { hover: Hover; width: number }) {
         c.points ? `${tr.explain.points(c.points)}, ${shortReason(c.items)}` : tr.explain.noPenaltyShort
       }`,
     ];
+    if (hover.oldDay) lines.push(tr.map.movedFrom(tr.date.dayName(hover.oldDay)));
   } else {
     const e = hover.e;
     lines = [`${tr.date.long(e.date)} · ${e.competition}`, `${e.team} – ${e.opponent} (${tr.venue[e.venue]})`];

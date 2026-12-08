@@ -40,16 +40,37 @@ The slow tests (thousands of draws, LP bounds) run with `python -m pytest -q -m 
 The server is part of `requirements.txt`. The web client needs Node.js LTS (22 or newer,
 https://nodejs.org); its dependencies are pinned in `app/web/package-lock.json`.
 
+Build the client once, then one command serves everything:
+
 ```bash
-python -m app.server                 # API at http://127.0.0.1:8000/api, docs at /docs;
-                                     # serves the built client at / and opens the browser
-python -m app.server.openapi         # after changing app/server/models.py: OpenAPI file
-cd app/web && npm ci && npm run gen:types   # ... and the TypeScript types
-cd app/web && npm run check:types           # fails if the types are stale
+cd app/web && npm ci && npm run build   # writes app/web/dist (once, and after changes)
+python -m app.server                    # from the repository root: the app at
+                                        # http://127.0.0.1:8000/ (opens the browser),
+                                        # API at /api, API docs at /docs
 ```
 
-Step 11a has the API only; the screens, the dev mode (Vite proxy) and the build command
-follow in 11b–11c.
+Development (two terminals; the client reloads on save and Vite forwards `/api` to the
+server):
+
+```bash
+python -m app.server --no-browser       # terminal 1, repository root: API on :8000
+cd app/web && npm run dev               # terminal 2: client on http://127.0.0.1:5173
+```
+
+Checks of the client (in `app/web`):
+
+```bash
+npm run typecheck      # TypeScript, strict
+npm run lint           # ESLint
+npm test               # unit tests of the data transforms (Vitest)
+npm run check:types    # fails if src/api/schema.d.ts is stale
+npm run e2e            # Playwright smoke test of the four screens (starts both servers;
+                       # first time: npx playwright install chromium)
+npm run screenshots    # docs/design/11c/*.png
+```
+
+After changing `app/server/models.py`: `python -m app.server.openapi` (OpenAPI file),
+then `npm run gen:types` in `app/web` (TypeScript types).
 
 ## Run
 

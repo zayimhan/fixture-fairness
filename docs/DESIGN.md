@@ -136,6 +136,46 @@ column sticky; the explanation drops under it.
 - Keyboard: one game is in the tab order (roving tabindex); arrow keys move between
   weeks and teams; the focus ring is a 2 px Ink outline, always visible.
 
+## 5b. The other screens (step 11c)
+
+All screens share the Plan screen's grammar: title row with the controls on the right,
+then sections separated by one hairline rule, each a row with its title in a 160 px
+column and the content on the right (like the explanation panel). No cards anywhere.
+
+- **Sezon:** every field of the season file as plain inputs in tables (one row per
+  team, European game, closed day, …); "Sil" and "… ekle" are text buttons. The server's
+  issues sit directly under the row they belong to (matched by path, e.g.
+  `teams[0].stadium`), with a 3 px left bar and the words "Hata:" / "Uyarı:"; the field
+  itself gets `aria-invalid` and a crimson border. A status sentence under the title
+  ("Sezon geçerli." / "1 hata: plan çalışmaz.") replaces any badge.
+- **Takvim değişikliği:** Radix tabs styled like the header navigation (2 px Ink
+  underline). The outcome is a comparison **table** (published plan / do nothing /
+  reschedule × worst team, total, teams, changed games), the reschedule column in weight
+  600, not three tiles. A segmented toggle (Radix toggle group, 1 px Ink outline, the
+  chosen item filled Ink) switches the map between the rescheduled and the do-nothing
+  schedule.
+- **Moved games** (the one motion): a moved game's mark gets a 2 px Moved outline and a
+  dashed Moved outline stays at its old match day; after a new result every moved mark
+  travels from the old day to the new one (900 ms, `cubic-bezier(0.2, 0, 0, 1)`, rows
+  25 ms apart). Under `prefers-reduced-motion: reduce` nothing moves; outline, ghost
+  and the list "Taşınan maçlar" carry the same information.
+- **Change-budget curve:** a step line in Ink (k on x, worst team's penalty on y), the
+  value above each point, the do-nothing level as a dashed crimson reference line
+  labelled at its end; a visually hidden table gives the same numbers to screen readers.
+- **Gerçek fikstür:** the five schedules in one table; the D2 draws as two strip plots
+  (one Ink dot per draw, equal values stacked) with the real fixture's value as a
+  labelled crimson line; the same segmented toggle picks the schedule shown in the map.
+- **Off-week (postponed) games** are drawn on their real date: a narrow mark in the
+  midweek gutter they fall in (European diamonds of the same gutter stack around it),
+  with its points; the legend explains it only when the map has one.
+- **Waiting:** a plain status sentence ("Kura çekiliyor, maç günleri hesaplanıyor…");
+  while a new plan is computed the old map stays, dimmed to 45 %. No spinners, no
+  skeletons: they would be motion outside the map.
+
+Added to the review (§6) for these screens: summary tiles for the reveal and the real
+season → tables; coloured method pills → plain row labels; a spinner → the status
+sentence; a legend box for the draws → direct labels on the lines.
+
 ## 6. Review of the first draft against the "avoid" list
 
 The first draft (my sketch before this document) had seven things the brief rules out

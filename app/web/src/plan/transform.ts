@@ -1,5 +1,16 @@
-// PlanOut (API) → the season map's rows. Pure functions, unit-tested in 11c.
-import type { GameOut, PenaltyItem, PlanOut, SeasonDict } from "../api/types";
+// A schedule from the API (season + games + report) → the season map's rows. Pure
+// functions, unit-tested (transform.test.ts).
+import type { GameOut, MoveOut, PenaltyItem, ReportOut } from "../api/types";
+import { weekdayOf } from "../season/edit";
+
+/** What the map needs of a season (a subset of SeasonDict, so the raw dicts of the
+ * server's answers fit without conversion). */
+export interface MapSeason {
+  teams: { name: string }[];
+  match_days: { day: string }[];
+  weeks: string[];
+  europe: { team: string; date: string; venue: "home" | "away"; competition?: string; opponent?: string }[];
+}
 
 export interface WeekInfo {
   index: number; // 0-based
@@ -57,7 +68,7 @@ export function gameKey(g: { week: number; home: string; away: string }): string
   return `${g.week}|${g.home}|${g.away}`;
 }
 
-export function buildWeeks(season: SeasonDict): WeekInfo[] {
+export function buildWeeks(season: MapSeason): WeekInfo[] {
   return season.weeks.map((firstDay, index) => ({
     index,
     number: index + 1,
@@ -74,15 +85,20 @@ export function weekBefore(weeks: WeekInfo[], date: string): number {
   return after;
 }
 
-export function buildMap(plan: PlanOut): MapModel {
-  const season = plan.season as unknown as SeasonDict;
+/** The map of one schedule: `games` played under `season`'s calendar, scored by `report`. */
+export function buildMap(season: MapSeason, games: readonly GameOut[], report: ReportOut | null | undefined): MapModel {
   const days = season.match_days.map((m) => m.day);
   const weeks = buildWeeks(season);
-  const report = plan.report;
-  const games: GameOut[] = plan.games ?? [];
   const items = report?.items ?? [];
 
-  const europe: EuropeMark[] = season.europe.map((e) => ({ ...e, after: weekBefore(weeks, e.date) }));
+  const europe: EuropeMark[] = season.europe.map((e) => ({
+    team: e.team,
+    date: e.date,
+    venue: e.venue,
+    competition: e.competition ?? "",
+    opponent: e.opponent ?? "",
+    after: weekBefore(weeks, e.date),
+  }));
   const rows: TeamRow[] = season.teams.map((t) => {
     const total = report?.teams.find((x) => x.team === t.name);
     return {
@@ -146,4 +162,44 @@ export function cellsOfGame(model: MapModel, key: string): Cell[] {
 /** Fatigue step of a mark: 0 (none), 1, 2, 3, 4 (4 or more points). */
 export function fatigueStep(points: number): 0 | 1 | 2 | 3 | 4 {
   return points <= 0 ? 0 : points >= 4 ? 4 : (points as 1 | 2 | 3);
+}
+
+/** Moved games of a reschedule: game key → match-day index it had before. */
+export function movedFrom(model: MapModel, moves: readonly MoveOut[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const m of moves) out.set(gameKey(m), model.days.indexOf(weekdayOf(m.old_date)));
+  return out;
+}
+
+export interface WeekGame {
+  key: string;
+  date: string;
+  dayIndex: number;
+  home: string;
+  away: string;
+  homePoints: number;
+  awayPoints: number;
+}
+
+/** The games of week `week` (1-based) in date order, with both teams' penalty points. */
+export function gamesOfWeek(model: MapModel, week: number): WeekGame[] {
+  const out = new Map<string, WeekGame>();
+  for (const row of model.rows) {
+    const c = row.cells[week - 1];
+    if (!c) continue;
+    const g = out.get(c.key) ?? {
+      key: c.key,
+      date: c.date,
+      dayIndex: c.dayIndex,
+      home: c.home,
+      away: c.away,
+      homePoints: 0,
+      awayPoints: 0,
+    };
+    if (c.venue === "home") g.homePoints = c.points;
+    else g.awayPoints = c.points;
+    out.set(c.key, g);
+  }
+  const collator = new Intl.Collator("tr");
+  return [...out.values()].sort((a, b) => a.date.localeCompare(b.date) || collator.compare(a.home, b.home));
 }

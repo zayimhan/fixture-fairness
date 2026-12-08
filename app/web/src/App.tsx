@@ -1,39 +1,81 @@
-// App shell: header with the four sections. Step 11b shows the static Plan screen with
-// real data (2025-26, D2 draw 5); routing and the API arrive in 11c.
-import type { PlanOut } from "./api/types";
-import planJson from "./data/plan-2025-26-d2-5.json";
+// App shell: query client, shared state, router, header with the four sections.
+import { QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router";
+import { makeQueryClient } from "./api/hooks";
+import { CalendarScreen } from "./calendar/CalendarScreen";
 import { PlanScreen } from "./plan/PlanScreen";
+import { RealScreen } from "./real/RealScreen";
+import { SeasonScreen } from "./season/SeasonScreen";
+import { DEFAULT_EXAMPLE, StoreProvider, useStore } from "./state/store";
 import { tr } from "./strings";
 
-const plan = planJson as unknown as PlanOut;
-
-const SECTIONS = [
-  { key: "season", label: tr.nav.season },
-  { key: "plan", label: tr.nav.plan },
-  { key: "calendar", label: tr.nav.calendar },
-  { key: "real", label: tr.nav.real },
+export const SECTIONS = [
+  { path: "/sezon", label: tr.nav.season },
+  { path: "/plan", label: tr.nav.plan },
+  { path: "/takvim", label: tr.nav.calendar },
+  { path: "/gercek", label: tr.nav.real },
 ] as const;
 
 export function App() {
-  const season = plan.season as { name?: string };
+  const [client] = useState(makeQueryClient);
   return (
-    <>
-      <header className="app-head">
-        <span className="brand">{tr.appName}</span>
-        <nav aria-label={tr.nav.label}>
-          <ul>
-            {SECTIONS.map((s) => (
-              <li key={s.key}>
-                <a href={`#${s.key}`} aria-current={s.key === "plan" ? "page" : undefined}>
-                  {s.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <span className="head-season">{season.name}</span>
-      </header>
-      <PlanScreen plan={plan} />
-    </>
+    <QueryClientProvider client={client}>
+      <StoreProvider>
+        <BrowserRouter>
+          <Header />
+          <Body />
+        </BrowserRouter>
+      </StoreProvider>
+    </QueryClientProvider>
+  );
+}
+
+function Header() {
+  const { loaded } = useStore();
+  return (
+    <header className="app-head">
+      <span className="brand">{tr.appName}</span>
+      <nav aria-label={tr.nav.label}>
+        <ul>
+          {SECTIONS.map((s) => (
+            <li key={s.path}>
+              <NavLink to={s.path}>{s.label}</NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <span className="head-season">{loaded?.season.name}</span>
+    </header>
+  );
+}
+
+function Body() {
+  const { loaded, loadError, loadExample } = useStore();
+  if (!loaded)
+    return (
+      <main className="screen">
+        {loadError ? (
+          <div className="note error" role="alert">
+            <p>{tr.app.offline}</p>
+            <button type="button" className="plain" onClick={() => void loadExample(DEFAULT_EXAMPLE)}>
+              {tr.app.retry}
+            </button>
+          </div>
+        ) : (
+          <p className="status" role="status">
+            {tr.app.loading}
+          </p>
+        )}
+      </main>
+    );
+  return (
+    <Routes>
+      <Route path="/sezon" element={<SeasonScreen />} />
+      <Route path="/plan" element={<PlanScreen />} />
+      <Route path="/takvim" element={<CalendarScreen />} />
+      <Route path="/gercek" element={<RealScreen />} />
+      <Route path="*" element={<Navigate to="/plan" replace />} />
+    </Routes>
   );
 }
