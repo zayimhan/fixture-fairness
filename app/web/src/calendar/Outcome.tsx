@@ -7,7 +7,7 @@ import type { BudgetPoint, GameOut, ReportOut, RescheduleOut } from "../api/type
 import { MapPanel } from "../plan/MapPanel";
 import { buildMap, movedFrom } from "../plan/transform";
 import { normaliseSeason } from "../season/edit";
-import { tr } from "../strings";
+import { ui } from "../strings";
 import { BudgetChart } from "./BudgetChart";
 
 interface Props {
@@ -20,7 +20,7 @@ interface Props {
 }
 
 export function Outcome({ result, planned, publishedGames, budget, europe, mode }: Props) {
-  const sub = mode === "reveal" ? tr.calendar.subReveal : tr.calendar.subMove;
+  const sub = mode === "reveal" ? ui.calendar.subReveal : ui.calendar.subMove;
   const [view, setView] = useState<"new" | "nothing">("new");
   const season = useMemo(() => normaliseSeason(result.season_new), [result.season_new]);
   const shownView = result.feasible ? view : "nothing";
@@ -37,28 +37,28 @@ export function Outcome({ result, planned, publishedGames, budget, europe, mode 
   );
 
   const cols: { title: string; sub: string; r: ReportOut | null | undefined; changes: number | null }[] = [
-    { title: tr.calendar.colPlanned, sub: sub.old, r: planned, changes: null },
-    { title: tr.calendar.colNothing, sub: sub.new, r: result.nothing, changes: 0 },
-    { title: tr.calendar.colNew, sub: sub.new, r: result.report, changes: result.changes ?? null },
+    { title: ui.calendar.colPlanned, sub: sub.old, r: planned, changes: null },
+    { title: ui.calendar.colNothing, sub: sub.new, r: result.nothing, changes: 0 },
+    { title: ui.calendar.colNew, sub: sub.new, r: result.report, changes: result.changes ?? null },
   ];
   const rows: { label: string; value: (c: (typeof cols)[number]) => string }[] = [
-    { label: tr.calendar.rowMax, value: (c) => (c.r ? String(c.r.max) : "–") },
-    { label: tr.calendar.rowTotal, value: (c) => (c.r ? String(c.r.total) : "–") },
-    { label: tr.calendar.rowTeams, value: (c) => (c.r ? String(c.r.teams_with_penalty) : "–") },
-    { label: tr.calendar.rowChanges, value: (c) => (c.changes === null ? "–" : String(c.changes)) },
+    { label: ui.calendar.rowMax, value: (c) => (c.r ? String(c.r.max) : "–") },
+    { label: ui.calendar.rowTotal, value: (c) => (c.r ? String(c.r.total) : "–") },
+    { label: ui.calendar.rowTeams, value: (c) => (c.r ? String(c.r.teams_with_penalty) : "–") },
+    { label: ui.calendar.rowChanges, value: (c) => (c.changes === null ? "–" : String(c.changes)) },
   ];
 
   return (
     <>
       <section className="outcome" aria-labelledby="compare-title">
-        <h2 id="compare-title">{tr.calendar.compare}</h2>
+        <h2 id="compare-title">{ui.calendar.compare}</h2>
         <div>
           <table className="compare">
             <thead>
               <tr>
                 <td />
                 {cols.map((c) => (
-                  <th key={c.title} scope="col" className={c.title === tr.calendar.colNew ? "key-col" : undefined}>
+                  <th key={c.title} scope="col" className={c.title === ui.calendar.colNew ? "key-col" : undefined}>
                     {c.title}
                     <span className="sub">{c.sub}</span>
                   </th>
@@ -70,7 +70,7 @@ export function Outcome({ result, planned, publishedGames, budget, europe, mode 
                 <tr key={row.label}>
                   <th scope="row">{row.label}</th>
                   {cols.map((c) => (
-                    <td key={c.title} className={c.title === tr.calendar.colNew ? "key-col" : undefined}>
+                    <td key={c.title} className={c.title === ui.calendar.colNew ? "key-col" : undefined}>
                       {row.value(c)}
                     </td>
                   ))}
@@ -80,7 +80,7 @@ export function Outcome({ result, planned, publishedGames, budget, europe, mode 
           </table>
           {!result.feasible && (
             <p className="note error" role="alert">
-              {tr.calendar.infeasible} {tr.common.reason(result.reason)}
+              {ui.calendar.infeasible} {ui.common.reason(result.reason)}
             </p>
           )}
         </div>
@@ -88,7 +88,7 @@ export function Outcome({ result, planned, publishedGames, budget, europe, mode 
 
       {result.feasible && (
         <div className="view-switch">
-          <span id="view-label">{tr.calendar.view}</span>
+          <span id="view-label">{ui.calendar.view}</span>
           <ToggleGroup.Root
             type="single"
             value={view}
@@ -96,23 +96,23 @@ export function Outcome({ result, planned, publishedGames, budget, europe, mode 
             aria-labelledby="view-label"
             className="segmented"
           >
-            <ToggleGroup.Item value="new">{tr.calendar.viewNew}</ToggleGroup.Item>
-            <ToggleGroup.Item value="nothing">{tr.calendar.viewNothing}</ToggleGroup.Item>
+            <ToggleGroup.Item value="new">{ui.calendar.viewNew}</ToggleGroup.Item>
+            <ToggleGroup.Item value="nothing">{ui.calendar.viewNothing}</ToggleGroup.Item>
           </ToggleGroup.Root>
         </div>
       )}
       <MapPanel model={model} moved={moved} />
 
       <section className="outcome" aria-labelledby="moves-title">
-        <h2 id="moves-title">{tr.calendar.moves}</h2>
+        <h2 id="moves-title">{ui.calendar.moves}</h2>
         <div>
           {result.moves.length === 0 ? (
-            <p>{tr.calendar.noMoves}</p>
+            <p>{ui.calendar.noMoves}</p>
           ) : (
             <ul className="plain-list">
               {result.moves.map((m) => (
                 <li key={`${m.week}${m.home}${m.away}`}>
-                  {tr.calendar.moveLine(m.week, m.home, m.away, tr.date.long(m.old_date), tr.date.long(m.new_date))}
+                  {ui.calendar.moveLine(m.week, m.home, m.away, ui.date.long(m.old_date), ui.date.long(m.new_date))}
                 </li>
               ))}
             </ul>
@@ -120,12 +120,12 @@ export function Outcome({ result, planned, publishedGames, budget, europe, mode 
           {europe && europe.length > 0 && (
             <details className="europe-moved">
               <summary>
-                {tr.calendar.europeMoved} ({europe.length})
+                {ui.calendar.europeMoved} ({europe.length})
               </summary>
               <ul className="plain-list">
                 {europe.map((e) => (
                   <li key={`${e.team}${e.real}`}>
-                    {tr.calendar.europeLine(e.team, tr.date.long(e.planned), tr.date.long(e.real))}
+                    {ui.calendar.europeLine(e.team, ui.date.long(e.planned), ui.date.long(e.real))}
                   </li>
                 ))}
               </ul>
@@ -136,10 +136,14 @@ export function Outcome({ result, planned, publishedGames, budget, europe, mode 
 
       {budget && budget.length > 0 && (
         <section className="outcome" aria-labelledby="curve-title">
-          <h2 id="curve-title">{tr.calendar.curve}</h2>
+          <h2 id="curve-title">{ui.calendar.curve}</h2>
           <div>
-            <p className="hint">{tr.calendar.curveHint}</p>
-            <BudgetChart points={withResult(budget, result)} nothing={result.nothing.max} />
+            <p className="hint">{ui.calendar.curveHint}</p>
+            <BudgetChart
+              points={withResult(budget, result)}
+              nothing={result.nothing.max}
+              unlimitedK={result.feasible && result.max_changes == null ? (result.changes ?? null) : null}
+            />
           </div>
         </section>
       )}

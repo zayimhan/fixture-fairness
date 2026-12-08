@@ -6,7 +6,7 @@ import { weekdayOf } from "../season/edit";
 /** What the map needs of a season (a subset of SeasonDict, so the raw dicts of the
  * server's answers fit without conversion). */
 export interface MapSeason {
-  teams: { name: string }[];
+  teams: { name: string; stadium?: string }[];
   match_days: { day: string }[];
   weeks: string[];
   europe: { team: string; date: string; venue: "home" | "away"; competition?: string; opponent?: string }[];
@@ -56,6 +56,7 @@ export interface MapModel {
   weeks: WeekInfo[];
   rows: TeamRow[]; // sorted: highest P_i first, ties by name (Turkish collation)
   europeOf: (team: string, date: string) => EuropeMark | undefined;
+  stadiumOf: (team: string) => string; // as in the season file ("" if unknown)
 }
 
 const DAY_MS = 86_400_000;
@@ -139,7 +140,9 @@ export function buildMap(season: MapSeason, games: readonly GameOut[], report: R
   rows.sort((a, b) => b.total - a.total || collator.compare(a.team, b.team));
   const europeOf = (team: string, date: string) =>
     europe.find((e) => e.team === team && e.date === date);
-  return { days, weeks, rows, europeOf };
+  const stadiums = new Map(season.teams.map((t) => [t.name, t.stadium ?? ""]));
+  const stadiumOf = (team: string) => stadiums.get(team) ?? "";
+  return { days, weeks, rows, europeOf, stadiumOf };
 }
 
 /** The game shown when nothing is selected: the most expensive term (ties: earliest). */

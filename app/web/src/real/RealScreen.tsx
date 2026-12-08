@@ -7,7 +7,7 @@ import type { DrawSummary, RealScheduleOut } from "../api/types";
 import { MapPanel } from "../plan/MapPanel";
 import { buildMap } from "../plan/transform";
 import { useStore } from "../state/store";
-import { tr } from "../strings";
+import { ui } from "../strings";
 import { Busy, ErrorNote } from "../ui/Feedback";
 import { DrawStrip } from "./DrawStrip";
 import { drawValues } from "./stats";
@@ -26,7 +26,7 @@ export function RealScreen() {
   return (
     <main className="screen">
       <div className="screen-head">
-        <h1>{tr.real.title}</h1>
+        <h1>{ui.real.title}</h1>
         {fixture && (
           <form
             className="controls"
@@ -38,7 +38,7 @@ export function RealScreen() {
             }}
           >
             <label>
-              <span>{tr.real.draws}</span>
+              <span>{ui.real.draws}</span>
               <input
                 type="number"
                 min={0}
@@ -48,21 +48,21 @@ export function RealScreen() {
                 onChange={(e) => setDraws(e.target.value)}
               />
             </label>
-            <button type="submit">{tr.real.run}</button>
+            <button type="submit">{ui.real.run}</button>
           </form>
         )}
       </div>
-      <p className="intro">{tr.real.intro}</p>
+      <p className="intro">{ui.real.intro}</p>
       {!fixture ? (
         <div className="note">
-          <p>{tr.real.noReal}</p>
+          <p>{ui.real.noReal}</p>
           <ul className="plain-list">
             {examples.data
               ?.filter((x) => x.has_real_fixture)
               .map((x) => (
                 <li key={x.name}>
                   <button type="button" className="plain" onClick={() => void loadExample(x.name)}>
-                    {tr.real.loadExample(x.name)}
+                    {ui.real.loadExample(x.name)}
                   </button>
                 </li>
               ))}
@@ -70,15 +70,15 @@ export function RealScreen() {
         </div>
       ) : q.isFetching ? (
         <>
-          <Busy text={tr.real.working} />
-          <p className="hint">{tr.real.slow}</p>
+          <Busy text={ui.real.working} />
+          <p className="hint">{ui.real.slow}</p>
         </>
       ) : q.isError ? (
         <ErrorNote error={q.error} />
       ) : q.data ? (
         <RealResult schedules={q.data.schedules} draws={q.data.draws} />
       ) : (
-        <p className="hint">{tr.real.slow}</p>
+        <p className="hint">{ui.real.slow}</p>
       )}
     </main>
   );
@@ -98,22 +98,22 @@ function RealResult({ schedules, draws }: { schedules: RealScheduleOut[]; draws:
   return (
     <>
       <section className="outcome" aria-labelledby="real-table">
-        <h2 id="real-table">{tr.real.table}</h2>
+        <h2 id="real-table">{ui.real.table}</h2>
         <div>
           <table className="compare wide">
             <thead>
               <tr>
-                <th scope="col">{tr.real.colSchedule}</th>
-                <th scope="col">{tr.real.colMax}</th>
-                <th scope="col">{tr.real.colTotal}</th>
-                <th scope="col">{tr.real.colTeams}</th>
-                <th scope="col">{tr.real.colBreaks}</th>
+                <th scope="col">{ui.real.colSchedule}</th>
+                <th scope="col">{ui.real.colMax}</th>
+                <th scope="col">{ui.real.colTotal}</th>
+                <th scope="col">{ui.real.colTeams}</th>
+                <th scope="col">{ui.real.colBreaks}</th>
               </tr>
             </thead>
             <tbody>
               {schedules.map((s) => (
                 <tr key={s.method}>
-                  <th scope="row">{tr.real.methods[s.method] ?? s.method}</th>
+                  <th scope="row">{ui.real.methods[s.method] ?? s.method}</th>
                   {s.ok && s.report ? (
                     <>
                       <td>{s.report.max}</td>
@@ -123,7 +123,7 @@ function RealResult({ schedules, draws }: { schedules: RealScheduleOut[]; draws:
                     </>
                   ) : (
                     <td colSpan={4} className="hint">
-                      {tr.common.reason(s.message)}
+                      {ui.common.reason(s.message)}
                     </td>
                   )}
                 </tr>
@@ -135,12 +135,12 @@ function RealResult({ schedules, draws }: { schedules: RealScheduleOut[]; draws:
 
       {draws.length > 0 && (
         <section className="outcome" aria-labelledby="draws-title">
-          <h2 id="draws-title">{tr.real.drawsTitle(draws.length)}</h2>
+          <h2 id="draws-title">{ui.real.drawsTitle(draws.length)}</h2>
           <div>
-            <p className="hint">{tr.real.stripHint}</p>
-            <DrawStrip label={tr.real.stripMax} values={drawValues(draws, "max")} real={realReport?.max} />
-            <DrawStrip label={tr.real.stripTotal} values={drawValues(draws, "total")} real={realReport?.total} />
-            {failed > 0 && <p className="hint">{tr.real.drawsFailed(failed)}</p>}
+            <p className="hint">{ui.real.stripHint}</p>
+            <DrawStrip label={ui.real.stripMax} values={drawValues(draws, "max")} real={realReport?.max} />
+            <DrawStrip label={ui.real.stripTotal} values={drawValues(draws, "total")} real={realReport?.total} />
+            {failed > 0 && <p className="hint">{ui.real.drawsFailed(failed)}</p>}
           </div>
         </section>
       )}
@@ -148,7 +148,7 @@ function RealResult({ schedules, draws }: { schedules: RealScheduleOut[]; draws:
       {model && (
         <>
           <div className="view-switch">
-            <span id="real-view">{tr.real.view}</span>
+            <span id="real-view">{ui.real.view}</span>
             <ToggleGroup.Root
               type="single"
               value={shown?.method ?? ""}
@@ -158,12 +158,12 @@ function RealResult({ schedules, draws }: { schedules: RealScheduleOut[]; draws:
             >
               {usable.map((s) => (
                 <ToggleGroup.Item key={s.method} value={s.method}>
-                  {tr.real.short[s.method] ?? s.method}
+                  {ui.real.short[s.method] ?? s.method}
                 </ToggleGroup.Item>
               ))}
             </ToggleGroup.Root>
           </div>
-          <MapPanel model={model} title={tr.real.methods[shown?.method ?? ""] ?? tr.map.title} />
+          <MapPanel model={model} title={ui.real.methods[shown?.method ?? ""] ?? ui.map.title} />
         </>
       )}
     </>

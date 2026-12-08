@@ -1,6 +1,6 @@
 // One metric of the D2 draws as a strip plot (one dot per draw, equal values stacked),
 // with the real fixture's value as a labelled vertical line. Hidden text for readers.
-import { tr } from "../strings";
+import { ui } from "../strings";
 import { range, stack } from "./stats";
 
 const W = 520;
@@ -23,7 +23,7 @@ export function DrawStrip({ label, values, real }: { label: string; values: numb
     <figure className="strip">
       <figcaption>
         <strong>{label}</strong>
-        {r && <span> · {tr.real.drawsRange(r.lo, r.med, r.hi)}</span>}
+        {r && <span> · {ui.real.drawsRange(r.lo, r.med, r.hi)}</span>}
       </figcaption>
       <svg width={W} height={H} aria-hidden="true" className="chart">
         <line x1={x(lo)} x2={x(hi)} y1={base + 0.5} y2={base + 0.5} className="grid" />
@@ -39,7 +39,7 @@ export function DrawStrip({ label, values, real }: { label: string; values: numb
           <g>
             <line x1={x(real)} x2={x(real)} y1={8} y2={base} className="real-line" />
             <text x={x(real) + 4} y={12} className="label">
-              {tr.real.stripReal} {real}
+              {ui.real.stripReal} {real}
             </text>
           </g>
         )}

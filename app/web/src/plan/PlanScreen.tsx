@@ -5,7 +5,7 @@ import { usePlan } from "../api/hooks";
 import type { Design, PlanIn, PlanOut, SeasonDict } from "../api/types";
 import { normaliseSeason } from "../season/edit";
 import { useStore } from "../state/store";
-import { tr } from "../strings";
+import { ui } from "../strings";
 import { Busy, ErrorNote } from "../ui/Feedback";
 import { MapPanel } from "./MapPanel";
 import { buildMap } from "./transform";
@@ -32,7 +32,7 @@ export function PlanScreen() {
   return (
     <main className="screen">
       <div className="screen-head">
-        <h1>{tr.plan.title}</h1>
+        <h1>{ui.plan.title}</h1>
         <form
           className="controls"
           onSubmit={(e) => {
@@ -43,17 +43,17 @@ export function PlanScreen() {
           }}
         >
           <label>
-            <span>{tr.plan.design}</span>
+            <span>{ui.plan.design}</span>
             <select value={design} onChange={(e) => setDesign(e.target.value as Design)}>
               {(["D0", "D1", "D2"] as const).map((d) => (
                 <option key={d} value={d}>
-                  {tr.plan.designs[d]}
+                  {ui.plan.designs[d]}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            <span>{tr.plan.seed}</span>
+            <span>{ui.plan.seed}</span>
             <input
               type="number"
               min={0}
@@ -63,13 +63,13 @@ export function PlanScreen() {
               className="seed"
             />
           </label>
-          <button type="submit">{tr.plan.run}</button>
+          <button type="submit">{ui.plan.run}</button>
         </form>
       </div>
       {q.isError ? (
         <ErrorNote error={q.error} />
       ) : q.data === undefined ? (
-        q.isFetching && <Busy text={tr.plan.working} />
+        q.isFetching && <Busy text={ui.plan.working} />
       ) : (
         <PlanResult plan={q.data} stale={q.isPlaceholderData && q.isFetching} />
       )}
@@ -85,17 +85,17 @@ function PlanResult({ plan, stale }: { plan: PlanOut; stale: boolean }) {
   const report = plan.report;
   return (
     <>
-      {stale && <Busy text={tr.plan.stale} />}
+      {stale && <Busy text={ui.plan.stale} />}
       {!plan.ok ? (
         <div className="note error" role="alert">
-          <p>{tr.plan.failed}</p>
-          <p className="hint">{tr.common.reason(plan.message)}</p>
+          <p>{ui.plan.failed}</p>
+          <p className="hint">{ui.common.reason(plan.message)}</p>
         </div>
       ) : (
         <>
           {report && (
             <p className={stale ? "summary stale" : "summary"}>
-              {tr.plan
+              {ui.plan
                 .summary(report.max, report.total, report.teams_with_penalty, report.total_breaks)
                 .map((p, k) => ("strong" in p ? <strong key={k}>{p.strong}</strong> : <span key={k}>{p.text}</span>))}
             </p>

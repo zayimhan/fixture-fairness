@@ -117,3 +117,15 @@ describe("shiftedEuropeDate", () => {
     expect(shiftedEuropeDate("2025-10-02")).toBe("2025-09-30"); // Thu → Tue
   });
 });
+
+describe("titleCaseTr", () => {
+  it("uses Turkish casing and capitalises every word", async () => {
+    const { titleCaseTr } = await import("./edit");
+    expect(titleCaseTr("ALİ SAMİ YEN SPOR KOMPLEKSİ RAMS PARK")).toBe("Ali Sami Yen Spor Kompleksi Rams Park");
+    expect(titleCaseTr("BEŞİKTAŞ PARK")).toBe("Beşiktaş Park");
+    expect(titleCaseTr("SAMSUN YENİ 19 MAYIS")).toBe("Samsun Yeni 19 Mayıs");
+    expect(titleCaseTr("ÇAYKUR DİDİ")).toBe("Çaykur Didi");
+    expect(titleCaseTr("ISPARTA")).toBe("Isparta"); // dotless I stays dotless
+    expect(titleCaseTr("Stadium 01")).toBe("Stadium 01");
+  });
+});

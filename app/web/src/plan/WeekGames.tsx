@@ -1,7 +1,7 @@
 // The games of one week, one column per match day; follows the selected game's week and
 // can be stepped with the previous / next buttons.
 import { useState } from "react";
-import { tr } from "../strings";
+import { ui } from "../strings";
 import type { MapModel, WeekGame } from "./transform";
 import { gamesOfWeek } from "./transform";
 
@@ -23,23 +23,23 @@ export function WeekGames({ model, week }: { model: MapModel; week: number }) {
 
   return (
     <section className="week-games" aria-labelledby="week-title">
-      <h2 id="week-title">{tr.week.title}</h2>
+      <h2 id="week-title">{ui.week.title}</h2>
       <div>
         <div className="week-nav">
           <button type="button" className="plain" onClick={() => step(-1)} disabled={shown <= 1}>
-            {tr.week.prev}
+            {ui.week.prev}
           </button>
           <span className="week-label" aria-live="polite">
-            {tr.week.label(shown, tr.date.dayMonth(info.firstDay))}
+            {ui.week.label(shown, ui.date.dayMonth(info.firstDay))}
           </span>
           <button type="button" className="plain" onClick={() => step(1)} disabled={shown >= model.weeks.length}>
-            {tr.week.next}
+            {ui.week.next}
           </button>
         </div>
         <div className="week-days">
           {[...byDay.entries()].map(([date, list]) => (
             <div key={date || "off"} className="week-day">
-              <h3>{date ? tr.date.long(date) : tr.week.offWeek}</h3>
+              <h3>{date ? ui.date.long(date) : ui.week.offWeek}</h3>
               <ul>
                 {list.map((g) => (
                   <li key={g.key}>
@@ -49,8 +49,8 @@ export function WeekGames({ model, week }: { model: MapModel; week: number }) {
                     {(g.homePoints > 0 || g.awayPoints > 0) && (
                       <span className="week-pen">
                         {[
-                          g.homePoints > 0 ? tr.week.penalty(g.home, g.homePoints) : "",
-                          g.awayPoints > 0 ? tr.week.penalty(g.away, g.awayPoints) : "",
+                          g.homePoints > 0 ? ui.week.penalty(g.home, g.homePoints) : "",
+                          g.awayPoints > 0 ? ui.week.penalty(g.away, g.awayPoints) : "",
                         ]
                           .filter(Boolean)
                           .join(", ")}

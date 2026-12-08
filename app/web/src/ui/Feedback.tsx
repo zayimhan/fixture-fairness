@@ -4,7 +4,7 @@
 import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import type { Issue } from "../api/types";
-import { tr } from "../strings";
+import { ui } from "../strings";
 
 export function Busy({ text }: { text: string }) {
   return (
@@ -20,7 +20,7 @@ export function IssueList({ issues, id }: { issues: readonly Issue[]; id?: strin
     <ul className="issues" id={id}>
       {issues.map((i, k) => (
         <li key={k} className={i.severity}>
-          <strong>{i.severity === "error" ? tr.common.errorLead : tr.common.warningLead}:</strong> {i.message}
+          <strong>{i.severity === "error" ? ui.common.errorLead : ui.common.warningLead}:</strong> {i.message}
           {i.path && <span className="issue-path"> ({i.path})</span>}
           {i.hint && <span className="issue-hint"> {i.hint}</span>}
         </li>
@@ -35,7 +35,7 @@ export function ErrorNote({ error }: { error: unknown }) {
     return (
       <div className="note error" role="alert">
         <p>
-          {tr.common.seasonInvalid} <Link to="/sezon">{tr.common.toSeason}</Link>
+          {ui.common.seasonInvalid} <Link to="/season">{ui.common.toSeason}</Link>
         </p>
         <IssueList issues={error.issues.filter((i) => i.severity === "error")} />
       </div>
@@ -44,7 +44,7 @@ export function ErrorNote({ error }: { error: unknown }) {
   const status = error instanceof ApiError ? error.status : 0;
   return (
     <p className="note error" role="alert">
-      {status === 0 ? tr.common.network : tr.common.serverError(status)}
+      {status === 0 ? ui.common.network : ui.common.serverError(status)}
     </p>
   );
 }

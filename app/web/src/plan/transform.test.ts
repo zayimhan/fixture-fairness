@@ -6,6 +6,7 @@ import plan from "../data/plan-2025-26-d2-5.json";
 import { normaliseSeason } from "../season/edit";
 import { explainItem, shortReason } from "./explain";
 import { layoutMap, MAP } from "./layout";
+import { markSize } from "./SeasonMap";
 import {
   buildMap,
   buildWeeks,
@@ -98,13 +99,27 @@ describe("gamesOfWeek / movedFrom / fatigueStep", () => {
 });
 
 describe("explain", () => {
-  it("says why a game costs points, in Turkish", () => {
+  it("says why a game costs points", () => {
     const item = p.report?.items.find((i) => i.team === "Başakşehir" && i.week === 1);
     if (!item) throw new Error("no item");
     expect(explainItem(model, item)).toBe(
-      "Başakşehir: 7 Ağustos günkü Avrupa maçından (Viking, deplasman) sonra 3 gün dinlenme, 4 gerekli: 1 puan.",
+      "Başakşehir: 3 days of rest after the European game on 7 Aug (Viking, away), 4 required: 1 point.",
     );
-    expect(shortReason([item])).toBe("3 gün dinlenme, 4 gerekli");
+    expect(shortReason([item])).toBe("3 days of rest, 4 required");
+  });
+  it("knows the stadiums", () => {
+    expect(model.stadiumOf("Başakşehir")).toBe("BAŞAKŞEHİR FATİH TERİM");
+    expect(model.stadiumOf("Nobody")).toBe("");
+  });
+});
+
+describe("markSize", () => {
+  it("makes penalised games the strongest marks", () => {
+    const pen = markSize(true, 10, 24);
+    const ord = markSize(false, 10, 24);
+    expect(pen.mw).toBeGreaterThanOrEqual(11); // room for an 11–12 px digit
+    expect(pen.mw * pen.mh).toBeGreaterThan(3 * ord.mw * ord.mh);
+    expect(ord.mw).toBeLessThan(pen.mw / 2);
   });
 });
 

@@ -2,7 +2,7 @@
 // (optionally) the games of the selected week. Used by the Plan, calendar and real-season
 // screens; selection is local, Escape clears it.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { tr } from "../strings";
+import { ui } from "../strings";
 import { Explanation } from "./Explanation";
 import { SeasonMap } from "./SeasonMap";
 import type { MapModel } from "./transform";
@@ -17,7 +17,7 @@ interface Props {
   stale?: boolean;
 }
 
-export function MapPanel({ model, moved, title = tr.map.title, showWeek = false, stale = false }: Props) {
+export function MapPanel({ model, moved, title = ui.map.title, showWeek = false, stale = false }: Props) {
   const [game, setGame] = useState<string | undefined>(undefined);
   const [team, setTeam] = useState<string | undefined>(undefined);
   const [widthRef, width] = useWidth();
@@ -80,22 +80,25 @@ function Legend({ days, moved, offWeek }: { days: string[]; moved: boolean; offW
       <li>
         <svg width={days.length * 11} height={14} aria-hidden="true">
           {days.map((_, d) => (
-            <rect key={d} x={d * 11 + 1} y={2} width={9} height={10} className={d === 1 ? "mark f0" : "slot-box"} />
+            <g key={d}>
+              <rect x={d * 11 + 1} y={1} width={9} height={12} className="slot-box" />
+              {d === 1 && <rect x={d * 11 + 4} y={3.5} width={3} height={7} className="mark f0" />}
+            </g>
           ))}
         </svg>
-        {tr.map.legendGame} ({days.map(tr.date.dayCode).join(" ")})
+        {ui.map.legendGame} ({days.map(ui.date.dayCode).join(" ")})
       </li>
       <li>
         <svg width={12} height={12} aria-hidden="true">
           <path d="M6 1.5L10.5 6L6 10.5L1.5 6Z" className="europe home" />
         </svg>
-        {tr.map.legendEuropeHome}
+        {ui.map.legendEuropeHome}
       </li>
       <li>
         <svg width={12} height={12} aria-hidden="true">
           <path d="M6 1.5L10.5 6L6 10.5L1.5 6Z" className="europe away" />
         </svg>
-        {tr.map.legendEuropeAway}
+        {ui.map.legendEuropeAway}
       </li>
       <li>
         <svg width={64} height={14} aria-hidden="true">
@@ -108,24 +111,24 @@ function Legend({ days, moved, offWeek }: { days: string[]; moved: boolean; offW
             </g>
           ))}
         </svg>
-        {tr.map.legendPenalty}
+        {ui.map.legendPenalty}
       </li>
       {offWeek && (
         <li>
           <svg width={12} height={14} aria-hidden="true">
             <line x1={1} x2={11} y1={0.5} y2={0.5} className="week-rule" />
-            <rect x={2} y={2} width={8} height={10} className="mark f0" />
+            <rect x={4.5} y={3.5} width={3} height={7} className="mark f0" />
           </svg>
-          {tr.map.legendOffWeek}
+          {ui.map.legendOffWeek}
         </li>
       )}
       {moved && (
         <li>
           <svg width={26} height={14} aria-hidden="true">
-            <rect x={1.5} y={2.5} width={8} height={9} className="ghost" />
-            <rect x={15} y={2} width={9} height={10} className="mark f0 moved" />
+            <rect x={1.5} y={1.5} width={10} height={11} className="ghost" />
+            <rect x={15} y={1} width={11} height={12} className="mark f1 moved" />
           </svg>
-          {tr.map.legendMoved}
+          {ui.map.legendMoved}
         </li>
       )}
     </ul>

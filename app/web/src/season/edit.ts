@@ -148,3 +148,12 @@ export function shiftedEuropeDate(iso: string): string {
 export function europeDates(s: SeasonDict): string[] {
   return [...new Set(s.europe.map((e) => e.date))].sort();
 }
+
+/** A stadium name for display: Turkish lower case, then every word capitalised
+ * ("ALİ SAMİ YEN SPOR KOMPLEKSİ" → "Ali Sami Yen Spor Kompleksi"). The data is not
+ * changed. */
+export function titleCaseTr(name: string): string {
+  return name
+    .toLocaleLowerCase("tr")
+    .replace(/(^|[\s\-/(.])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toLocaleUpperCase("tr"));
+}

@@ -192,15 +192,15 @@ Design: `docs/DESIGN.md`.
 | --- | --- |
 | `src/api/` | `schema.d.ts` (generated), `types.ts` (names + `SeasonDict`), `client.ts` (fetch, `ApiError` with the 422 issues), `hooks.ts` (one TanStack Query hook per endpoint; the query key is the whole request, results never go stale, solver calls survive leaving a screen) |
 | `src/state/store.tsx` | shared state: the loaded season (+ real fixture, kept in localStorage), plan controls, last calendar / real requests |
-| `src/season/` | `edit.ts` (normalise a season dict, rename/remove a team with its references, issues ↔ field paths, date helpers), `SeasonScreen.tsx` (editor of every field) |
-| `src/plan/` | `transform.ts` (season + games + report → map rows, week games, moved games), `layout.ts` (map geometry), `explain.ts` (penalty terms → Turkish sentences), `SeasonMap.tsx` (the SVG map), `MapPanel.tsx` (map + legend + explanation + week games), `PlanScreen.tsx` |
+| `src/season/` | `edit.ts` (normalise a season dict, rename/remove a team with its references, issues ↔ field paths, date helpers, stadium title case), `SeasonScreen.tsx` (editor of every field) |
+| `src/plan/` | `transform.ts` (season + games + report → map rows, week games, moved games), `layout.ts` (map geometry), `explain.ts` (penalty terms → sentences), `SeasonMap.tsx` (the SVG map), `MapPanel.tsx` (map + legend + explanation + week games), `PlanScreen.tsx` |
 | `src/calendar/` | `CalendarScreen.tsx` (UEFA reveal, move one European game), `Outcome.tsx` (do nothing vs reschedule, moved games), `BudgetChart.tsx` |
 | `src/real/` | `RealScreen.tsx` (real fixture vs same pairings vs draws), `DrawStrip.tsx`, `stats.ts` |
-| `src/strings.ts` | every Turkish UI string and date format (DECISIONS #37) |
+| `src/strings.ts` | every UI string (English) and date format (DECISIONS #37) |
 | `src/**/*.test.ts` | Vitest unit tests of the pure transforms (on the real 2025-26 plan, `src/data/plan-2025-26-d2-5.json`, written by `python -m app.server.snapshot`) |
-| `e2e/` | Playwright: `smoke.spec.ts` (four screens against the real API), `screens-11c.spec.ts` (screenshots) |
+| `e2e/` | Playwright: `smoke.spec.ts` (four screens against the real API), `screens.spec.ts` (screenshots, `docs/design/11c-fix/`) |
 
-Routes: `/sezon`, `/plan`, `/takvim`, `/gercek` (the server returns `index.html` for
+Routes: `/season`, `/plan`, `/calendar`, `/real` (the server returns `index.html` for
 them). The client never computes a penalty: every number on screen comes from an API
 response, so it agrees with `fixture_opt.fairness`.
 

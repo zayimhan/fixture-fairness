@@ -1,5 +1,5 @@
 // Under the map: why the selected game or team has its penalty points, in words.
-import { tr } from "../strings";
+import { ui } from "../strings";
 import { explainItem } from "./explain";
 import type { Cell, MapModel } from "./transform";
 import { cellsOfGame } from "./transform";
@@ -17,23 +17,23 @@ export function Explanation({ model, game, team }: Props) {
     const items = row.cells.flatMap((c) => c?.items ?? []).sort((a, b) => a.date.localeCompare(b.date));
     return (
       <section className="explain" aria-live="polite">
-        <h2>{tr.explain.teamTitle}</h2>
-        <p className="explain-head">{tr.explain.teamTotal(row.team, row.total, row.eu, row.league)}</p>
+        <h2>{ui.explain.teamTitle}</h2>
+        <p className="explain-head">{ui.explain.teamTotal(row.team, row.total, row.eu, row.league)}</p>
         {items.length === 0 ? (
-          <p>{tr.explain.teamNone(row.team)}</p>
+          <p>{ui.explain.teamNone(row.team)}</p>
         ) : (
           <ol className="explain-list">
             {items.map((i) => (
               <li key={`${i.date}${i.kind}${i.other}`}>
                 <span className="explain-when">
-                  {tr.explain.gameLine(i.week, tr.date.long(i.date), i.home, i.away)}
+                  {ui.explain.gameLine(i.week, ui.date.long(i.date), i.home, i.away)}
                 </span>
                 <span>{explainItem(model, i)}</span>
               </li>
             ))}
           </ol>
         )}
-        <p className="hint">{tr.explain.hint}</p>
+        <p className="hint">{ui.explain.hint}</p>
       </section>
     );
   }
@@ -41,18 +41,18 @@ export function Explanation({ model, game, team }: Props) {
   const both = cellsOfGame(model, game.key);
   return (
     <section className="explain" aria-live="polite">
-      <h2>{tr.explain.gameTitle}</h2>
-      <p className="explain-head">{tr.explain.gameLine(game.week, tr.date.long(game.date), game.home, game.away)}</p>
+      <h2>{ui.explain.gameTitle}</h2>
+      <p className="explain-head">{ui.explain.gameLine(game.week, ui.date.long(game.date), game.home, game.away)}</p>
       <ul className="explain-list">
         {both.map((c) =>
           c.items.length === 0 ? (
-            <li key={c.venue}>{tr.explain.noPenalty(c.venue === "home" ? c.home : c.away)}</li>
+            <li key={c.venue}>{ui.explain.noPenalty(c.venue === "home" ? c.home : c.away)}</li>
           ) : (
             c.items.map((i) => <li key={`${c.venue}${i.kind}${i.other}`}>{explainItem(model, i)}</li>)
           ),
         )}
       </ul>
-      <p className="hint">{tr.explain.hint}</p>
+      <p className="hint">{ui.explain.hint}</p>
     </section>
   );
 }

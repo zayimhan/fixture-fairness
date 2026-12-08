@@ -57,3 +57,21 @@ describe("budget curve", () => {
     expect(withResult([...b, { k: 3, feasible: true, max: 2, total: 7 }], r)).toHaveLength(4);
   });
 });
+
+describe("budget chart geometry", () => {
+  it("fits the plot to the data and draws steps", async () => {
+    const { chartGeometry, stepPath } = await import("../calendar/BudgetChart");
+    const pts = [
+      { k: 0, feasible: true, max: 3, total: 8 },
+      { k: 1, feasible: true, max: 3, total: 7 },
+      { k: 3, feasible: true, max: 2, total: 7 },
+    ];
+    const g = chartGeometry(pts, 3);
+    expect(g.yMax).toBe(3);
+    expect(g.height).toBeLessThan(140); // no large empty area for a small range
+    expect(g.y(0)).toBeGreaterThan(g.y(3));
+    const d = stepPath(pts, g);
+    expect(d.startsWith(`M${g.x(0)} ${g.y(3)}`)).toBe(true);
+    expect(d).toContain(`L${g.x(3)} ${g.y(3)}L${g.x(3)} ${g.y(2)}`); // holds, then drops
+  });
+});

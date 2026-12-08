@@ -6,11 +6,11 @@
   --paper: #f3f4f1;
   --europe: #1a64a6;
   --moved: #0b7a61;
-  --mark: #7c868f;
-  --f1: #f6d77a;
-  --f1-line: #9c7a10;
-  --f2: #f0a04b;
-  --f2-line: #9a5a12;
+  --mark: #9aa3aa;
+  --f1: #efb23a;
+  --f1-line: #8a6508;
+  --f2: #e07b24;
+  --f2-line: #8a4a0e;
   --f3: #c2412f;
   --f3-line: #8e2d1a;
   --f4: #8f1d2c;
@@ -133,6 +133,9 @@ h2 {
 }
 .controls .seed {
   width: 72px;
+}
+.controls .budget-input {
+  width: 100px;
 }
 .controls button {
   height: 32px;
@@ -291,7 +294,7 @@ h2 {
 }
 .mark.f0 {
   fill: var(--mark);
-  stroke: var(--mark);
+  stroke: none;
 }
 .mark.f1 {
   fill: var(--f1);
@@ -310,7 +313,7 @@ h2 {
   stroke: var(--f4-line);
 }
 .digit {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   pointer-events: none;
 }
@@ -338,7 +341,7 @@ h2 {
 .tooltip {
   position: absolute;
   z-index: 2;
-  max-width: 300px;
+  max-width: 360px;
   padding: 6px 10px;
   font-size: 13px;
   line-height: 18px;
@@ -710,6 +713,38 @@ button.plain:disabled {
   stroke-width: 1.5;
   stroke-dasharray: 5 4;
 }
+.chart .ref-label {
+  font-size: 13px;
+  font-weight: 500;
+  fill: var(--f3-line);
+}
+.chart .ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.chart .axis.strong {
+  font-weight: 600;
+  fill: var(--ink);
+}
+.curve-table {
+  margin-top: 4px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.curve-table th {
+  padding: 2px 16px 2px 0;
+  font-weight: 500;
+  text-align: left;
+}
+.curve-table td {
+  min-width: 48px;
+  padding: 2px 0 2px 16px;
+  text-align: right;
+}
+.curve-table .quiet {
+  color: var(--graphite);
+}
 .chart .real-line {
   stroke: var(--f3);
   stroke-width: 2;
@@ -801,7 +836,7 @@ figure {
   color: var(--graphite);
   text-align: right;
 }
-.edit-table tr.has-issues td {
+.edit-table ui.has-issues td {
   padding-top: 6px;
 }
 .edit-table .issue-row td {

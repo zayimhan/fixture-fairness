@@ -8,13 +8,13 @@ import { PlanScreen } from "./plan/PlanScreen";
 import { RealScreen } from "./real/RealScreen";
 import { SeasonScreen } from "./season/SeasonScreen";
 import { DEFAULT_EXAMPLE, StoreProvider, useStore } from "./state/store";
-import { tr } from "./strings";
+import { ui } from "./strings";
 
 export const SECTIONS = [
-  { path: "/sezon", label: tr.nav.season },
-  { path: "/plan", label: tr.nav.plan },
-  { path: "/takvim", label: tr.nav.calendar },
-  { path: "/gercek", label: tr.nav.real },
+  { path: "/season", label: ui.nav.season },
+  { path: "/plan", label: ui.nav.plan },
+  { path: "/calendar", label: ui.nav.calendar },
+  { path: "/real", label: ui.nav.real },
 ] as const;
 
 export function App() {
@@ -35,8 +35,8 @@ function Header() {
   const { loaded } = useStore();
   return (
     <header className="app-head">
-      <span className="brand">{tr.appName}</span>
-      <nav aria-label={tr.nav.label}>
+      <span className="brand">{ui.appName}</span>
+      <nav aria-label={ui.nav.label}>
         <ul>
           {SECTIONS.map((s) => (
             <li key={s.path}>
@@ -57,24 +57,24 @@ function Body() {
       <main className="screen">
         {loadError ? (
           <div className="note error" role="alert">
-            <p>{tr.app.offline}</p>
+            <p>{ui.app.offline}</p>
             <button type="button" className="plain" onClick={() => void loadExample(DEFAULT_EXAMPLE)}>
-              {tr.app.retry}
+              {ui.app.retry}
             </button>
           </div>
         ) : (
           <p className="status" role="status">
-            {tr.app.loading}
+            {ui.app.loading}
           </p>
         )}
       </main>
     );
   return (
     <Routes>
-      <Route path="/sezon" element={<SeasonScreen />} />
+      <Route path="/season" element={<SeasonScreen />} />
       <Route path="/plan" element={<PlanScreen />} />
-      <Route path="/takvim" element={<CalendarScreen />} />
-      <Route path="/gercek" element={<RealScreen />} />
+      <Route path="/calendar" element={<CalendarScreen />} />
+      <Route path="/real" element={<RealScreen />} />
       <Route path="*" element={<Navigate to="/plan" replace />} />
     </Routes>
   );

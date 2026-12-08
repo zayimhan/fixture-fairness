@@ -66,7 +66,7 @@ npm test               # unit tests of the data transforms (Vitest)
 npm run check:types    # fails if src/api/schema.d.ts is stale
 npm run e2e            # Playwright smoke test of the four screens (starts both servers;
                        # first time: npx playwright install chromium)
-npm run screenshots    # docs/design/11c/*.png
+npm run screenshots    # docs/design/11c-fix/*.png
 ```
 
 After changing `app/server/models.py`: `python -m app.server.openapi` (OpenAPI file),

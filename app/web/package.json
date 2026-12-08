@@ -17,7 +17,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test e2e/smoke.spec.ts",
-    "screenshots": "playwright test e2e/screens-11c.spec.ts"
+    "screenshots": "playwright test e2e/screens.spec.ts"
   },
   "dependencies": {
     "@fontsource/barlow-semi-condensed": "5.3.1",

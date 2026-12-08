@@ -14,14 +14,14 @@ WEB_DIST = Path(__file__).resolve().parents[1] / "web" / "dist"
 TITLE = "fixture-fairness"
 VERSION = "0.1.0"
 
-NOT_BUILT = """<!doctype html><html lang="tr"><meta charset="utf-8">
+NOT_BUILT = """<!doctype html><html lang="en"><meta charset="utf-8">
 <title>fixture-fairness</title>
-<p>Arayüz henüz derlenmedi. Bir kez çalıştırın:</p>
+<p>The web client is not built yet. Build it once:</p>
 <pre>cd app/web
 npm ci
 npm run build</pre>
-<p>Sonra <code>python -m app.server</code> komutunu yeniden başlatın.
-API belgeleri: <a href="/docs">/docs</a></p></html>"""
+<p>Then restart <code>python -m app.server</code>.
+API docs: <a href="/docs">/docs</a></p></html>"""
 
 
 def create_app(web_dist: Path | None = WEB_DIST) -> FastAPI:

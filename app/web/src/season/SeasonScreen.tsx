@@ -7,7 +7,7 @@ import { ApiError } from "../api/client";
 import { fromYaml, toYaml, useExamples, useValidate } from "../api/hooks";
 import type { Issue, SeasonDict } from "../api/types";
 import { useStore } from "../state/store";
-import { tr } from "../strings";
+import { ui } from "../strings";
 import { IssueList } from "../ui/Feedback";
 import {
   addDays,
@@ -18,6 +18,7 @@ import {
   removeTeam,
   renameTeam,
   setAt,
+  titleCaseTr,
   WEEKDAYS,
   weekdayOf,
 } from "./edit";
@@ -45,12 +46,12 @@ export function SeasonScreen() {
   return (
     <main className="screen season-screen">
       <div className="screen-head">
-        <h1>{tr.season.title}</h1>
+        <h1>{ui.season.title}</h1>
         <SeasonTools season={season} hasErrors={v.data ? !v.data.ok : false} />
       </div>
       <p className="summary" role="status">
-        {pending ? tr.season.checking : v.data?.ok && issues.length === 0 ? tr.season.valid : statusText(issues)}
-        <span className="source"> · {tr.season.source(loaded.source)}</span>
+        {pending ? ui.season.checking : v.data?.ok && issues.length === 0 ? ui.season.valid : statusText(issues)}
+        <span className="source"> · {ui.season.source(loaded.source)}</span>
       </p>
       <IssueList issues={issuesAt(issues, "")} />
       <General season={season} edit={editSeason} issues={issues} />
@@ -68,7 +69,7 @@ export function SeasonScreen() {
 
 function statusText(issues: readonly Issue[]): string {
   const errors = issues.filter((i) => i.severity === "error").length;
-  return tr.season.status(errors, issues.length - errors);
+  return ui.season.status(errors, issues.length - errors);
 }
 
 // ---- toolbar: examples, YAML upload / download ---------------------------------------------
@@ -91,7 +92,7 @@ function SeasonTools({ season, hasErrors }: { season: SeasonDict; hasErrors: boo
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      setNote(e instanceof ApiError && e.status === 422 ? tr.season.downloadBlocked : tr.common.network);
+      setNote(e instanceof ApiError && e.status === 422 ? ui.season.downloadBlocked : ui.common.network);
     }
   };
 
@@ -102,7 +103,7 @@ function SeasonTools({ season, hasErrors }: { season: SeasonDict; hasErrors: boo
       setLoaded({ source: file.name, season: normaliseSeason(raw), realFixture: null });
     } catch (e) {
       const msg = e instanceof ApiError ? (e.issues[0]?.message ?? "") : "";
-      setNote(`${tr.season.uploadFailed}${msg ? `: ${msg}` : "."}`);
+      setNote(`${ui.season.uploadFailed}${msg ? `: ${msg}` : "."}`);
     }
   };
 
@@ -116,23 +117,23 @@ function SeasonTools({ season, hasErrors }: { season: SeasonDict; hasErrors: boo
         }}
       >
         <label>
-          <span>{tr.season.example}</span>
+          <span>{ui.season.example}</span>
           <select value={example} onChange={(e) => setExample(e.target.value)}>
             {!examples.data?.some((x) => x.name === example) && <option value="">—</option>}
             {examples.data?.map((x) => (
               <option key={x.name} value={x.name}>
-                {x.name} ({tr.season.teamCount(x.teams)})
+                {x.name} ({ui.season.teamCount(x.teams)})
               </option>
             ))}
           </select>
         </label>
         <button type="submit" className="secondary">
-          {tr.season.load}
+          {ui.season.load}
         </button>
       </form>
       <div className="controls">
         <label htmlFor={fileId} className="file-button">
-          {tr.season.upload}
+          {ui.season.upload}
         </label>
         <input
           id={fileId}
@@ -146,7 +147,7 @@ function SeasonTools({ season, hasErrors }: { season: SeasonDict; hasErrors: boo
           }}
         />
         <button type="button" className="secondary" onClick={() => void download()} aria-disabled={hasErrors}>
-          {tr.season.download}
+          {ui.season.download}
         </button>
       </div>
       {note && (
@@ -226,6 +227,23 @@ function Text(p: { label: string; value: string; onChange: (v: string) => void; 
   );
 }
 
+/** A stadium name: shown in title case (Turkish casing), edited as stored. */
+function StadiumInput(p: { label: string; value: string; onChange: (v: string) => void; invalid: boolean }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <input
+      type="text"
+      aria-label={p.label}
+      aria-invalid={p.invalid || undefined}
+      className="wide"
+      value={editing ? p.value : titleCaseTr(p.value)}
+      onFocus={() => setEditing(true)}
+      onBlur={() => setEditing(false)}
+      onChange={(e) => p.onChange(e.target.value)}
+    />
+  );
+}
+
 function Num(p: { label: string; value: number; onChange: (v: number) => void; min?: number; invalid?: boolean }) {
   return (
     <input
@@ -280,35 +298,35 @@ function Pick(p: {
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className="plain remove" aria-label={`${tr.common.remove}: ${label}`} onClick={onClick}>
-      {tr.common.remove}
+    <button type="button" className="plain remove" aria-label={`${ui.common.remove}: ${label}`} onClick={onClick}>
+      {ui.common.remove}
     </button>
   );
 }
 
 const teamOptions = (s: SeasonDict) => s.teams.map((t) => ({ value: t.name, label: t.name }));
-const dayOptions = (codes: readonly string[]) => codes.map((d) => ({ value: d, label: tr.date.dayName(d) }));
+const dayOptions = (codes: readonly string[]) => codes.map((d) => ({ value: d, label: ui.date.dayName(d) }));
 const fieldBad = (issues: readonly Issue[], path: string) => issues.some((i) => i.path === path);
 
 // ---- sections ---------------------------------------------------------------------------------
 
 function General({ season, edit, issues }: Part) {
   return (
-    <Section title={tr.season.general} issues={issues} paths={["name", "league"]}>
+    <Section title={ui.season.general} issues={issues} paths={["name", "league"]}>
       <div className="fields">
         <label>
-          <span>{tr.season.name}</span>
+          <span>{ui.season.name}</span>
           <Text
-            label={tr.season.name}
+            label={ui.season.name}
             value={season.name}
             invalid={fieldBad(issues, "name")}
             onChange={(v) => edit((s) => ({ ...s, name: v }))}
           />
         </label>
         <label>
-          <span>{tr.season.league}</span>
+          <span>{ui.season.league}</span>
           <Text
-            label={tr.season.league}
+            label={ui.season.league}
             value={season.league}
             wide
             onChange={(v) => edit((s) => ({ ...s, league: v }))}
@@ -322,16 +340,16 @@ function General({ season, edit, issues }: Part) {
 function Teams({ season, edit, issues }: Part) {
   return (
     <Section
-      title={tr.season.teams}
-      hint={tr.season.teamCount(season.teams.length)}
+      title={ui.season.teams}
+      hint={ui.season.teamCount(season.teams.length)}
       issues={issues}
       paths={["teams", "big_teams"]}
       add={{
-        label: tr.season.addTeam,
+        label: ui.season.addTeam,
         onAdd: () =>
           edit((s) => ({
             ...s,
-            teams: [...s.teams, { name: tr.season.newTeam(s.teams.length + 1), stadium: "" }],
+            teams: [...s.teams, { name: ui.season.newTeam(s.teams.length + 1), stadium: "" }],
           })),
       }}
     >
@@ -341,11 +359,11 @@ function Teams({ season, edit, issues }: Part) {
             <th scope="col" className="idx">
               #
             </th>
-            <th scope="col">{tr.season.teamName}</th>
-            <th scope="col">{tr.season.stadium}</th>
-            <th scope="col">{tr.season.big}</th>
+            <th scope="col">{ui.season.teamName}</th>
+            <th scope="col">{ui.season.stadium}</th>
+            <th scope="col">{ui.season.big}</th>
             <th scope="col">
-              <span className="visually-hidden">{tr.common.remove}</span>
+              <span className="visually-hidden">{ui.common.remove}</span>
             </th>
           </tr>
         </thead>
@@ -360,17 +378,16 @@ function Teams({ season, edit, issues }: Part) {
                 <td className="idx">{i + 1}</td>
                 <td>
                   <Text
-                    label={`${tr.season.teamName} ${i + 1}`}
+                    label={`${ui.season.teamName} ${i + 1}`}
                     value={t.name}
                     invalid={fieldBad(issues, `teams[${i}].name`)}
                     onChange={(v) => edit((s) => renameTeam(s, i, v))}
                   />
                 </td>
                 <td>
-                  <Text
-                    label={`${tr.season.stadium}: ${t.name}`}
+                  <StadiumInput
+                    label={`${ui.season.stadium}: ${t.name}`}
                     value={t.stadium}
-                    wide
                     invalid={fieldBad(issues, `teams[${i}].stadium`)}
                     onChange={(v) => edit((s) => ({ ...s, teams: setAt(s.teams, i, { ...t, stadium: v }) }))}
                   />
@@ -378,7 +395,7 @@ function Teams({ season, edit, issues }: Part) {
                 <td>
                   <input
                     type="checkbox"
-                    aria-label={`${tr.season.big}: ${t.name}`}
+                    aria-label={`${ui.season.big}: ${t.name}`}
                     checked={season.big_teams.includes(t.name)}
                     onChange={(e) =>
                       edit((s) => ({
@@ -405,23 +422,23 @@ function Teams({ season, edit, issues }: Part) {
 function Groups({ season, edit, issues }: Part) {
   return (
     <Section
-      title={tr.season.groups}
-      hint={tr.season.groupsHint}
+      title={ui.season.groups}
+      hint={ui.season.groupsHint}
       issues={issues}
       paths={["city_groups"]}
       add={{
-        label: tr.season.addGroup,
+        label: ui.season.addGroup,
         onAdd: () =>
           edit((s) => ({
             ...s,
             city_groups: [
               ...s.city_groups,
-              { name: tr.season.newGroup(s.city_groups.length + 1), teams: [], max_home_per_week: 1 },
+              { name: ui.season.newGroup(s.city_groups.length + 1), teams: [], max_home_per_week: 1 },
             ],
           })),
       }}
     >
-      {season.city_groups.length === 0 && <p className="hint">{tr.season.none}</p>}
+      {season.city_groups.length === 0 && <p className="hint">{ui.season.none}</p>}
       {season.city_groups.map((g, i) => {
         const set = (v: typeof g) => edit((s) => ({ ...s, city_groups: setAt(s.city_groups, i, v) }));
         return (
@@ -429,18 +446,18 @@ function Groups({ season, edit, issues }: Part) {
             <legend className="visually-hidden">{g.name}</legend>
             <div className="fields">
               <label>
-                <span>{tr.season.groupName}</span>
+                <span>{ui.season.groupName}</span>
                 <Text
-                  label={tr.season.groupName}
+                  label={ui.season.groupName}
                   value={g.name}
                   invalid={fieldBad(issues, `city_groups[${i}].name`)}
                   onChange={(v) => set({ ...g, name: v })}
                 />
               </label>
               <label>
-                <span>{tr.season.maxHome}</span>
+                <span>{ui.season.maxHome}</span>
                 <Num
-                  label={`${tr.season.maxHome}: ${g.name}`}
+                  label={`${ui.season.maxHome}: ${g.name}`}
                   value={g.max_home_per_week}
                   min={1}
                   invalid={fieldBad(issues, `city_groups[${i}].max_home_per_week`)}
@@ -483,13 +500,13 @@ function MatchDays({ season, edit, issues }: Part) {
   const unused = WEEKDAYS.filter((d) => !season.match_days.some((m) => m.day === d));
   return (
     <Section
-      title={tr.season.days}
-      hint={tr.season.daysHint}
+      title={ui.season.days}
+      hint={ui.season.daysHint}
       issues={issues}
       paths={["match_days"]}
       {...(unused.length > 0 && {
         add: {
-          label: tr.season.addDay,
+          label: ui.season.addDay,
           onAdd: () =>
             edit((s) => ({ ...s, match_days: [...s.match_days, { day: unused[0] ?? "Mon", capacity: 1 }] })),
         },
@@ -498,10 +515,10 @@ function MatchDays({ season, edit, issues }: Part) {
       <table className="edit-table narrow">
         <thead>
           <tr>
-            <th scope="col">{tr.season.day}</th>
-            <th scope="col">{tr.season.capacity}</th>
+            <th scope="col">{ui.season.day}</th>
+            <th scope="col">{ui.season.capacity}</th>
             <th scope="col">
-              <span className="visually-hidden">{tr.common.remove}</span>
+              <span className="visually-hidden">{ui.common.remove}</span>
             </th>
           </tr>
         </thead>
@@ -510,7 +527,7 @@ function MatchDays({ season, edit, issues }: Part) {
             <ItemRows key={i} issues={issuesOfItem(issues, "match_days", i)} cols={3}>
               <td>
                 <Pick
-                  label={`${tr.season.day} ${i + 1}`}
+                  label={`${ui.season.day} ${i + 1}`}
                   value={m.day}
                   options={dayOptions(WEEKDAYS)}
                   invalid={fieldBad(issues, `match_days[${i}].day`)}
@@ -519,7 +536,7 @@ function MatchDays({ season, edit, issues }: Part) {
               </td>
               <td>
                 <Num
-                  label={`${tr.season.capacity}: ${tr.date.dayName(m.day)}`}
+                  label={`${ui.season.capacity}: ${ui.date.dayName(m.day)}`}
                   value={m.capacity}
                   invalid={fieldBad(issues, `match_days[${i}].capacity`)}
                   onChange={(v) =>
@@ -529,7 +546,7 @@ function MatchDays({ season, edit, issues }: Part) {
               </td>
               <td>
                 <RemoveButton
-                  label={tr.date.dayName(m.day)}
+                  label={ui.date.dayName(m.day)}
                   onClick={() => edit((s) => ({ ...s, match_days: dropAt(s.match_days, i) }))}
                 />
               </td>
@@ -545,12 +562,12 @@ function Weeks({ season, edit, issues }: Part) {
   const last = season.weeks[season.weeks.length - 1];
   return (
     <Section
-      title={tr.season.weeks}
-      hint={tr.season.weeksHint(season.teams.length)}
+      title={ui.season.weeks}
+      hint={ui.season.weeksHint(season.teams.length)}
       issues={issues}
       paths={["weeks"]}
       add={{
-        label: tr.season.addWeek,
+        label: ui.season.addWeek,
         onAdd: () => edit((s) => ({ ...s, weeks: [...s.weeks, last ? addDays(last, 7) : ""] })),
       }}
     >
@@ -561,14 +578,14 @@ function Weeks({ season, edit, issues }: Part) {
             <li key={i} className={own.length ? "has-issues" : undefined}>
               <span className="idx">{i + 1}</span>
               <DateIn
-                label={`${tr.season.weekNo} ${i + 1}, ${tr.season.firstDay}`}
+                label={`${ui.season.weekNo} ${i + 1}, ${ui.season.firstDay}`}
                 value={w}
                 invalid={own.length > 0}
                 onChange={(v) => edit((s) => ({ ...s, weeks: setAt(s.weeks, i, v) }))}
               />
-              <span className="weekday">{w ? tr.date.dayName(weekdayOf(w)) : ""}</span>
+              <span className="weekday">{w ? ui.date.dayName(weekdayOf(w)) : ""}</span>
               <RemoveButton
-                label={`${tr.season.weekNo} ${i + 1}`}
+                label={`${ui.season.weekNo} ${i + 1}`}
                 onClick={() => edit((s) => ({ ...s, weeks: dropAt(s.weeks, i) }))}
               />
               <IssueList issues={own} />
@@ -583,16 +600,16 @@ function Weeks({ season, edit, issues }: Part) {
 function Europe({ season, edit, issues }: Part) {
   const teams = teamOptions(season);
   const venues = [
-    { value: "home", label: tr.venue.home },
-    { value: "away", label: tr.venue.away },
+    { value: "home", label: ui.venue.home },
+    { value: "away", label: ui.venue.away },
   ];
   return (
     <Section
-      title={tr.season.europe}
+      title={ui.season.europe}
       issues={issues}
       paths={["europe"]}
       add={{
-        label: tr.season.addEurope,
+        label: ui.season.addEurope,
         onAdd: () =>
           edit((s) => ({
             ...s,
@@ -612,13 +629,13 @@ function Europe({ season, edit, issues }: Part) {
       <table className="edit-table">
         <thead>
           <tr>
-            <th scope="col">{tr.season.team}</th>
-            <th scope="col">{tr.season.date}</th>
-            <th scope="col">{tr.season.venue}</th>
-            <th scope="col">{tr.season.competition}</th>
-            <th scope="col">{tr.season.opponent}</th>
+            <th scope="col">{ui.season.team}</th>
+            <th scope="col">{ui.season.date}</th>
+            <th scope="col">{ui.season.venue}</th>
+            <th scope="col">{ui.season.competition}</th>
+            <th scope="col">{ui.season.opponent}</th>
             <th scope="col">
-              <span className="visually-hidden">{tr.common.remove}</span>
+              <span className="visually-hidden">{ui.common.remove}</span>
             </th>
           </tr>
         </thead>
@@ -630,7 +647,7 @@ function Europe({ season, edit, issues }: Part) {
               <ItemRows key={i} issues={issuesOfItem(issues, "europe", i)} cols={6}>
                 <td>
                   <Pick
-                    label={`${tr.season.team}: ${what}`}
+                    label={`${ui.season.team}: ${what}`}
                     value={e.team}
                     options={teams}
                     invalid={fieldBad(issues, `europe[${i}].team`)}
@@ -639,16 +656,16 @@ function Europe({ season, edit, issues }: Part) {
                 </td>
                 <td>
                   <DateIn
-                    label={`${tr.season.date}: ${what}`}
+                    label={`${ui.season.date}: ${what}`}
                     value={e.date}
                     invalid={fieldBad(issues, `europe[${i}].date`)}
                     onChange={(v) => set({ ...e, date: v })}
                   />
-                  <span className="weekday">{e.date ? tr.date.dayCode(weekdayOf(e.date)) : ""}</span>
+                  <span className="weekday">{e.date ? ui.date.dayCode(weekdayOf(e.date)) : ""}</span>
                 </td>
                 <td>
                   <Pick
-                    label={`${tr.season.venue}: ${what}`}
+                    label={`${ui.season.venue}: ${what}`}
                     value={e.venue}
                     options={venues}
                     onChange={(v) => set({ ...e, venue: v === "home" ? "home" : "away" })}
@@ -656,14 +673,14 @@ function Europe({ season, edit, issues }: Part) {
                 </td>
                 <td>
                   <Text
-                    label={`${tr.season.competition}: ${what}`}
+                    label={`${ui.season.competition}: ${what}`}
                     value={e.competition}
                     onChange={(v) => set({ ...e, competition: v })}
                   />
                 </td>
                 <td>
                   <Text
-                    label={`${tr.season.opponent}: ${what}`}
+                    label={`${ui.season.opponent}: ${what}`}
                     value={e.opponent}
                     onChange={(v) => set({ ...e, opponent: v })}
                   />
@@ -684,12 +701,12 @@ function Closed({ season, edit, issues }: Part) {
   const days = dayOptions(season.match_days.map((m) => m.day));
   return (
     <Section
-      title={tr.season.closed}
-      hint={tr.season.closedHint}
+      title={ui.season.closed}
+      hint={ui.season.closedHint}
       issues={issues}
       paths={["closed_days"]}
       add={{
-        label: tr.season.addClosed,
+        label: ui.season.addClosed,
         onAdd: () =>
           edit((s) => ({
             ...s,
@@ -698,38 +715,38 @@ function Closed({ season, edit, issues }: Part) {
       }}
     >
       {season.closed_days.length === 0 ? (
-        <p className="hint">{tr.season.none}</p>
+        <p className="hint">{ui.season.none}</p>
       ) : (
         <table className="edit-table">
           <thead>
             <tr>
-              <th scope="col">{tr.season.weekNo}</th>
-              <th scope="col">{tr.season.day}</th>
-              <th scope="col">{tr.season.note}</th>
+              <th scope="col">{ui.season.weekNo}</th>
+              <th scope="col">{ui.season.day}</th>
+              <th scope="col">{ui.season.note}</th>
               <th scope="col">
-                <span className="visually-hidden">{tr.common.remove}</span>
+                <span className="visually-hidden">{ui.common.remove}</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {season.closed_days.map((c, i) => {
               const set = (v: typeof c) => edit((s) => ({ ...s, closed_days: setAt(s.closed_days, i, v) }));
-              const what = `${c.week}. ${tr.season.weekNo} ${tr.date.dayName(c.day)}`;
+              const what = `${c.week}. ${ui.season.weekNo} ${ui.date.dayName(c.day)}`;
               return (
                 <ItemRows key={i} issues={issuesOfItem(issues, "closed_days", i)} cols={4}>
                   <td>
                     <Num
-                      label={`${tr.season.weekNo}: ${what}`}
+                      label={`${ui.season.weekNo}: ${what}`}
                       value={c.week}
                       min={1}
                       onChange={(v) => set({ ...c, week: v })}
                     />
                   </td>
                   <td>
-                    <Pick label={`${tr.season.day}: ${what}`} value={c.day} options={days} onChange={(v) => set({ ...c, day: v })} />
+                    <Pick label={`${ui.season.day}: ${what}`} value={c.day} options={days} onChange={(v) => set({ ...c, day: v })} />
                   </td>
                   <td>
-                    <Text label={`${tr.season.note}: ${what}`} value={c.note} wide onChange={(v) => set({ ...c, note: v })} />
+                    <Text label={`${ui.season.note}: ${what}`} value={c.note} wide onChange={(v) => set({ ...c, note: v })} />
                   </td>
                   <td>
                     <RemoveButton
@@ -751,12 +768,12 @@ function Capacities({ season, edit, issues }: Part) {
   const days = dayOptions(season.match_days.map((m) => m.day));
   return (
     <Section
-      title={tr.season.capacities}
-      hint={tr.season.capacitiesHint}
+      title={ui.season.capacities}
+      hint={ui.season.capacitiesHint}
       issues={issues}
       paths={["week_capacities"]}
       add={{
-        label: tr.season.addCapacity,
+        label: ui.season.addCapacity,
         onAdd: () =>
           edit((s) => ({
             ...s,
@@ -765,33 +782,33 @@ function Capacities({ season, edit, issues }: Part) {
       }}
     >
       {season.week_capacities.length === 0 ? (
-        <p className="hint">{tr.season.none}</p>
+        <p className="hint">{ui.season.none}</p>
       ) : (
         <table className="edit-table narrow">
           <thead>
             <tr>
-              <th scope="col">{tr.season.weekNo}</th>
-              <th scope="col">{tr.season.day}</th>
-              <th scope="col">{tr.season.capacity}</th>
+              <th scope="col">{ui.season.weekNo}</th>
+              <th scope="col">{ui.season.day}</th>
+              <th scope="col">{ui.season.capacity}</th>
               <th scope="col">
-                <span className="visually-hidden">{tr.common.remove}</span>
+                <span className="visually-hidden">{ui.common.remove}</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {season.week_capacities.map((c, i) => {
               const set = (v: typeof c) => edit((s) => ({ ...s, week_capacities: setAt(s.week_capacities, i, v) }));
-              const what = `${c.week}. ${tr.season.weekNo} ${tr.date.dayName(c.day)}`;
+              const what = `${c.week}. ${ui.season.weekNo} ${ui.date.dayName(c.day)}`;
               return (
                 <ItemRows key={i} issues={issuesOfItem(issues, "week_capacities", i)} cols={4}>
                   <td>
-                    <Num label={`${tr.season.weekNo}: ${what}`} value={c.week} min={1} onChange={(v) => set({ ...c, week: v })} />
+                    <Num label={`${ui.season.weekNo}: ${what}`} value={c.week} min={1} onChange={(v) => set({ ...c, week: v })} />
                   </td>
                   <td>
-                    <Pick label={`${tr.season.day}: ${what}`} value={c.day} options={days} onChange={(v) => set({ ...c, day: v })} />
+                    <Pick label={`${ui.season.day}: ${what}`} value={c.day} options={days} onChange={(v) => set({ ...c, day: v })} />
                   </td>
                   <td>
-                    <Num label={`${tr.season.capacity}: ${what}`} value={c.capacity} onChange={(v) => set({ ...c, capacity: v })} />
+                    <Num label={`${ui.season.capacity}: ${what}`} value={c.capacity} onChange={(v) => set({ ...c, capacity: v })} />
                   </td>
                   <td>
                     <RemoveButton
@@ -813,12 +830,12 @@ function Postponed({ season, edit, issues }: Part) {
   const teams = teamOptions(season);
   return (
     <Section
-      title={tr.season.postponed}
-      hint={tr.season.postponedHint}
+      title={ui.season.postponed}
+      hint={ui.season.postponedHint}
       issues={issues}
       paths={["postponed"]}
       add={{
-        label: tr.season.addPostponed,
+        label: ui.season.addPostponed,
         onAdd: () =>
           edit((s) => ({
             ...s,
@@ -830,18 +847,18 @@ function Postponed({ season, edit, issues }: Part) {
       }}
     >
       {season.postponed.length === 0 ? (
-        <p className="hint">{tr.season.none}</p>
+        <p className="hint">{ui.season.none}</p>
       ) : (
         <table className="edit-table">
           <thead>
             <tr>
-              <th scope="col">{tr.season.home}</th>
-              <th scope="col">{tr.season.away}</th>
-              <th scope="col">{tr.season.weekNo}</th>
-              <th scope="col">{tr.season.date}</th>
-              <th scope="col">{tr.season.note}</th>
+              <th scope="col">{ui.season.home}</th>
+              <th scope="col">{ui.season.away}</th>
+              <th scope="col">{ui.season.weekNo}</th>
+              <th scope="col">{ui.season.date}</th>
+              <th scope="col">{ui.season.note}</th>
               <th scope="col">
-                <span className="visually-hidden">{tr.common.remove}</span>
+                <span className="visually-hidden">{ui.common.remove}</span>
               </th>
             </tr>
           </thead>
@@ -852,19 +869,19 @@ function Postponed({ season, edit, issues }: Part) {
               return (
                 <ItemRows key={i} issues={issuesOfItem(issues, "postponed", i)} cols={6}>
                   <td>
-                    <Pick label={`${tr.season.home}: ${what}`} value={p.home} options={teams} onChange={(v) => set({ ...p, home: v })} />
+                    <Pick label={`${ui.season.home}: ${what}`} value={p.home} options={teams} onChange={(v) => set({ ...p, home: v })} />
                   </td>
                   <td>
-                    <Pick label={`${tr.season.away}: ${what}`} value={p.away} options={teams} onChange={(v) => set({ ...p, away: v })} />
+                    <Pick label={`${ui.season.away}: ${what}`} value={p.away} options={teams} onChange={(v) => set({ ...p, away: v })} />
                   </td>
                   <td>
-                    <Num label={`${tr.season.weekNo}: ${what}`} value={p.week} min={1} onChange={(v) => set({ ...p, week: v })} />
+                    <Num label={`${ui.season.weekNo}: ${what}`} value={p.week} min={1} onChange={(v) => set({ ...p, week: v })} />
                   </td>
                   <td>
-                    <DateIn label={`${tr.season.date}: ${what}`} value={p.date} onChange={(v) => set({ ...p, date: v })} />
+                    <DateIn label={`${ui.season.date}: ${what}`} value={p.date} onChange={(v) => set({ ...p, date: v })} />
                   </td>
                   <td>
-                    <Text label={`${tr.season.note}: ${what}`} value={p.note} wide onChange={(v) => set({ ...p, note: v })} />
+                    <Text label={`${ui.season.note}: ${what}`} value={p.note} wide onChange={(v) => set({ ...p, note: v })} />
                   </td>
                   <td>
                     <RemoveButton label={what} onClick={() => edit((s) => ({ ...s, postponed: dropAt(s.postponed, i) }))} />

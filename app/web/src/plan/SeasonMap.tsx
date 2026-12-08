@@ -6,11 +6,12 @@
 // outline at the old day.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { tr } from "../strings";
+import { ui } from "../strings";
 import { shortReason } from "./explain";
 import { layoutMap } from "./layout";
 import type { Cell, EuropeMark, MapModel } from "./transform";
 import { fatigueStep, weekBefore } from "./transform";
+import { titleCaseTr } from "../season/edit";
 
 interface Props {
   model: MapModel;
@@ -90,7 +91,6 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
     }
   };
 
-  const markH = rowH - 8;
   const out: ReactNode[] = [];
 
   // week header, separators, international breaks
@@ -103,21 +103,21 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
           {w.number}
         </text>
         <text x={mid} y={32} className="axis" textAnchor="middle">
-          {tr.date.short(w.firstDay)}
+          {ui.date.short(w.firstDay)}
         </text>
         <line x1={x - 0.5} x2={x - 0.5} y1={L.headerH} y2={L.height - 4} className="week-rule" />
       </g>,
     );
     if (w.breakBefore)
       out.push(
-        <text key={`br${w.index}`} x={x - L.breakGap / 2 - 1} y={32} className="axis" textAnchor="middle">
-          {tr.map.weekBreak}
+        <text key={`br${w.index}`} x={x - L.breakGap / 2 - 1} y={15} className="axis" textAnchor="middle">
+          {ui.map.weekBreak}
         </text>,
       );
   });
 
   // table header
-  const cols = [tr.map.columns.eu, tr.map.columns.league, tr.map.columns.total, tr.map.columns.breaks];
+  const cols = [ui.map.columns.eu, ui.map.columns.league, ui.map.columns.total, ui.map.columns.breaks];
   cols.forEach((c, k) =>
     out.push(
       <text key={`col${k}`} x={L.tableX + (k + 1) * L.colW - 4} y={32} className="col-head" textAnchor="end">
@@ -140,7 +140,7 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
           role="button"
           tabIndex={0}
           aria-pressed={selected}
-          aria-label={tr.map.teamButton(row.team, row.total)}
+          aria-label={ui.map.teamButton(row.team, row.total)}
           onClick={() => onTeam(row.team)}
           onKeyDown={(e) => activate(e, () => onTeam(row.team))}
         >
@@ -206,9 +206,13 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
       if (!c) return;
       // an off-week game is drawn on its real date, narrow, in the gutter it falls in
       const off = c.dayIndex < 0;
-      const mw = off ? 8 : Math.max(6, L.slotW - 2);
-      const x = off ? L.gutterX(weekBefore(model.weeks, c.date)) - mw / 2 : L.slotX(w, c.dayIndex) + 1;
       const step = fatigueStep(c.points);
+      // hierarchy (DESIGN §1): a penalised game is the strongest mark (full slot, full
+      // colour, digit ≥ 11 px), an ordinary game a thin light-grey bar
+      const { mw, mh } = markSize(step > 0, L.slotW, rowH);
+      const centre = (d: number) => L.slotX(w, d) + L.slotW / 2;
+      const sx = off ? L.gutterX(weekBefore(model.weeks, c.date)) : centre(c.dayIndex);
+      const x = sx - mw / 2;
       const isSel = c.key === selectedGame;
       const focused = focus.r === r && focus.w === w;
       const old = moved?.get(c.key);
@@ -225,9 +229,9 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
           tabIndex={focused ? 0 : -1}
           aria-pressed={isSel}
           aria-label={
-            tr.map.gameLabel(row.team, c.week, c.opponent, tr.venue[c.venue], tr.date.long(c.date), c.points) +
-            (isMoved ? tr.map.movedSuffix : "") +
-            (off ? tr.map.offWeekSuffix : "")
+            ui.map.gameLabel(row.team, c.week, c.opponent, ui.venue[c.venue], ui.date.long(c.date), c.points) +
+            (isMoved ? ui.map.movedSuffix : "") +
+            (off ? ui.map.offWeekSuffix : "")
           }
           onClick={() => {
             setFocus({ r, w });
@@ -252,10 +256,10 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
         >
           {isMoved && !off && old >= 0 && old !== c.dayIndex && (
             <rect
-              x={L.slotX(w, old) + 1.5}
-              y={y + 4.5}
+              x={centre(old) - mw / 2 + 0.5}
+              y={cy - mh / 2 + 0.5}
               width={mw - 1}
-              height={markH - 1}
+              height={mh - 1}
               className="ghost"
             />
           )}
@@ -269,9 +273,9 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
           >
             <rect
               x={x}
-              y={y + 4}
+              y={cy - mh / 2}
               width={mw}
-              height={markH}
+              height={mh}
               className={`mark f${step}${isMoved ? " moved" : ""}`}
             />
             {c.points > 0 && (
@@ -287,29 +291,30 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
 
   return (
     <div className="map-wrap">
-      <svg width={L.width} height={L.height} className="map" role="group" aria-label={tr.map.label}>
+      <svg width={L.width} height={L.height} className="map" role="group" aria-label={ui.map.label}>
         {out}
       </svg>
-      {hover && <Tooltip hover={hover} width={L.width} />}
+      {hover && <Tooltip hover={hover} width={L.width} stadiumOf={model.stadiumOf} />}
     </div>
   );
 }
 
-function Tooltip({ hover, width }: { hover: Hover; width: number }) {
-  const left = Math.min(Math.max(hover.x - 20, 0), width - 260);
+function Tooltip({ hover, width, stadiumOf }: { hover: Hover; width: number; stadiumOf: (t: string) => string }) {
+  const left = Math.min(Math.max(hover.x - 20, 0), width - 360);
   let lines: string[];
   if (hover.kind === "game") {
     const c = hover.cell;
     lines = [
-      `${tr.date.long(c.date)} · ${c.home} – ${c.away}`,
-      `${hover.team} (${tr.venue[c.venue]}): ${
-        c.points ? `${tr.explain.points(c.points)}, ${shortReason(c.items)}` : tr.explain.noPenaltyShort
+      `${ui.date.long(c.date)} · ${c.home} – ${c.away}` +
+        (stadiumOf(c.home) ? ` · ${titleCaseTr(stadiumOf(c.home))}` : ""),
+      `${hover.team} (${ui.venue[c.venue]}): ${
+        c.points ? `${ui.explain.points(c.points)}, ${shortReason(c.items)}` : ui.explain.noPenaltyShort
       }`,
     ];
-    if (hover.oldDay) lines.push(tr.map.movedFrom(tr.date.dayName(hover.oldDay)));
+    if (hover.oldDay) lines.push(ui.map.movedFrom(ui.date.dayName(hover.oldDay)));
   } else {
     const e = hover.e;
-    lines = [`${tr.date.long(e.date)} · ${e.competition}`, `${e.team} – ${e.opponent} (${tr.venue[e.venue]})`];
+    lines = [`${ui.date.long(e.date)} · ${e.competition}`, `${e.team} – ${e.opponent} (${ui.venue[e.venue]})`];
   }
   return (
     <div className="tooltip" style={{ left, top: hover.y - 50 }} role="tooltip">
@@ -318,4 +323,12 @@ function Tooltip({ hover, width }: { hover: Hover; width: number }) {
       ))}
     </div>
   );
+}
+
+/** Width and height of a game mark: penalised games fill their slot (at least 11 px, so
+ * the digit fits), ordinary games are a thin bar. */
+export function markSize(penalised: boolean, slotW: number, rowH: number): { mw: number; mh: number } {
+  return penalised
+    ? { mw: Math.max(11, Math.round(slotW) + 1), mh: rowH - 5 }
+    : { mw: Math.max(3, Math.round(slotW * 0.4)), mh: rowH - 12 };
 }

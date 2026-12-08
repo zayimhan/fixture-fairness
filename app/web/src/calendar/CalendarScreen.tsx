@@ -11,7 +11,7 @@ import { planRequest } from "../plan/PlanScreen";
 import { buildWeeks, weekBefore } from "../plan/transform";
 import { defaultRevealDate, europeDates, shiftedEuropeDate, weekdayOf } from "../season/edit";
 import { useStore } from "../state/store";
-import { tr } from "../strings";
+import { ui } from "../strings";
 import { Busy, ErrorNote } from "../ui/Feedback";
 import { Outcome } from "./Outcome";
 
@@ -29,19 +29,19 @@ export function CalendarScreen() {
   return (
     <main className="screen">
       <div className="screen-head">
-        <h1>{tr.calendar.title}</h1>
+        <h1>{ui.calendar.title}</h1>
       </div>
       <Tabs.Root
         value={calendar.mode}
         onValueChange={(v) => setCalendar({ ...calendar, mode: v === "move" ? "move" : "reveal" })}
         activationMode="manual"
       >
-        <Tabs.List className="tabs" aria-label={tr.calendar.tabsLabel}>
+        <Tabs.List className="tabs" aria-label={ui.calendar.tabsLabel}>
           <Tabs.Trigger value="reveal" className="tab">
-            {tr.calendar.revealTab}
+            {ui.calendar.revealTab}
           </Tabs.Trigger>
           <Tabs.Trigger value="move" className="tab">
-            {tr.calendar.moveTab}
+            {ui.calendar.moveTab}
           </Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="reveal" className="tab-panel">
@@ -69,7 +69,7 @@ function Reveal() {
 
   return (
     <>
-      <p className="intro">{tr.calendar.revealIntro}</p>
+      <p className="intro">{ui.calendar.revealIntro}</p>
       <form
         className="controls"
         onSubmit={(e) => {
@@ -88,17 +88,17 @@ function Reveal() {
         }}
       >
         <label>
-          <span>{tr.calendar.fromDate}</span>
+          <span>{ui.calendar.fromDate}</span>
           <select value={from} onChange={(e) => setFrom(e.target.value)}>
             {dates.map((d) => (
               <option key={d} value={d}>
-                {tr.date.long(d)}
+                {ui.date.long(d)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span>{tr.calendar.seed}</span>
+          <span>{ui.calendar.seed}</span>
           <input
             type="number"
             min={0}
@@ -109,12 +109,12 @@ function Reveal() {
           />
         </label>
         <label>
-          <span>{tr.calendar.budget}</span>
+          <span>{ui.calendar.budget}</span>
           <input
             type="number"
             min={0}
-            className="seed"
-            placeholder={tr.common.unlimited}
+            className="budget-input"
+            placeholder={ui.common.unlimited}
             value={budget}
             aria-describedby="budget-hint"
             onChange={(e) => setBudget(e.target.value)}
@@ -123,29 +123,29 @@ function Reveal() {
         {loaded?.realFixture && (
           <label className="check">
             <input type="checkbox" checked={useReal} onChange={(e) => setUseReal(e.target.checked)} />
-            <span>{tr.calendar.useReal}</span>
+            <span>{ui.calendar.useReal}</span>
           </label>
         )}
         <button type="submit" disabled={!from}>
-          {tr.calendar.reveal}
+          {ui.calendar.reveal}
         </button>
         <span id="budget-hint" className="visually-hidden">
-          {tr.calendar.budgetHint}
+          {ui.calendar.budgetHint}
         </span>
       </form>
       {q.isFetching ? (
-        <Busy text={tr.calendar.working} />
+        <Busy text={ui.calendar.working} />
       ) : q.isError ? (
         <ErrorNote error={q.error} />
       ) : (
         q.data &&
         (!q.data.ok || !q.data.result || !q.data.published_games || !q.data.planned ? (
           <div className="note error" role="alert">
-            <p>{tr.common.reason(q.data.message)}</p>
+            <p>{ui.common.reason(q.data.message)}</p>
           </div>
         ) : (
           <>
-            <p className="summary">{tr.calendar.revealed(q.data.played_weeks, q.data.moved_europe.length)}</p>
+            <p className="summary">{ui.calendar.revealed(q.data.played_weeks, q.data.moved_europe.length)}</p>
             <Outcome
               result={q.data.result}
               planned={q.data.planned}
@@ -197,12 +197,12 @@ function Move() {
   return (
     <>
       <p className="intro">
-        {tr.calendar.moveIntro} ({tr.plan.designs[plan.design]}, {tr.plan.seed.toLowerCase()} {plan.seed})
+        {ui.calendar.moveIntro} ({ui.plan.designs[plan.design]}, {ui.plan.seed.toLowerCase()} {plan.seed})
       </p>
-      {published.isFetching && <Busy text={tr.plan.working} />}
+      {published.isFetching && <Busy text={ui.plan.working} />}
       {published.isError && <ErrorNote error={published.error} />}
       {published.data && !published.data.ok && !published.isFetching && (
-        <p className="note error">{tr.calendar.needPlan}</p>
+        <p className="note error">{ui.calendar.needPlan}</p>
       )}
       <form
         className="controls"
@@ -222,26 +222,26 @@ function Move() {
         }}
       >
         <label>
-          <span>{tr.calendar.game}</span>
+          <span>{ui.calendar.game}</span>
           <select value={pick} onChange={(e) => choose(Number(e.target.value))} className="wide-select">
             {games.map((g, k) => (
               <option key={k} value={k}>
-                {tr.calendar.europeOption(
+                {ui.calendar.europeOption(
                   g.team,
-                  tr.date.short(g.date),
+                  ui.date.short(g.date),
                   g.opponent || g.competition,
-                  tr.venue[g.venue],
+                  ui.venue[g.venue],
                 )}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span>{tr.calendar.newDate}</span>
+          <span>{ui.calendar.newDate}</span>
           <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
         </label>
         <label>
-          <span>{tr.calendar.played}</span>
+          <span>{ui.calendar.played}</span>
           <input
             type="number"
             min={0}
@@ -252,22 +252,22 @@ function Move() {
           />
         </label>
         <label>
-          <span>{tr.calendar.budget}</span>
+          <span>{ui.calendar.budget}</span>
           <input
             type="number"
             min={0}
-            className="seed"
-            placeholder={tr.common.unlimited}
+            className="budget-input"
+            placeholder={ui.common.unlimited}
             value={budget}
             onChange={(e) => setBudget(e.target.value)}
           />
         </label>
         <button type="submit" disabled={!ready || !newDate}>
-          {tr.calendar.reschedule}
+          {ui.calendar.reschedule}
         </button>
       </form>
       {q.isFetching ? (
-        <Busy text={tr.calendar.workingMove} />
+        <Busy text={ui.calendar.workingMove} />
       ) : q.isError ? (
         <ErrorNote error={q.error} />
       ) : (
