@@ -5,16 +5,18 @@
 \label{tab:e3}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{llrrrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-Season & Method & max mean (worst) & p95 & $\Sigma P$ & at max & $P_i{>}0$ & $\Sigma P^L$ \\
+Method & \begin{tabular}[b]{@{}r@{}}$\max_i P_i$\\mean (worst)\end{tabular} & p95 & $\Sigma_i P_i$ & \begin{tabular}[b]{@{}r@{}}at\\max\end{tabular} & $P_i{>}0$ & $\Sigma P^L$ \\
 \midrule
-synth-18 & D2/C1 & 1.05 (2) & 2.00 & 3.40 & 3.21 & 3.31 & 0.00 \\
-synth-18 & D2/C1-sum & 1.70 (4) & 3.00 & 3.40 & 1.79 & 2.64 & 0.00 \\
-synth-18 & D2/C0-fair & 1.13 (2) & 2.00 & 3.48 & 2.99 & 3.33 & 0.00 \\
-synth-18-hard & D2/C1 & 4.75 (6) & 5.00 & 25.23 & 3.85 & 6.70 & 0.00 \\
-synth-18-hard & D2/C1-sum & 6.58 (11) & 8.05 & 25.21 & 1.36 & 6.58 & 0.00 \\
-synth-18-hard & D2/C0-fair & 5.22 (7) & 6.00 & 27.61 & 2.49 & 7.08 & 0.14 \\
+\multicolumn{7}{l}{\textit{synth-18}} \\
+D2/C1 & 1.05 (2) & 2.00 & 3.40 & 3.21 & 3.31 & 0.00 \\
+D2/C1-sum & 1.70 (4) & 3.00 & 3.40 & 1.79 & 2.64 & 0.00 \\
+D2/C0-fair & 1.13 (2) & 2.00 & 3.48 & 2.99 & 3.33 & 0.00 \\
+\multicolumn{7}{l}{\textit{synth-18-hard}} \\
+D2/C1 & 4.75 (6) & 5.00 & 25.23 & 3.85 & 6.70 & 0.00 \\
+D2/C1-sum & 6.58 (11) & 8.05 & 25.21 & 1.36 & 6.58 & 0.00 \\
+D2/C0-fair & 5.22 (7) & 6.00 & 27.61 & 2.49 & 7.08 & 0.14 \\
 \bottomrule
 \end{tabular}
 \end{table}

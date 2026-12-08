@@ -42,6 +42,7 @@ import pandas as pd
 from experiments.common import (
     METRICS,
     ROOT,
+    Group,
     Task,
     design_of,
     estimate_seconds,
@@ -79,10 +80,10 @@ ORGANISER_KINDS = (
 PREFERENCE_KINDS = ("capacity", "city_cap")
 LABELS = {
     "real": "real (TFF)",
-    "real/C0-fair": "real pairings, C0-fair days",
-    "real/C1": "real pairings, C1 days",
-    "real/C1-sameslots": "same, real games per day and week",
-    "real/C1-inweek": "same, postponed games in their week",
+    "real/C0-fair": "pairings + C0-fair days",
+    "real/C1": "pairings + C1 days",
+    "real/C1-sameslots": "same, real slots",
+    "real/C1-inweek": "same, postponed in week",
     "D2/C1": "D2/C1 draws",
     "R1": "R1 (no draw)",
 }
@@ -367,7 +368,7 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         head = setting
         if real is not None:
             head += f" ({real.teams:.0f} teams, {real.weeks:.0f} weeks)"
-        rows.append([f"\\multicolumn{{8}}{{l}}{{\\textit{{{head}}}}}"])
+        rows.append(Group(head))
         for method in REAL_METHODS:
             r = _one(raw, setting, method)
             if r is None or r.status == "none":
@@ -419,35 +420,55 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
                     "--",
                 ]
             )
+    header = [
+        "Schedule",
+        r"$\max_i P_i$",
+        r"$\Sigma_i P_i$",
+        r"$P_i{>}0$",
+        "breaks",
+        "org.",
+        "pref.",
+        "draws $<$/$=$/$>$\nreal \\%",
+    ]
+    align = "lrrrrrrr"
+    # organiser / preference violations: a column only if some schedule has one
+    data = [r for r in rows if not isinstance(r, Group)]
+    if all(float(r[5]) == 0 and float(r[6]) == 0 for r in data):
+        rows = [r if isinstance(r, Group) else [*r[:5], r[7]] for r in rows]
+        header = [*header[:5], header[7]]
+        align = "lrrrrr"
+        clean = (
+            " No schedule breaks an organiser-type rule (same date or week, European date, "
+            "stadium clash, big-team spacing) or one of our preferences (day capacity, "
+            "closed days, city cap)."
+        )
+    else:
+        clean = ""
     return latex_table(
         paper / "tables" / "e7_main.tex",
-        [
-            "Schedule",
-            r"$\max_i P_i$",
-            r"$\Sigma_i P_i$",
-            r"$P_i{>}0$",
-            "breaks",
-            "org.",
-            "pref.",
-            r"draws $<$/$=$/$>$ real \%",
-        ],
+        header,
         rows,
         'E7: real S\\"uper Lig first halves vs the method, same season file and code for both '
-        "seasons (19 teams with BYE, 18 teams). Real pairings: the real fixture with only "
-        "the match days re-assigned, postponed games fixed to their real dates; same: with "
-        "exactly the real number of games per day in every week, or with the postponed games "
-        "played in their own week instead. D2/C1: mean "
+        "seasons (19 teams with BYE, 18 teams). pairings: the real fixture with only "
+        "the match days re-assigned, postponed games fixed to their real dates; same: C1 with "
+        "exactly the real number of games per day in every week (real slots), or with the "
+        "postponed games played in their own week instead. D2/C1: mean "
         r"(min--max) of $\max_i P_i$ over the draws (a new draw ignores the postponed list); "
-        r"R1: incumbent and proven lower bound on $\max_i P_i$ of any fixture with the same "
-        "rules (no postponed games). org./pref.: hard-rule violations of organiser-type "
-        "rules (same date or week, European date, stadium clash, big-team spacing) and of "
-        "our own preferences (day capacity, closed days, city cap), summed over the draws; "
-        "the preferences are taken from the real fixtures (capacities and city cap = their "
-        "maxima), so the real fixtures meet them by construction. Off-week (postponed) "
-        "games are information, see Table~\\ref{tab:e7real}. Last column: share of draws "
+        r"R1: incumbent and proven lower bound (LB) on $\max_i P_i$ of any fixture with the "
+        "same rules (no postponed games). "
+        + (
+            "org./pref.: hard-rule violations of organiser-type rules (same date or week, "
+            "European date, stadium clash, big-team spacing) and of our own preferences (day "
+            "capacity, closed days, city cap), summed over the draws. "
+            if not clean
+            else ""
+        )
+        + "The preferences are taken from the real fixtures (capacities and city cap = their "
+        "maxima), so the real fixtures meet them by construction." + clean + " Off-week "
+        "(postponed) games: Table~\\ref{tab:e7real}. Last column: share of draws "
         r"with $\max_i P_i$ below / equal to / above the real fixture.",
         "tab:e7",
-        align="lrrrrrrr",
+        align=align,
     )
 
 
@@ -507,11 +528,11 @@ def reveal_table(raw: pd.DataFrame, paper: Path) -> Path:
         paper / "tables" / "e7_reveal.tex",
         [
             "Published",
-            r"planned max / $\Sigma$",
-            r"do nothing",
-            r"resched.",
-            "changes",
-            r"budget $k=0,1,\dots$",
+            "planned",
+            "do\nnothing",
+            "resched.",
+            "chan-\nges",
+            "budget\n$k=0,1,\\dots$",
         ],
         rows,
         f"E7, reveal scenario on the real {REVEAL_SEASON} calendar: planned with every "

@@ -253,6 +253,7 @@ def curve(raw: pd.DataFrame, setting: str) -> pd.DataFrame:
 
 def main_table(raw: pd.DataFrame, paper: Path) -> Path:
     rows = []
+    infeasible: list[float] = []
     for setting in SETTINGS:
         d = raw[raw.setting == setting]
         nothing = d[d.method == "nothing"].set_index("draw")
@@ -263,6 +264,7 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         k0 = c[c.k == 0]
         t = stats(unl.seconds)
         improved = (unl["max"] < nothing.loc[unl.index, "max"]).mean()
+        infeasible.append(100 * (1 - k0.feasible.mean()))
         rows.append(
             [
                 LABELS[setting],
@@ -271,21 +273,27 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
                 f"{unl['max'].mean():.2f} / {unl['total'].mean():.1f}",
                 f"{unl.changes.mean():.1f} ({unl.changes.max():.0f})",
                 f"{100 * improved:.0f}",
-                f"{100 * (1 - k0.feasible.mean()):.0f}",
                 f"{t['median']:.2f} ({t['worst']:.1f})",
             ]
         )
+    k0_note = (
+        r" With $k{=}0$ (no change) every scenario stays feasible: no published day becomes "
+        "forbidden."
+        if infeasible and max(infeasible) == 0
+        else r" Scenarios infeasible with $k{=}0$: "
+        + ", ".join(f"{x:.0f}\\,\\%" for x in infeasible)
+        + "."
+    )
     return latex_table(
         paper / "tables" / "e5_main.tex",
         [
             "Scenario",
             "$n$",
-            r"do nothing max / $\Sigma$",
-            r"resched. max / $\Sigma$",
-            "changes (max)",
-            r"impr. \%",
-            r"$k{=}0$ inf. \%",
-            "time s med. (max)",
+            "do nothing\n$\\max_i P_i$ / $\\Sigma$",
+            "resched.\n$\\max_i P_i$ / $\\Sigma$",
+            "changes\nmean (max)",
+            "impr.\n\\%",
+            "time s\nmed. (max)",
         ],
         rows,
         f"E5: reschedule of published D2/C1 schedules ({SEASON_NAME}, draws 0--{PUBLISHED - 1}) "
@@ -293,10 +301,10 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         "B: planned with the league phase on Thursday, real days revealed before the first "
         "league-phase game. do nothing: published days under the new calendar; resched.: "
         r"unlimited reschedule (min $\max_i P_i$, then changes, then $\Sigma_i P_i$); impr.: "
-        r"scenarios where the reschedule lowers $\max_i P_i$; $k{=}0$ inf.: a published day is "
-        "no longer allowed; time: all three steps of the unlimited reschedule.",
+        r"scenarios where the reschedule lowers $\max_i P_i$; time: all three steps of the "
+        "unlimited reschedule." + k0_note,
         "tab:e5",
-        align="lrrrrrrr",
+        align="lrrrrrr",
     )
 
 
@@ -363,7 +371,7 @@ def budget_plot(raw: pd.DataFrame, paper: Path) -> Path:
         ax.set_xlim(-0.5, top + 0.5)
         ax.set_ylim(bottom=0)  # an axis from 0: small differences are not exaggerated
     left.set_ylabel(r"mean $\mathrm{max}_i\,P_i$")
-    left.legend(frameon=False, loc="lower left")
+    left.legend(frameon=False, loc="lower left", fontsize=8)  # subscript w_0 >= 5.6 pt
     return save(fig, paper / "figures" / "e5_budget_curve.pdf")
 
 

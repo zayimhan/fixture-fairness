@@ -138,6 +138,18 @@ gives do nothing 3 / 10 → 2 changed games → 2 / 7:
 python -m fixture_opt.cli reveal seasons/demo-2026-27/season.yaml --from 2026-09-15 --seed 2 --budget-curve
 ```
 
+## Paper
+
+The paper is not in this repository: it lives in `../paper-overleaf/`, a local replica of
+its Overleaf project (DECISIONS #38). After the experiments, copy the tables and figures,
+the season-map screenshots and `numbers.tex` (every number quoted in the text) there:
+
+```bash
+python tools/export_paper_assets.py               # tables, figures, numbers.tex + checks
+python tools/export_paper_assets.py --screenshots # also re-take the map screenshots (Playwright)
+python tools/export_paper_assets.py --check-only  # only check table widths and figure fonts
+```
+
 ## Experiments
 
 One script per experiment in `experiments/` (`docs/EXPERIMENTS.md`). Raw rows go to

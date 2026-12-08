@@ -40,7 +40,9 @@ fixture-fairness/
   experiments/                 # one script per experiment (docs/EXPERIMENTS.md); use api.py
   tools/                       # real-data collection (stdlib, `python -I`): collect_common.py,
                                # collect_<season>/config.json, season_yaml.py (season.yaml
-                               # from the verified csv files + the modelling decisions)
+                               # from the verified csv files + the modelling decisions);
+                               # export_paper_assets.py (tables, figures, map screenshots and
+                               # numbers.tex into ../paper-overleaf/, DECISIONS #38)
   seasons/                     # season input folders (synthetic, real, fictional demo-2026-27)
   results/                     # generated, gitignored
   paper/                       # tables/*.tex and figures/*.pdf written by experiments/

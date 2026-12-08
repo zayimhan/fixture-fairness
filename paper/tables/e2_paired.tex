@@ -5,14 +5,16 @@
 \label{tab:e2-paired}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{llrlrr}
+\begin{tabular}{lrlrr}
 \toprule
-Season & vs & $n$ & $\Delta$ max [95\,\% CI] & $p$ & lower/eq./higher \% \\
+vs & $n$ & \begin{tabular}[b]{@{}l@{}}$\Delta \max_i P_i$\\[95\,\% CI]\end{tabular} & $p$ & \begin{tabular}[b]{@{}r@{}}lower/eq./\\higher \%\end{tabular} \\
 \midrule
-synth-18 & D0 & 1000 & 0.00 [-0.02, 0.02] & 0.918 & 4.8/90.5/4.7 \\
-synth-18 & D1 & 1000 & 0.01 [-0.01, 0.03] & 0.168 & 3.8/91.1/5.1 \\
-synth-18-hard & D0 & 1000 & 0.02 [-0.02, 0.06] & 0.4 & 19.1/59.9/21.0 \\
-synth-18-hard & D1 & 1000 & -0.01 [-0.06, 0.03] & 0.462 & 20.3/60.5/19.2 \\
+\multicolumn{5}{l}{\textit{synth-18}} \\
+D0 & 1000 & 0.00 [-0.02, 0.02] & 0.918 & 4.8/90.5/4.7 \\
+D1 & 1000 & 0.01 [-0.01, 0.03] & 0.168 & 3.8/91.1/5.1 \\
+\multicolumn{5}{l}{\textit{synth-18-hard}} \\
+D0 & 1000 & 0.02 [-0.02, 0.06] & 0.4 & 19.1/59.9/21.0 \\
+D1 & 1000 & -0.01 [-0.06, 0.03] & 0.462 & 20.3/60.5/19.2 \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -22,6 +22,7 @@ from matplotlib.ticker import MaxNLocator
 
 from experiments.common import (
     METRICS,
+    Group,
     Task,
     figure,
     file_season,
@@ -110,51 +111,50 @@ def report(raw: pd.DataFrame, paper: Path) -> list[Path]:
 
 
 def main_table(main: pd.DataFrame, paper: Path) -> Path:
-    rows = []
+    rows: list = []
+    breaks: set[float] = set()
     for season in SEASONS:
         df = main[main.season == season]
+        rows.append(Group(season))
         for m in METHODS:
             d = df[df.method == m]
             if d.empty:
                 continue
             s = stats(d["max"])
+            breaks |= set(d["breaks"].round(2))
             rows.append(
                 [
-                    season,
                     m,
                     f"{s['mean']:.2f} ({s['worst']:.0f})",
-                    s["median"],
                     s["p95"],
                     d["total"].mean(),
                     d["teams_pos"].mean(),
                     d["league"].mean(),
                     100 * (d["v_draw"] > 0).mean(),
-                    d["breaks"].mean(),
                 ]
             )
     n = main.groupby("method").size().min() // max(1, main.season.nunique())
+    same = f" Every schedule has {breaks.pop():.0f} breaks." if len(breaks) == 1 else ""
     return latex_table(
         paper / "tables" / "e1_main.tex",
         [
-            "Season",
             "Method",
-            "max mean (worst)",
-            "med.",
+            "$\\max_i P_i$\nmean (worst)",
             "p95",
-            "$\\Sigma P$",
+            "$\\Sigma_i P_i$",
             "$P_i{>}0$",
             "$\\Sigma P^L$",
-            "viol.\\,\\%",
-            "breaks",
+            "viol.\n\\%",
         ],
         rows,
         f"E1: manual-like planning (D0/C0), greedy baselines on the D2 draw (C0 in fixture "
         f"order, C0-prio: constrained games first, C0-fair: constrained games first and the "
         f"day that keeps the worse-off team lowest) and the proposed D2/C1, {n} draws per "
-        "season, same draw seeds. viol.\\,\\%: draws breaking a draw rule (big spacing, city "
-        "cap, shared stadium). Paired tests: Table~\\ref{tab:e1-paired}.",
+        "season, same draw seeds. Means over the draws; $P_i{>}0$: teams with a penalty; "
+        "viol.\\,\\%: draws breaking a draw rule (big spacing, city cap, shared stadium)."
+        f"{same} Paired tests: Table~\\ref{{tab:e1-paired}}.",
         "tab:e1",
-        align="llrrrrrrrr",
+        align="lrrrrrr",
     )
 
 
@@ -164,15 +164,15 @@ def paired_table(main: pd.DataFrame, europe: pd.DataFrame, paper: Path) -> Path:
     groups = [(s, main[main.season == s]) for s in SEASONS]
     if not europe.empty:
         groups.append(("sweep $m{=}3..7$", europe))
-    rows = []
+    rows: list = []
     for name, df in groups:
+        rows.append(Group(name))
         for other in BASELINES:
             r = paired(df, PROPOSED, other)
             if not r["n"]:
                 continue
             rows.append(
                 [
-                    name,
                     other,
                     r["n"],
                     fmt_ci(r),
@@ -182,14 +182,14 @@ def paired_table(main: pd.DataFrame, europe: pd.DataFrame, paper: Path) -> Path:
             )
     return latex_table(
         paper / "tables" / "e1_paired.tex",
-        ["Draws", "vs", "$n$", "$\\Delta$ max [95\\,\\% CI]", "$p$", "lower/eq./higher \\%"],
+        ["vs", "$n$", "$\\Delta \\max_i P_i$\n[95\\,\\% CI]", "$p$", "lower/eq./\nhigher \\%"],
         rows,
-        "E1: D2/C1 vs each baseline on the same draws. $\\Delta$ max: mean of "
+        "E1: D2/C1 vs each baseline $X$ on the same draws. $\\Delta \\max_i P_i$: mean of "
         "$\\max_i P_i(\\mathrm{D2/C1}) - \\max_i P_i(X)$ with a 95\\,\\% bootstrap CI "
         "(10{,}000 resamples); $p$: Wilcoxon signed-rank test (two-sided); last column: "
         "share of draws where D2/C1 is lower / equal / higher.",
         "tab:e1-paired",
-        align="llrlrr",
+        align="lrlrr",
     )
 
 

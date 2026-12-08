@@ -24,6 +24,7 @@ from experiments.common import (
     HATCHES,
     MARKERS,
     METRICS,
+    Group,
     Task,
     figure,
     file_season,
@@ -117,17 +118,19 @@ def report(raw: pd.DataFrame, paper: Path) -> list[Path]:
 
 
 def design_table(df: pd.DataFrame, paper: Path) -> Path:
-    rows = []
+    rows: list = []
+    breaks: set[float] = set()
     for season in SEASONS:
+        rows.append(Group(season))
         for m in DESIGNS:
             d = df[(df.season == season) & (df.method == m)]
             d = d[d.status == "optimal"]
             if d.empty:
                 continue
             s = stats(d["max"])
+            breaks |= set(d["breaks"].round(2))
             rows.append(
                 [
-                    season,
                     m.split("/")[0],
                     f"{s['mean']:.2f} ({s['worst']:.0f})",
                     s["p95"],
@@ -136,29 +139,27 @@ def design_table(df: pd.DataFrame, paper: Path) -> Path:
                     d["v_big"].mean(),
                     d["v_city"].mean(),
                     d["v_s2"].mean(),
-                    d["breaks"].mean(),
                 ]
             )
+    same = f" Every schedule has {breaks.pop():.0f} breaks." if len(breaks) == 1 else ""
     return latex_table(
         paper / "tables" / "e2_designs.tex",
         [
-            "Season",
             "Design",
-            "max mean (worst)",
+            "$\\max_i P_i$\nmean (worst)",
             "p95",
-            "$\\Sigma P$",
-            "viol.\\,\\%",
+            "$\\Sigma_i P_i$",
+            "viol.\n\\%",
             "big",
             "city",
             "$S_2$",
-            "breaks",
         ],
         rows,
         "E2: draw designs with fairness-optimal match days (C1), same draw seeds. "
         "viol.\\,\\%: draws breaking a draw rule; big / city / $S_2$: mean number of "
-        "violated weeks of big-team spacing, city home cap and shared stadiums.",
+        "violated weeks of big-team spacing, city home cap and shared stadiums." + same,
         "tab:e2",
-        align="llrrrrrrrr",
+        align="lrrrrrrr",
     )
 
 
@@ -166,16 +167,16 @@ def design_paired_table(df: pd.DataFrame, paper: Path) -> Path:
     """D2/C1 vs D0/C1 and D1/C1 on the same draws: mean difference of max_i P_i (95 %
     bootstrap CI) and the Wilcoxon p-value; draws where a design is infeasible are left out."""
     ok = df[df.status == "optimal"]
-    rows = []
+    rows: list = []
     for season in SEASONS:
         d = ok[ok.season == season]
+        rows.append(Group(season))
         for other in DESIGNS[:-1]:
             r = paired(d, "D2/C1", other)
             if not r["n"]:
                 continue
             rows.append(
                 [
-                    season,
                     other.split("/")[0],
                     r["n"],
                     fmt_ci(r),
@@ -185,13 +186,13 @@ def design_paired_table(df: pd.DataFrame, paper: Path) -> Path:
             )
     return latex_table(
         paper / "tables" / "e2_paired.tex",
-        ["Season", "vs", "$n$", r"$\Delta$ max [95\,\% CI]", "$p$", r"lower/eq./higher \%"],
+        ["vs", "$n$", "$\\Delta \\max_i P_i$\n[95\\,\\% CI]", "$p$", "lower/eq./\nhigher \\%"],
         rows,
         "E2: D2 vs the designs without draw rules, both with C1 days, same draws. "
         r"$\Delta$ max: mean of $\max_i P_i(\mathrm{D2}) - \max_i P_i(X)$ with a "
         r"95\,\% bootstrap CI; $p$: Wilcoxon signed-rank test (two-sided).",
         "tab:e2-paired",
-        align="llrlrr",
+        align="lrlrr",
     )
 
 

@@ -188,7 +188,8 @@ def report(raw: pd.DataFrame, paper: Path) -> list[Path]:
 
 
 def reference_table(draws: pd.DataFrame, r1: pd.DataFrame, paper: Path) -> Path:
-    rows = []
+    cols: list[list] = []  # one column per season
+    names: list[str] = []
     for setting in SETTINGS:
         d = draws[draws.setting == setting]
         if setting not in r1.index or d.empty:
@@ -197,45 +198,46 @@ def reference_table(draws: pd.DataFrame, r1: pd.DataFrame, paper: Path) -> Path:
         lb = z_floor(r)
         best = d.sort_values(["max", "total"]).iloc[0]
         at_inc = d[d["max"] == r.z_inc]
-        rows.append(
+        names.append(SEASON_NAMES[setting])
+        cols.append(
             [
-                SEASON_NAMES[setting],
                 f"{r.time_limit:.0f}",
                 f"{r.z_inc:.0f} / {lb}",
-                "yes" if r.z_status == "optimal" else f"{100 * r.z_gap:.0f}\\,\\%",
-                "--" if pd.isna(r.t_inc) else f"{r.t_inc:.0f} / {r.t_bound:.1f}",
+                "proven" if r.z_status == "optimal" else f"{100 * r.z_gap:.0f}\\,\\%",
+                "--" if pd.isna(r.t_inc) else f"{r.t_inc:.0f} / {r.t_bound:.0f}",
                 f"{best['max']:.0f} / {best.total:.0f}",
                 len(d),
-                100 * (d["max"] <= lb).mean(),
-                100 * (d["max"] == lb + 1).mean(),
-                100 * (d["max"] >= lb + 2).mean(),
+                f"{100 * (d['max'] <= lb).mean():.1f}",
+                f"{100 * (d['max'] == lb + 1).mean():.1f}",
+                f"{100 * (d['max'] >= lb + 2).mean():.1f}",
                 "--" if at_inc.empty else f"{at_inc.total.mean():.1f}",
             ]
         )
+    labels = [
+        "R1 time limit per step (s)",
+        r"R1 $\max_i P_i$ / LB",
+        "R1 step 1 gap",
+        r"R1 $\Sigma_i P_i$ / bound",
+        r"best draw $\max_i P_i$ / $\Sigma_i P_i$",
+        "D2/C1 draws $n$",
+        r"draws at LB (\%)",
+        r"draws at LB$+1$ (\%)",
+        r"draws at $\geq$LB$+2$ (\%)",
+        r"mean $\Sigma_i P_i$ at R1's max",
+    ]
+    rows = [[label] + [c[k] for c in cols] for k, label in enumerate(labels)]
     return latex_table(
         paper / "tables" / "e4_reference.tex",
-        [
-            "Season",
-            "limit s",
-            "R1 max / LB",
-            "proven",
-            r"R1 $\Sigma$ / bd.",
-            "best draw",
-            "$n$",
-            r"$\le$LB \%",
-            r"LB+1 \%",
-            r"$\ge$LB+2 \%",
-            r"$\Sigma$ at R1 max",
-        ],
+        ["", *names],
         rows,
         "E4: the no-draw reference R1 (fixture and days in one ILP, D2 rules, warm start "
-        "from the best D2/C1 draw) vs the D2/C1 draws. R1 max / LB: incumbent and proven "
-        r"lower bound $\lceil$bound$\rceil$ on $\max_i P_i$ of any fixture; R1 $\Sigma$ / "
-        r"bd.: step 2 incumbent and bound; the last four columns: share of draws whose "
-        r"$\max_i P_i$ is at the bound, one above, two or more above, and the mean "
+        "from the best D2/C1 draw) vs the D2/C1 draws. LB: proven lower bound "
+        r"$\lceil$bound$\rceil$ on $\max_i P_i$ of any fixture with the same rules; R1 "
+        r"$\Sigma_i P_i$: step 2 incumbent and bound; the draw rows give the share of draws "
+        r"whose $\max_i P_i$ is at the bound, one above, two or more above, and the mean "
         r"$\Sigma_i P_i$ of the draws that reach R1's $\max_i P_i$.",
         "tab:e4",
-        align="lrrrrrrrrrr",
+        align="l" + "r" * len(names),
     )
 
 

@@ -31,12 +31,14 @@ import pandas as pd
 from experiments.common import (
     METRICS,
     SECONDS,
+    Group,
     Task,
     figure,
     file_season,
     fmt,
     fmt_ci,
     fmt_p,
+    header_cell,
     latex_table,
     mean_ci,
     paired,
@@ -333,19 +335,22 @@ def settings_of(param: str) -> list[tuple[str, str]]:
 
 
 def sensitivity_table(df: pd.DataFrame, paper: Path) -> Path:
-    rows = []
+    rows: list = []
+    ps: list[float] = []
     for param in PARAM_LABELS:
+        rows.append(Group(PARAM_LABELS[param]))
         for setting, value in settings_of(param):
             d = df[df.setting == setting]
             if d.empty:
                 continue
             ok = solved(d)
-            label = f"{value} (default)" if setting == "base" else value
+            shown = {"increasing": "incr."}.get(value, value)
+            label = f"{shown}$^*$" if setting == "base" else shown
             if ok.empty:
                 reason = str(d.reason.dropna().iloc[0]) if d.reason.notna().any() else ""
                 short = reason.rstrip(".").split(". ")[-1]  # "cap 3 is too small, 4 would work"
-                text = "infeasible D2 design" + (f": {latex_escape(short)}" if short else "")
-                rows.append([PARAM_LABELS[param], label, f"\\multicolumn{{5}}{{l}}{{{text}}}"])
+                text = "D2 design infeasible" + (f": {latex_escape(short)}" if short else "")
+                rows.append([label, f"\\multicolumn{{4}}{{l}}{{{text}}}"])
                 continue
             cells = []
             for m in METHODS:
@@ -353,35 +358,31 @@ def sensitivity_table(df: pd.DataFrame, paper: Path) -> Path:
                 cells.append(f"{s['mean']:.2f} ({s['worst']:.0f})")
             sums = [ok[ok.method == m]["total"].mean() for m in METHODS]
             r = paired(ok, *METHODS)
-            rows.append(
-                [
-                    PARAM_LABELS[param],
-                    label,
-                    *cells,
-                    f"{sums[0]:.1f} / {sums[1]:.1f}",
-                    fmt_ci(r),
-                    fmt_p(r.get("p")),
-                ]
-            )
+            ps.append(r.get("p") if r.get("p") is not None else 1.0)
+            rows.append([label, *cells, f"{sums[0]:.1f} / {sums[1]:.1f}", fmt_ci(r)])
     n = solved(df).groupby(["setting", "method"]).size().min() if len(solved(df)) else 0
+    p_note = (
+        r" Wilcoxon signed-rank $p < 10^{-4}$ in every setting."
+        if ps and max(ps) < 1e-4
+        else " Wilcoxon $p$ per setting: " + ", ".join(fmt_p(p) for p in ps) + "."
+    )
     return latex_table(
         paper / "tables" / "e6_sensitivity.tex",
         [
-            "Parameter",
             "value",
-            "C1 max (worst)",
-            "C0-fair max (worst)",
-            r"$\Sigma P$ C1 / C0-fair",
-            r"$\Delta$ max [95\,\% CI]",
-            "$p$",
+            "C1 $\\max_i P_i$\nmean (worst)",
+            "C0-fair $\\max_i P_i$\nmean (worst)",
+            "$\\Sigma_i P_i$\nC1 / C0-fair",
+            "$\\Delta \\max_i P_i$\n[95\\,\\% CI]",
         ],
         rows,
         f"E6: sensitivity on {HARD}, {n} D2 draws per setting, one parameter changed at a "
-        r"time. $\Delta$: paired mean of $\max_i P_i$(C1) $-$ $\max_i P_i$(C0-fair) with a "
-        r"95\,\% bootstrap CI; $p$: Wilcoxon signed-rank test. Under the linear table "
-        r"$\varphi(k) = k$ the points are not comparable with the other rows.",
+        r"time ($^*$: default). $\Delta$: paired mean of $\max_i P_i$(C1) $-$ "
+        r"$\max_i P_i$(C0-fair) with a 95\,\% bootstrap CI." + p_note + r" Penalty table "
+        r"$\varphi$: incr.\ $k(k+1)/2$ or linear $k$; under the linear table the points are "
+        "not comparable with the other rows.",
         "tab:e6-sens",
-        align="llrrrlr",
+        align="lrrrl",
     )
 
 
@@ -459,10 +460,10 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
             [
                 "(a) Stage C",
                 "$n$",
-                r"cert. weak \%",
-                r"cert. strong \%",
-                "mean LP",
-                "mean $Z^*$",
+                "cert.\nweak \\%",
+                "cert.\nstrong \\%",
+                "mean\nLP",
+                "mean\n$Z^*$",
             ],
             rows,
         )
@@ -491,10 +492,10 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
             [
                 "(b) linearisation",
                 "$n$",
-                "mean LP",
-                "step 1 nodes (max)",
-                "step 1 s (max)",
-                "C1 s (max)",
+                "mean\nLP",
+                "step 1 nodes\nmean (max)",
+                "step 1 s\nmean (max)",
+                "C1 s\nmean (max)",
             ],
             rows,
         )
@@ -517,12 +518,12 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
     blocks.append(
         (
             [
-                "(c) Stage A, synth-8",
+                "(c) Stage A",
                 "$n$",
                 "layouts",
-                r"ILP = enum. \%",
-                "mean LP gap",
-                "max LP gap",
+                "ILP =\nenum. \\%",
+                "mean\nLP gap",
+                "max\nLP gap",
             ],
             rows,
         )
@@ -550,10 +551,10 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
             [
                 "(d) capacity +1",
                 "$n$",
-                "mean dual",
-                r"dual $\neq 0$ \%",
-                r"$\Delta Z^*$ (lower \%)",
-                r"$\Delta\Sigma P$",
+                "mean\ndual",
+                "dual\n$\\neq 0$ \\%",
+                "$\\Delta Z^*$\n(lower \\%)",
+                "$\\Delta\\Sigma_i P_i$",
             ],
             rows,
         )
@@ -561,12 +562,13 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
     return block_table(
         paper / "tables" / "e6_certification.tex",
         blocks,
-        r"E6: certification (MODEL \S 10). (a) draws whose $Z^*$ is proven by the step 1 LP "
-        r"bound alone ($\lceil$LP$\rceil = Z^*$). (b) C1 with the weak and the strong "
+        r"E6: certification of the optimal values. (a) draws whose $Z^*$ is proven by the "
+        r"step 1 LP bound alone ($\lceil$LP$\rceil = Z^*$). (b) C1 with the weak and the strong "
         f"linearisation on the same {HARD} draws (LP: step 1 relaxation). (c) Stage A ILP "
-        "vs enumeration of all feasible layouts, one random weight vector per draw; LP gap = "
-        "LP $-$ ILP of the layout objective. (d) summed LP duals of the day-capacity rows of "
-        r"the step 1 relaxation vs the integer change of $Z^*$ and $\Sigma_i P_i$ after "
+        "on synth-8 vs enumeration of all feasible layouts, one random weight vector per "
+        "draw; LP gap = LP $-$ ILP of the layout objective. (d) summed LP duals of the "
+        r"day-capacity rows of the step 1 relaxation vs the integer change of $Z^*$ and "
+        r"$\Sigma_i P_i$ after "
         "$C_d + 1$ (an indicator only: the dual of a relaxation is not a price of the integer "
         "problem).",
         "tab:e6-cert",
@@ -589,7 +591,8 @@ def block_table(path: Path, blocks, caption: str, label: str) -> Path:
     for i, (header, rows) in enumerate(blocks):
         if i:
             lines.append("\\midrule")
-        lines.append(" & ".join(f"\\textit{{{h}}}" for h in header) + " \\\\")
+        cells = [header_cell(h, "l" if k == 0 else "r") for k, h in enumerate(header)]
+        lines.append(" & ".join(f"{{\\itshape {c}}}" for c in cells) + " \\\\")
         lines.append("\\cmidrule(lr){1-" + str(ncols) + "}")
         lines += [" & ".join(fmt(c) for c in row) + " \\\\" for row in rows]
     lines += ["\\bottomrule", "\\end{tabular}", "\\end{table}"]

@@ -19,6 +19,7 @@ import pandas as pd
 
 from experiments.common import (
     METRICS,
+    Group,
     Task,
     figure,
     file_season,
@@ -71,8 +72,9 @@ def report(raw: pd.DataFrame, paper: Path) -> list[Path]:
 
 
 def main_table(df: pd.DataFrame, paper: Path) -> Path:
-    rows = []
+    rows: list = []
     for season in SEASONS:
+        rows.append(Group(season))
         for m in METHODS:
             d = df[(df.season == season) & (df.method == m)]
             if d.empty:
@@ -80,7 +82,6 @@ def main_table(df: pd.DataFrame, paper: Path) -> Path:
             s = stats(d["max"])
             rows.append(
                 [
-                    season,
                     m,
                     f"{s['mean']:.2f} ({s['worst']:.0f})",
                     s["p95"],
@@ -94,12 +95,11 @@ def main_table(df: pd.DataFrame, paper: Path) -> Path:
     return latex_table(
         paper / "tables" / "e3_main.tex",
         [
-            "Season",
             "Method",
-            "max mean (worst)",
+            "$\\max_i P_i$\nmean (worst)",
             "p95",
-            r"$\Sigma P$",
-            "at max",
+            r"$\Sigma_i P_i$",
+            "at\nmax",
             "$P_i{>}0$",
             r"$\Sigma P^L$",
         ],
@@ -109,39 +109,41 @@ def main_table(df: pd.DataFrame, paper: Path) -> Path:
         r"sharing the worst penalty $\max_i P_i$; $P_i{>}0$: teams with a penalty (every "
         r"draw has a team with $P_i = 0$, so the range equals $\max_i P_i$).",
         "tab:e3",
-        align="llrrrrrr",
+        align="lrrrrrr",
     )
 
 
 def paired_table(df: pd.DataFrame, paper: Path) -> Path:
-    rows = []
+    rows: list = []
+    ns: set[int] = set()
     for season in SEASONS:
         d = df[df.season == season]
+        rows.append(Group(season))
         for other in METHODS[1:]:
             for value, label in (("max", r"$\max_i P_i$"), ("total", r"$\Sigma_i P_i$")):
                 r = paired(d, "D2/C1", other, value)
                 if not r["n"]:
                     continue
+                ns.add(r["n"])
                 rows.append(
                     [
-                        season,
                         other,
                         label,
-                        r["n"],
                         fmt_ci(r),
                         fmt_p(r["p"]),
                         f"{100 * r['lower']:.1f}/{100 * r['tie']:.1f}/{100 * r['higher']:.1f}",
                     ]
                 )
+    n = f" {ns.pop()} draws per season." if len(ns) == 1 else ""
     return latex_table(
         paper / "tables" / "e3_paired.tex",
-        ["Season", "vs", "metric", "$n$", r"$\Delta$ [95\,\% CI]", "$p$", r"lower/eq./higher \%"],
+        ["vs $X$", "metric", "$\\Delta$\n[95\\,\\% CI]", "$p$", "lower/eq./\nhigher \\%"],
         rows,
         r"E3: D2/C1 vs $X$ on the same draws. $\Delta$: mean of metric(D2/C1) $-$ metric($X$) "
         r"with a 95\,\% bootstrap CI; $p$: Wilcoxon signed-rank test (two-sided); last "
-        "column: share of draws where D2/C1 is lower / equal / higher.",
+        "column: share of draws where D2/C1 is lower / equal / higher." + n,
         "tab:e3-paired",
-        align="lllrlrr",
+        align="lllrr",
     )
 
 

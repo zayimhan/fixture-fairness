@@ -65,6 +65,18 @@ round-robin league and assigns match days, case study Turkish Süper Lig.
 - The paper must contain an **AI usage statement** (syllabus: undeclared AI use counts as
   plagiarism).
 
+## Paper (DECISIONS #38)
+
+- The paper lives in `../paper-overleaf/` (local replica of an Overleaf project, synced by
+  the Overleaf Workshop VS Code extension). No .tex/.bib/PDF of the paper in this
+  repository; nothing from `../paper-overleaf/` is committed or pushed.
+- Assets go there only through `tools/` scripts: `python tools/export_paper_assets.py
+  [--screenshots]` (tables, figures, map screenshots, `numbers.tex`). Every number in the
+  text comes from `numbers.tex` or a table.
+- Never touch the Overleaf credentials or the extension's settings. Never write build
+  artefacts (.aux, .log, .pdf, …) into `../paper-overleaf/`: compile in a temporary copy
+  outside it. Every figure there < 1 MB.
+
 ## Git
 
 - One commit per completed step (or sub-step): `Step N: <what>` + bullet list.
