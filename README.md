@@ -67,7 +67,12 @@ npm run check:types    # fails if src/api/schema.d.ts is stale
 npm run e2e            # Playwright smoke test of the four screens (starts both servers;
                        # first time: npx playwright install chromium)
 npm run screenshots    # docs/design/11c-fix/*.png
+npm run demo           # build, then the live demo flow of docs/DEMO.md against
+                       # python -m app.server on :8000 (start it first)
 ```
+
+The live demo script (under 3 minutes, with what to say and what you should see) is
+[`docs/DEMO.md`](docs/DEMO.md).
 
 After changing `app/server/models.py`: `python -m app.server.openapi` (OpenAPI file),
 then `npm run gen:types` in `app/web` (TypeScript types).
