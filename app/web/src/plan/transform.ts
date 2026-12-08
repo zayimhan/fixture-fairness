@@ -26,6 +26,7 @@ export interface EuropeMark {
   competition: string;
   opponent: string;
   after: number; // index of the week after which it is played (-1: before week 1)
+  pre: number; // position among the team's pre-season games (after = -1), else -1
 }
 
 export interface Cell {
@@ -49,6 +50,7 @@ export interface TeamRow {
   breaks: number;
   cells: (Cell | undefined)[]; // by week index
   europe: EuropeMark[];
+  breakWeeks: number[]; // week indices w with a break between w and w + 1
 }
 
 export interface MapModel {
@@ -57,6 +59,8 @@ export interface MapModel {
   rows: TeamRow[]; // sorted: highest P_i first, ties by name (Turkish collation)
   europeOf: (team: string, date: string) => EuropeMark | undefined;
   stadiumOf: (team: string) => string; // as in the season file ("" if unknown)
+  shortOf: (team: string) => string; // unique short name ("FEN", "T03")
+  preSeason: number; // most pre-season European games of one team (0: no pre-season column)
 }
 
 const DAY_MS = 86_400_000;
@@ -67,6 +71,47 @@ export function daysBetween(a: string, b: string): number {
 
 export function gameKey(g: { week: number; home: string; away: string }): string {
   return `${g.week}|${g.home}|${g.away}`;
+}
+
+/** Week indices w in which the team has games in w and w + 1 at the same venue (home–home
+ * or away–away): its breaks, as `fixture_breaks` of the library counts them. */
+export function breakWeeks(cells: readonly (Cell | undefined)[]): number[] {
+  const out: number[] = [];
+  for (let w = 0; w + 1 < cells.length; w++) {
+    const a = cells[w];
+    const b = cells[w + 1];
+    if (a && b && a.venue === b.venue) out.push(w);
+  }
+  return out;
+}
+
+/** A unique short name per team, at most 3–4 characters: the first three letters
+ * ("Fenerbahçe" → "FEN"), else first letter + digits or last letters ("Team 03" → "T03"),
+ * else the name itself. */
+export function shortNames(teams: readonly string[]): Map<string, string> {
+  const up = (s: string) => s.toLocaleUpperCase("tr");
+  const candidates = (name: string): string[] => {
+    const letters = [...name.replace(/[^\p{L}\p{N}]/gu, "")];
+    const digits = name.replace(/\D/g, "");
+    const first = letters[0] ?? "";
+    return [
+      up(letters.slice(0, 3).join("")),
+      ...(digits ? [up(first) + digits.slice(-2)] : []),
+      up(letters.slice(0, 2).join("") + (letters.at(-1) ?? "")),
+      up(first + letters.slice(-2).join("")),
+      name,
+    ];
+  };
+  const level = new Map(teams.map((t) => [t, 0]));
+  const pick = (t: string) => candidates(t)[Math.min(level.get(t) ?? 0, candidates(t).length - 1)] ?? t;
+  for (let round = 0; round < 5; round++) {
+    const seen = new Map<string, string[]>();
+    for (const t of teams) seen.set(pick(t), [...(seen.get(pick(t)) ?? []), t]);
+    const clash = [...seen.values()].filter((g) => g.length > 1).flat();
+    if (clash.length === 0) break;
+    for (const t of clash) level.set(t, (level.get(t) ?? 0) + 1);
+  }
+  return new Map(teams.map((t) => [t, pick(t)]));
 }
 
 export function buildWeeks(season: MapSeason): WeekInfo[] {
@@ -99,7 +144,15 @@ export function buildMap(season: MapSeason, games: readonly GameOut[], report: R
     competition: e.competition ?? "",
     opponent: e.opponent ?? "",
     after: weekBefore(weeks, e.date),
+    pre: -1,
   }));
+  // pre-season games: one place each in the pre-season column, in date order
+  const preCount = new Map<string, number>();
+  for (const e of [...europe].sort((a, b) => a.date.localeCompare(b.date)))
+    if (e.after < 0) {
+      e.pre = preCount.get(e.team) ?? 0;
+      preCount.set(e.team, e.pre + 1);
+    }
   const rows: TeamRow[] = season.teams.map((t) => {
     const total = report?.teams.find((x) => x.team === t.name);
     return {
@@ -110,6 +163,7 @@ export function buildMap(season: MapSeason, games: readonly GameOut[], report: R
       breaks: total?.breaks ?? 0,
       cells: weeks.map(() => undefined),
       europe: europe.filter((e) => e.team === t.name),
+      breakWeeks: [],
     };
   });
   const byTeam = new Map(rows.map((r) => [r.team, r]));
@@ -136,13 +190,17 @@ export function buildMap(season: MapSeason, games: readonly GameOut[], report: R
     }
   }
 
+  for (const row of rows) row.breakWeeks = breakWeeks(row.cells);
   const collator = new Intl.Collator("tr");
   rows.sort((a, b) => b.total - a.total || collator.compare(a.team, b.team));
   const europeOf = (team: string, date: string) =>
     europe.find((e) => e.team === team && e.date === date);
   const stadiums = new Map(season.teams.map((t) => [t.name, t.stadium ?? ""]));
   const stadiumOf = (team: string) => stadiums.get(team) ?? "";
-  return { days, weeks, rows, europeOf, stadiumOf };
+  const shorts = shortNames(season.teams.map((t) => t.name));
+  const shortOf = (team: string) => shorts.get(team) ?? team;
+  const preSeason = Math.max(0, ...preCount.values());
+  return { days, weeks, rows, europeOf, stadiumOf, shortOf, preSeason };
 }
 
 /** The game shown when nothing is selected: the most expensive term (ties: earliest). */

@@ -44,11 +44,11 @@ export function MapPanel({ model, moved, title = ui.map.title, showWeek = false,
         <div className="map-head">
           <h2 id="map-title">{title}</h2>
           <Legend
-            days={model.days}
             moved={moved !== undefined && moved.size > 0}
             offWeek={model.rows.some((r) => r.cells.some((c) => c !== undefined && c.dayIndex < 0))}
           />
         </div>
+        <p className="map-intro">{ui.map.intro}</p>
         <div ref={widthRef} className="map-scroll">
           <SeasonMap
             model={model}
@@ -74,19 +74,15 @@ export function MapPanel({ model, moved, title = ui.map.title, showWeek = false,
   );
 }
 
-function Legend({ days, moved, offWeek }: { days: string[]; moved: boolean; offWeek: boolean }) {
+function Legend({ moved, offWeek }: { moved: boolean; offWeek: boolean }) {
   return (
     <ul className="legend">
       <li>
-        <svg width={days.length * 11} height={14} aria-hidden="true">
-          {days.map((_, d) => (
-            <g key={d}>
-              <rect x={d * 11 + 1} y={1} width={9} height={12} className="slot-box" />
-              {d === 1 && <rect x={d * 11 + 4} y={3.5} width={3} height={7} className="mark f0" />}
-            </g>
-          ))}
+        <svg width={18} height={14} aria-hidden="true">
+          <rect x={1} y={2} width={5} height={10} className="mark f0 home" />
+          <rect x={11.75} y={2.75} width={4.5} height={8.5} className="mark f0 away" />
         </svg>
-        {ui.map.legendGame} ({days.map(ui.date.dayCode).join(" ")})
+        {ui.map.legendGame}
       </li>
       <li>
         <svg width={12} height={12} aria-hidden="true">
@@ -112,6 +108,14 @@ function Legend({ days, moved, offWeek }: { days: string[]; moved: boolean; offW
           ))}
         </svg>
         {ui.map.legendPenalty}
+      </li>
+      <li>
+        <svg width={30} height={14} aria-hidden="true">
+          <line x1={4} x2={26} y1={7} y2={7} className="break-line" />
+          <rect x={1.5} y={2} width={5} height={10} className="mark f0 home" />
+          <rect x={23.5} y={2} width={5} height={10} className="mark f0 home" />
+        </svg>
+        {ui.map.legendBreak}
       </li>
       {offWeek && (
         <li>

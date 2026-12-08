@@ -8,6 +8,7 @@ import { explainItem, shortReason } from "./explain";
 import { layoutMap, MAP } from "./layout";
 import { markSize } from "./SeasonMap";
 import {
+  breakWeeks,
   buildMap,
   buildWeeks,
   cellsOfGame,
@@ -17,6 +18,7 @@ import {
   gameKey,
   gamesOfWeek,
   movedFrom,
+  shortNames,
   weekBefore,
 } from "./transform";
 
@@ -113,6 +115,36 @@ describe("explain", () => {
   });
 });
 
+describe("breaks, short names, pre-season", () => {
+  it("finds every break the library counts", () => {
+    for (const row of model.rows) expect(row.breakWeeks.length).toBe(row.breaks);
+    expect(model.rows.reduce((s, r) => s + r.breakWeeks.length, 0)).toBe(16);
+  });
+  it("pairs a break's two games: same venue in consecutive weeks", () => {
+    for (const row of model.rows)
+      for (const w of row.breakWeeks) expect(row.cells[w]?.venue).toBe(row.cells[w + 1]?.venue);
+    expect(breakWeeks([undefined, undefined])).toEqual([]);
+  });
+  it("gives every team a unique short name", () => {
+    const real = shortNames(season.teams.map((t) => t.name));
+    expect(real.get("Fenerbahçe")).toBe("FEN");
+    expect(real.get("Başakşehir")).toBe("BAŞ");
+    expect(new Set(real.values()).size).toBe(season.teams.length);
+    const synth = shortNames(Array.from({ length: 18 }, (_, i) => `Team ${String(i + 1).padStart(2, "0")}`));
+    expect(synth.get("Team 03")).toBe("T03");
+    expect(new Set(synth.values()).size).toBe(18);
+    expect(model.shortOf("Galatasaray")).toBe("GAL");
+  });
+  it("places each pre-season European game of a team on its own spot", () => {
+    for (const row of model.rows) {
+      const pre = row.europe.filter((e) => e.after < 0);
+      expect(pre.map((e) => e.pre).sort()).toEqual(pre.map((_, k) => k));
+      expect(row.europe.filter((e) => e.after >= 0).every((e) => e.pre === -1)).toBe(true);
+    }
+    expect(model.preSeason).toBe(Math.max(...model.rows.map((r) => r.europe.filter((e) => e.after < 0).length)));
+  });
+});
+
 describe("markSize", () => {
   it("makes penalised games the strongest marks", () => {
     const pen = markSize(true, 10, 24);
@@ -128,9 +160,25 @@ describe("layoutMap", () => {
   it("fills the width between the label column and the table", () => {
     const L = layoutMap(1376, weeks, 4, 18, 26);
     expect(L.width).toBeCloseTo(1376, 0);
-    expect(L.tableX + MAP.columns * MAP.colW).toBe(L.width);
+    expect(L.colX(3)).toBe(L.width);
     expect(L.slotX(0, 0)).toBe(MAP.labelW + MAP.labelGap + MAP.leadGutter);
     expect(L.weekX(4) - L.weekX(3)).toBeCloseTo(L.weekW + MAP.breakGap);
+  });
+  it("adds a pre-season column with one place per game", () => {
+    const L = layoutMap(1376, weeks, 4, 18, 26, 3);
+    expect(L.preW).toBe(Math.max(MAP.preMin, 3 * MAP.preStep + 2 * MAP.prePad));
+    expect(L.slotX(0, 0)).toBe(L.preX + L.preW);
+    expect(L.preMarkX(1) - L.preMarkX(0)).toBe(MAP.preStep);
+    expect((L.preMarkX(0) + L.preMarkX(2)) / 2).toBeCloseTo(L.preX + L.preW / 2);
+  });
+  it("expands the selected row: the rows below move down by the strip", () => {
+    const flat = layoutMap(1376, weeks, 4, 18, 26);
+    const open = layoutMap(1376, weeks, 4, 18, 26, 0, 2);
+    expect(open.rowY(2)).toBe(flat.rowY(2));
+    expect(open.rowY(3)).toBe(flat.rowY(3) + MAP.stripH);
+    expect(open.stripY).toBe(flat.rowY(3));
+    expect(open.height).toBe(flat.height + MAP.stripH);
+    expect(flat.stripY).toBe(-1);
   });
   it("keeps week columns between the minimum and maximum width", () => {
     expect(layoutMap(400, weeks, 4, 18, 26).weekW).toBe(MAP.minWeek);

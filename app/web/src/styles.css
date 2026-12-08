@@ -6,6 +6,7 @@
   --paper: #f3f4f1;
   --europe: #1a64a6;
   --moved: #0b7a61;
+  --break: #7a4fb0;
   --mark: #9aa3aa;
   --f1: #efb23a;
   --f1-line: #8a6508;
@@ -209,6 +210,55 @@ h2 {
 .map text {
   fill: var(--ink);
 }
+.map-intro {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--graphite);
+}
+.day-letter {
+  font-size: 10px;
+  font-weight: 500;
+  fill: var(--graphite) !important;
+  opacity: 0.8;
+}
+.axis.small {
+  font-size: 11px;
+}
+.hatch {
+  stroke: var(--rule);
+  stroke-width: 2;
+}
+.intl .hit,
+.pre-head .hit {
+  fill: transparent;
+}
+.break-line {
+  stroke: var(--break);
+  stroke-width: 1.5;
+}
+.legend .break-line {
+  stroke-width: 2;
+}
+.team-caret {
+  font-size: 11px;
+  fill: var(--graphite) !important;
+}
+.strip-band {
+  fill: var(--band);
+}
+.strip-head {
+  font-size: 13px;
+  font-weight: 600;
+}
+.strip-opp {
+  font-size: 12px;
+  font-weight: 600;
+}
+.strip-day {
+  font-size: 11px;
+  fill: var(--graphite) !important;
+}
 .week-number {
   font-size: 13px;
   font-weight: 500;
@@ -312,6 +362,32 @@ h2 {
   fill: var(--f4);
   stroke: var(--f4-line);
 }
+/* away games: outlined; a penalised away game keeps a tint of its colour */
+.mark.away.f0 {
+  fill: var(--paper);
+  stroke: var(--mark);
+  stroke-width: 1.5;
+}
+.mark.away.f1 {
+  fill: color-mix(in srgb, var(--f1) 30%, var(--paper));
+  stroke: var(--f1-line);
+  stroke-width: 2;
+}
+.mark.away.f2 {
+  fill: color-mix(in srgb, var(--f2) 30%, var(--paper));
+  stroke: var(--f2-line);
+  stroke-width: 2;
+}
+.mark.away.f3 {
+  fill: color-mix(in srgb, var(--f3) 25%, var(--paper));
+  stroke: var(--f3);
+  stroke-width: 2;
+}
+.mark.away.f4 {
+  fill: color-mix(in srgb, var(--f4) 22%, var(--paper));
+  stroke: var(--f4);
+  stroke-width: 2;
+}
 .digit {
   font-size: 12px;
   font-weight: 600;
@@ -320,6 +396,12 @@ h2 {
 .digit.f3,
 .digit.f4 {
   fill: #fff !important;
+}
+.digit.away.f3 {
+  fill: var(--f3-line) !important;
+}
+.digit.away.f4 {
+  fill: var(--f4-line) !important;
 }
 .legend .digit {
   fill: var(--ink);

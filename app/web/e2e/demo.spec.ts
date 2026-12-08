@@ -46,7 +46,7 @@ test("live demo: 2025-26 reveal, then synth-18-hard reveal", async ({ page }) =>
   await page.getByRole("spinbutton", { name: "Draw seed" }).fill("5");
   await page.getByRole("button", { name: "Run draw" }).click();
   await expect(page.locator(".summary")).toHaveText(
-    "The most tired team has 2 penalty points; 6 points in total, on 4 teams. Breaks: 16 (reported, not penalised).",
+    "The most tired team has 2 penalty points; 6 points in total, on 4 teams. H/A breaks: 16 (reported, not penalised).",
   );
   await page.getByRole("button", { name: /^Fenerbahçe, 2 penalty points/ }).click();
   await expect(page.getByText(/6 Nov \(Viktoria Plzeň, away\), 4 required: 1 point\./)).toBeVisible();

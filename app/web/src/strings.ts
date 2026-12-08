@@ -70,7 +70,7 @@ export const ui = {
       { strong: count(total, "point") },
       { text: " in total, on " },
       { strong: count(teams, "team") },
-      { text: ". Breaks: " },
+      { text: ". H/A breaks: " },
       { strong: `${breaks}` },
       { text: " (reported, not penalised)." },
     ],
@@ -78,20 +78,46 @@ export const ui = {
   map: {
     title: "Season map",
     label: "Season map: rows are teams, columns are weeks",
-    legendGame: "game; its place in the week is the match day",
+    intro:
+      "Each row is a team's first half: one mark per game, placed on its match day; colour shows rest penalties.",
+    legendGame: "league game: filled home, outlined away",
     legendEuropeHome: "European game, home",
     legendEuropeAway: "European game, away",
     legendPenalty: "penalty points",
-    weekBreak: "break",
+    legendBreak: "break: two home or two away games in a row",
+    intlBreak: ["Intl.", "break"] as const,
+    intlBreakTip: "International break, no league games",
+    preSeason: ["Pre-", "season"] as const,
+    preSeasonTip: "European games before week 1",
     legendMoved: "moved game (dashed: its old day)",
     movedSuffix: ", moved",
     offWeekSuffix: ", played outside its week",
     legendOffWeek: "off-week game (postponed, at its real date)",
     movedFrom: (day: string) => `Was on ${day}`,
-    columns: { eu: "Europe", league: "League", total: "Total", breaks: "Breaks" },
+    columns: { eu: "Europe", league: "League", total: "Total", breaks: "H/A breaks" },
     teamButton: (team: string, total: number) => `${team}, ${count(total, "penalty point")} in total`,
     gameLabel: (team: string, week: number, opponent: string, venue: string, date: string, points: number) =>
       `${team}, week ${week}, ${opponent} (${venue}), ${date}, ${points ? count(points, "penalty point") : "no penalty"}`,
+    /** "Week 3 · Sat 22 Aug · home vs Fenerbahçe" */
+    gameTip: (week: number, date: string, venue: string, opponent: string) =>
+      `Week ${week} · ${date} · ${venue} vs ${opponent}`,
+    /** "UEL away, Thu 6 Aug" */
+    europeTip: (competition: string, venue: string, date: string) =>
+      `${competition ? `${competition} ` : "European game, "}${venue}, ${date}`,
+    europeOpponent: (opponent: string) => `vs ${opponent}`,
+    stadium: (name: string) => `at ${name}`,
+    focus: {
+      label: (team: string) => `${team}, week by week`,
+      total: (p: number) => count(p, "penalty point"),
+      breaks: (b: number) => count(b, "H/A break"),
+      close: "Esc closes",
+      bye: "–",
+      venue: { home: "H", away: "A" },
+      cell: (week: number, opponent: string, venue: string, day: string, points: number, isBreak: boolean) =>
+        `Week ${week}: ${opponent}, ${venue}, ${day}${points ? `, ${count(points, "penalty point")}` : ""}${
+          isBreak ? ", break" : ""
+        }`,
+    },
   },
   venue: { home: "home", away: "away" },
   explain: {
@@ -255,7 +281,7 @@ export const ui = {
     colMax: "Most tired team",
     colTotal: "Total penalty",
     colTeams: "Teams with a penalty",
-    colBreaks: "Breaks",
+    colBreaks: "H/A breaks",
     methods: {
       real: "Real TFF fixture",
       "real/C0-fair": "Same pairings, careful planner (C0-fair)",
@@ -298,6 +324,8 @@ export const ui = {
     },
     /** match-day code as shown: "Fri" */
     dayCode: (code: string) => code,
+    /** match-day letter under the week header: "Fri" → "F" */
+    dayLetter: (code: string) => code.charAt(0),
   },
 } as const;
 

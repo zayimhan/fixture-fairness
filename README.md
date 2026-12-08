@@ -66,7 +66,9 @@ npm test               # unit tests of the data transforms (Vitest)
 npm run check:types    # fails if src/api/schema.d.ts is stale
 npm run e2e            # Playwright smoke test of the four screens (starts both servers;
                        # first time: npx playwright install chromium)
-npm run screenshots    # docs/design/11c-fix/*.png
+npm run screenshots    # docs/design/11-map/*.png
+# API_PORT=8002 npm run e2e   runs the tests against their own API server when one of
+#                             yours already listens on :8000
 npm run demo           # build, then the live demo flow of docs/DEMO.md against
                        # python -m app.server on :8000 (start it first)
 ```

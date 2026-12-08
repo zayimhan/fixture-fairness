@@ -198,7 +198,7 @@ Design: `docs/DESIGN.md`.
 | `src/real/` | `RealScreen.tsx` (real fixture vs same pairings vs draws), `DrawStrip.tsx`, `stats.ts` |
 | `src/strings.ts` | every UI string (English) and date format (DECISIONS #37) |
 | `src/**/*.test.ts` | Vitest unit tests of the pure transforms (on the real 2025-26 plan, `src/data/plan-2025-26-d2-5.json`, written by `python -m app.server.snapshot`) |
-| `e2e/` | Playwright: `smoke.spec.ts` (four screens against the real API), `screens.spec.ts` (screenshots, `docs/design/11c-fix/`), `demo.spec.ts` (the flow of `docs/DEMO.md` against the built client on :8000, every quoted number checked; `npm run demo`) |
+| `e2e/` | Playwright: `smoke.spec.ts` (four screens against the real API), `screens.spec.ts` (screenshots, `docs/design/11-map/`; `API_PORT` selects the API server's port), `demo.spec.ts` (the flow of `docs/DEMO.md` against the built client on :8000, every quoted number checked; `npm run demo`) |
 
 Routes: `/season`, `/plan`, `/calendar`, `/real` (the server returns `index.html` for
 them). The client never computes a penalty: every number on screen comes from an API

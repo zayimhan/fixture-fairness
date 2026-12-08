@@ -1,17 +1,22 @@
 // The season map (docs/DESIGN.md): rows = teams, columns = weeks; inside a week the
-// game's match day; European games in the midweek gutters; penalty points as digits on
-// the fatigue scale; the team table continues every row on the right. Hand-written SVG.
-// After a reschedule the moved games travel from their old match day to the new one
-// (the only motion of the interface, off under prefers-reduced-motion) and keep a dashed
-// outline at the old day.
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+// game's match day (day letters under the week header); filled mark = home game,
+// outlined = away; European games in the midweek gutters, earlier ones in a pre-season
+// column; penalty points as digits on the fatigue scale; breaks (two home or two away
+// games in a row) as a violet line between the two games; international breaks as
+// hatched columns; the team table continues every row on the right. Clicking a team
+// expands its row into a week-by-week strip (opponent, H/A, day, penalties, breaks).
+// Hand-written SVG. After a reschedule the moved games travel from their old match day
+// to the new one (the only motion of the interface, off under prefers-reduced-motion)
+// and keep a dashed outline at the old day.
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { ui } from "../strings";
+import { titleCaseTr, weekdayOf } from "../season/edit";
 import { shortReason } from "./explain";
-import { layoutMap } from "./layout";
-import type { Cell, EuropeMark, MapModel } from "./transform";
+import { layoutMap, MAP } from "./layout";
+import type { MapLayout } from "./layout";
+import type { Cell, EuropeMark, MapModel, TeamRow } from "./transform";
 import { fatigueStep, weekBefore } from "./transform";
-import { titleCaseTr } from "../season/edit";
 
 interface Props {
   model: MapModel;
@@ -26,13 +31,16 @@ interface Props {
 
 type Hover =
   | { kind: "game"; cell: Cell; team: string; x: number; y: number; oldDay?: string | undefined }
-  | { kind: "europe"; e: EuropeMark; x: number; y: number };
+  | { kind: "europe"; e: EuropeMark; x: number; y: number }
+  | { kind: "text"; text: string; x: number; y: number };
 
 export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGame, onTeam, moved }: Props) {
+  const expanded = model.rows.findIndex((r) => r.team === selectedTeam);
   const L = useMemo(
-    () => layoutMap(width, model.weeks, model.days.length, model.rows.length, rowH),
-    [width, model, rowH],
+    () => layoutMap(width, model.weeks, model.days.length, model.rows.length, rowH, model.preSeason, expanded),
+    [width, model, rowH, expanded],
   );
+  const hatch = `hatch${useId().replace(/:/g, "")}`;
   const [hover, setHover] = useState<Hover | null>(null);
   const [focus, setFocus] = useState({ r: 0, w: 0 });
   const refs = useRef(new Map<string, SVGGElement>());
@@ -91,9 +99,35 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
     }
   };
 
-  const out: ReactNode[] = [];
+  const tip = (text: string, x: number, y: number) => ({
+    onMouseEnter: () => setHover({ kind: "text", text, x, y }),
+    onMouseLeave: () => setHover(null),
+  });
 
-  // week header, separators, international breaks
+  // centre x of a game of row `row` in week w (off-week games: the gutter of their date)
+  const markX = (c: Cell, w: number) =>
+    c.dayIndex < 0 ? L.gutterX(weekBefore(model.weeks, c.date)) : L.slotX(w, c.dayIndex) + L.slotW / 2;
+
+  const out: ReactNode[] = [];
+  const bottom = L.height - 4;
+
+  // pre-season column (European games before week 1)
+  if (model.preSeason > 0) {
+    const mid = L.preX + L.preW / 2;
+    out.push(
+      <g key="pre-head" className="pre-head" {...tip(ui.map.preSeasonTip, mid, L.headerH + 50)}>
+        <rect x={L.preX} y={0} width={L.preW} height={L.headerH} className="hit" />
+        <text x={mid} y={15} className="axis small" textAnchor="middle">
+          {ui.map.preSeason[0]}
+        </text>
+        <text x={mid} y={30} className="axis small" textAnchor="middle">
+          {ui.map.preSeason[1]}
+        </text>
+      </g>,
+    );
+  }
+
+  // week header (number, first date, match-day letters), separators, international breaks
   model.weeks.forEach((w) => {
     const x = L.weekX(w.index);
     const mid = x + (L.weekW - L.gutter) / 2;
@@ -102,25 +136,41 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
         <text x={mid} y={15} className="week-number" textAnchor="middle">
           {w.number}
         </text>
-        <text x={mid} y={32} className="axis" textAnchor="middle">
+        <text x={mid} y={31} className="axis" textAnchor="middle">
           {ui.date.short(w.firstDay)}
         </text>
-        <line x1={x - 0.5} x2={x - 0.5} y1={L.headerH} y2={L.height - 4} className="week-rule" />
+        {model.days.map((d, k) => (
+          <text key={k} x={L.slotX(w.index, k) + L.slotW / 2} y={46} className="day-letter" textAnchor="middle">
+            {ui.date.dayLetter(d)}
+          </text>
+        ))}
+        <line x1={x - 0.5} x2={x - 0.5} y1={L.headerH} y2={bottom} className="week-rule" />
       </g>,
     );
-    if (w.breakBefore)
+    if (w.breakBefore) {
+      const bx = x - L.breakGap + 3;
+      const bw = L.breakGap - 6;
+      const bmid = bx + bw / 2;
       out.push(
-        <text key={`br${w.index}`} x={x - L.breakGap / 2 - 1} y={15} className="axis" textAnchor="middle">
-          {ui.map.weekBreak}
-        </text>,
+        <g key={`br${w.index}`} className="intl" role="img" aria-label={ui.map.intlBreakTip} {...tip(ui.map.intlBreakTip, bmid, L.headerH + 50)}>
+          <rect x={bx} y={0} width={bw} height={L.headerH} className="hit" />
+          <text x={bmid} y={15} className="axis small" textAnchor="middle">
+            {ui.map.intlBreak[0]}
+          </text>
+          <text x={bmid} y={30} className="axis small" textAnchor="middle">
+            {ui.map.intlBreak[1]}
+          </text>
+          <rect x={bx} y={L.headerH} width={bw} height={bottom - L.headerH} fill={`url(#${hatch})`} />
+        </g>,
       );
+    }
   });
 
   // table header
   const cols = [ui.map.columns.eu, ui.map.columns.league, ui.map.columns.total, ui.map.columns.breaks];
   cols.forEach((c, k) =>
     out.push(
-      <text key={`col${k}`} x={L.tableX + (k + 1) * L.colW - 4} y={32} className="col-head" textAnchor="end">
+      <text key={`col${k}`} x={L.colX(k) - 4} y={31} className="col-head" textAnchor="end">
         {c}
       </text>,
     ),
@@ -140,6 +190,7 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
           role="button"
           tabIndex={0}
           aria-pressed={selected}
+          aria-expanded={selected}
           aria-label={ui.map.teamButton(row.team, row.total)}
           onClick={() => onTeam(row.team)}
           onKeyDown={(e) => activate(e, () => onTeam(row.team))}
@@ -148,11 +199,14 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
           <text x={4} y={cy} dy="0.35em" className={selected ? "team-name selected" : "team-name"}>
             {row.team}
           </text>
+          <text x={L.labelW - 4} y={cy} dy="0.35em" textAnchor="end" className="team-caret" aria-hidden="true">
+            {selected ? "▾" : "▸"}
+          </text>
         </g>
         {[row.eu, row.league, row.total, row.breaks].map((v, k) => (
           <text
             key={k}
-            x={L.tableX + (k + 1) * L.colW - 4}
+            x={L.colX(k) - 4}
             y={cy}
             dy="0.35em"
             textAnchor="end"
@@ -178,17 +232,33 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
         );
     });
 
-    // European games in the gutters (several in one gutter are stacked); an off-week
-    // (postponed) league game of the row takes the middle of its gutter first
+    // breaks: a line between the two games (under the marks, so it shows between them)
+    row.breakWeeks.forEach((w) => {
+      const a = row.cells[w];
+      const b = row.cells[w + 1];
+      if (!a || !b) return;
+      out.push(
+        <line key={`bk${r}:${w}`} x1={markX(a, w)} x2={markX(b, w + 1)} y1={cy} y2={cy} className="break-line" />,
+      );
+    });
+
+    // European games: pre-season ones side by side in their column; later ones in the
+    // gutter of their week (several in one gutter are stacked; an off-week league game
+    // of the row takes the middle of its gutter first)
     const perGutter = new Map<number, number>();
     row.cells.forEach((c) => {
       if (c && c.dayIndex < 0) perGutter.set(weekBefore(model.weeks, c.date), 1);
     });
     row.europe.forEach((e) => {
-      const k = perGutter.get(e.after) ?? 0;
-      perGutter.set(e.after, k + 1);
-      const x = L.gutterX(e.after);
-      const ey = cy + (k === 0 ? 0 : k % 2 ? -5 : 5);
+      let x: number;
+      let ey = cy;
+      if (e.after < 0 && model.preSeason > 0) x = L.preMarkX(e.pre);
+      else {
+        const k = perGutter.get(e.after) ?? 0;
+        perGutter.set(e.after, k + 1);
+        x = L.gutterX(e.after);
+        ey = cy + (k === 0 ? 0 : k % 2 ? -5 : 5);
+      }
       const s = 4.5;
       out.push(
         <path
@@ -207,16 +277,16 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
       // an off-week game is drawn on its real date, narrow, in the gutter it falls in
       const off = c.dayIndex < 0;
       const step = fatigueStep(c.points);
-      // hierarchy (DESIGN §1): a penalised game is the strongest mark (full slot, full
-      // colour, digit ≥ 11 px), an ordinary game a thin light-grey bar
+      // hierarchy (DESIGN §1): a penalised game is the strongest mark (full slot, colour,
+      // digit ≥ 11 px), an ordinary game a thin bar; filled = home, outlined = away
       const { mw, mh } = markSize(step > 0, L.slotW, rowH);
-      const centre = (d: number) => L.slotX(w, d) + L.slotW / 2;
-      const sx = off ? L.gutterX(weekBefore(model.weeks, c.date)) : centre(c.dayIndex);
+      const sx = markX(c, w);
       const x = sx - mw / 2;
       const isSel = c.key === selectedGame;
       const focused = focus.r === r && focus.w === w;
       const old = moved?.get(c.key);
       const isMoved = old !== undefined;
+      const centre = (d: number) => L.slotX(w, d) + L.slotW / 2;
       out.push(
         <g
           key={`g${r}:${w}`}
@@ -247,7 +317,7 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
               kind: "game",
               cell: c,
               team: row.team,
-              x: x + mw / 2,
+              x: sx,
               y,
               oldDay: isMoved && old >= 0 ? model.days[old] : undefined,
             })
@@ -276,10 +346,10 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
               y={cy - mh / 2}
               width={mw}
               height={mh}
-              className={`mark f${step}${isMoved ? " moved" : ""}`}
+              className={`mark f${step} ${c.venue}${isMoved ? " moved" : ""}`}
             />
             {c.points > 0 && (
-              <text x={x + mw / 2} y={cy} dy="0.36em" textAnchor="middle" className={`digit f${step}`}>
+              <text x={sx} y={cy} dy="0.36em" textAnchor="middle" className={`digit f${step} ${c.venue}`}>
                 {c.points}
               </text>
             )}
@@ -287,15 +357,82 @@ export function SeasonMap({ model, width, rowH, selectedGame, selectedTeam, onGa
         </g>,
       );
     });
+
+    if (r === expanded) out.push(<TeamStrip key="strip" model={model} row={row} L={L} />);
   });
 
   return (
     <div className="map-wrap">
       <svg width={L.width} height={L.height} className="map" role="group" aria-label={ui.map.label}>
+        <defs>
+          <pattern id={hatch} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1={0} x2={0} y1={0} y2={6} className="hatch" />
+          </pattern>
+        </defs>
         {out}
       </svg>
       {hover && <Tooltip hover={hover} width={L.width} stadiumOf={model.stadiumOf} />}
     </div>
+  );
+}
+
+/** The expanded row of the selected team: per week the opponent's short name, H/A and
+ * the day, the penalty points and the breaks (a violet line between the two weeks). */
+function TeamStrip({ model, row, L }: { model: MapModel; row: TeamRow; L: MapLayout }) {
+  const top = L.stripY;
+  const cx = (w: number) => L.weekX(w) + (L.weekW - L.gutter) / 2;
+  const breaks = new Set(row.breakWeeks.flatMap((w) => [w, w + 1]));
+  const dayOf = (c: Cell) => (c.dayIndex >= 0 ? (model.days[c.dayIndex] ?? "") : weekdayOf(c.date));
+  return (
+    <g className="strip" aria-label={ui.map.focus.label(row.team)} role="group">
+      <rect x={0} y={top} width={L.width} height={MAP.stripH} className="strip-band" />
+      <text x={4} y={top + 15} className="strip-head">
+        {ui.map.focus.total(row.total)}
+      </text>
+      <text x={4} y={top + 31} className="strip-head">
+        {ui.map.focus.breaks(row.breaks)}
+      </text>
+      <text x={4} y={top + 46} className="axis small">
+        {ui.map.focus.close}
+      </text>
+      {row.breakWeeks.map((w) => (
+        <line key={`sb${w}`} x1={cx(w)} x2={cx(w + 1)} y1={top + 50} y2={top + 50} className="break-line" />
+      ))}
+      {row.cells.map((c, w) => {
+        const x = cx(w);
+        if (!c)
+          return (
+            <text key={w} x={x} y={top + 15} textAnchor="middle" className="axis">
+              {ui.map.focus.bye}
+            </text>
+          );
+        const step = fatigueStep(c.points);
+        const venue = ui.map.focus.venue[c.venue];
+        const day = dayOf(c);
+        return (
+          <g
+            key={w}
+            role="img"
+            aria-label={ui.map.focus.cell(c.week, c.opponent, ui.venue[c.venue], day, c.points, breaks.has(w))}
+          >
+            <text x={x} y={top + 15} textAnchor="middle" className="strip-opp">
+              {model.shortOf(c.opponent)}
+            </text>
+            <text x={x} y={top + 30} textAnchor="middle" className="strip-day">
+              {`${venue} ${day}`}
+            </text>
+            {c.points > 0 && (
+              <>
+                <rect x={x - 7} y={top + 35} width={14} height={13} className={`mark f${step} home`} />
+                <text x={x} y={top + 41.5} dy="0.36em" textAnchor="middle" className={`digit f${step} home`}>
+                  {c.points}
+                </text>
+              </>
+            )}
+          </g>
+        );
+      })}
+    </g>
   );
 }
 
@@ -304,20 +441,17 @@ function Tooltip({ hover, width, stadiumOf }: { hover: Hover; width: number; sta
   let lines: string[];
   if (hover.kind === "game") {
     const c = hover.cell;
-    lines = [
-      `${ui.date.long(c.date)} · ${c.home} – ${c.away}` +
-        (stadiumOf(c.home) ? ` · ${titleCaseTr(stadiumOf(c.home))}` : ""),
-      `${hover.team} (${ui.venue[c.venue]}): ${
-        c.points ? `${ui.explain.points(c.points)}, ${shortReason(c.items)}` : ui.explain.noPenaltyShort
-      }`,
-    ];
+    const status = c.points ? `${ui.explain.points(c.points)}, ${shortReason(c.items)}` : ui.explain.noPenaltyShort;
+    lines = [`${ui.map.gameTip(c.week, ui.date.long(c.date), ui.venue[c.venue], c.opponent)} · ${hover.team}: ${status}`];
+    if (stadiumOf(c.home)) lines.push(ui.map.stadium(titleCaseTr(stadiumOf(c.home))));
     if (hover.oldDay) lines.push(ui.map.movedFrom(ui.date.dayName(hover.oldDay)));
-  } else {
+  } else if (hover.kind === "europe") {
     const e = hover.e;
-    lines = [`${ui.date.long(e.date)} · ${e.competition}`, `${e.team} – ${e.opponent} (${ui.venue[e.venue]})`];
-  }
+    lines = [ui.map.europeTip(e.competition, ui.venue[e.venue], ui.date.long(e.date))];
+    if (e.opponent) lines.push(ui.map.europeOpponent(e.opponent));
+  } else lines = [hover.text];
   return (
-    <div className="tooltip" style={{ left, top: hover.y - 50 }} role="tooltip">
+    <div className="tooltip" style={{ left, top: Math.max(hover.y - 50, 0) }} role="tooltip">
       {lines.map((l) => (
         <div key={l}>{l}</div>
       ))}
@@ -326,9 +460,10 @@ function Tooltip({ hover, width, stadiumOf }: { hover: Hover; width: number; sta
 }
 
 /** Width and height of a game mark: penalised games fill their slot (at least 11 px, so
- * the digit fits), ordinary games are a thin bar. */
+ * the digit fits), ordinary games are a thin bar (at least 5 px, so an outlined away
+ * bar still reads as hollow). */
 export function markSize(penalised: boolean, slotW: number, rowH: number): { mw: number; mh: number } {
   return penalised
     ? { mw: Math.max(11, Math.round(slotW) + 1), mh: rowH - 5 }
-    : { mw: Math.max(3, Math.round(slotW * 0.4)), mh: rowH - 12 };
+    : { mw: Math.max(5, Math.round(slotW * 0.45)), mh: rowH - 12 };
 }

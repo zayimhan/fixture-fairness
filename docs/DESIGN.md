@@ -18,7 +18,8 @@ one question at a glance: **who gets the short rest, when, and why.**
    penalty. No cards; sections are separated by space and one hairline rule.
 3. **Every colour also has a number or a shape.** Penalty marks carry their points as a
    digit, European games are a diamond (not just blue), the selected game has a ring,
-   the selected team a bold name and a row band.
+   the selected team a bold name and a row band. Fill means home, outline means away,
+   for league bars and European diamonds alike.
 4. **Explain, don't decorate.** Summary values are written as one sentence, not as
    tiles. Hover and the explanation panel say the reason in words with the rule:
    "3 days of rest, 4 required".
@@ -36,11 +37,17 @@ one question at a glance: **who gets the short rest, when, and why.**
    unchanged (the editor shows it while the field has focus).
 7. **Penalties first.** In the map an ordinary game recedes (a thin light-grey bar) and a
    penalised game is the strongest mark (full slot, full-colour fill, digit 12 px), so
-   at 1280 × 800 the eye finds the tired teams before anything else.
+   at 1280 × 800 the eye finds the tired teams before anything else. A penalised away
+   game keeps a 2 px outline in its fatigue colour and a light tint of it, so it stays
+   stronger than every ordinary bar.
+8. **The map explains itself** (step 11 fix): one sentence above it says how to read it;
+   the header names every column (week, first date, match-day letters, "Intl. break",
+   "Pre-season"); every mark has a tooltip in words; a team's row opens into its
+   week-by-week strip. Every addition encodes information, none decorates.
 
 ## 2. Colour
 
-Light theme first. Six named colours plus one sequential scale. Contrast ratios are
+Light theme first. Seven named colours plus one sequential scale. Contrast ratios are
 against Paper (#F3F4F1).
 
 | Name | Hex | Use | Contrast |
@@ -51,6 +58,7 @@ against Paper (#F3F4F1).
 | Paper | `#F3F4F1` | page background (cool light grey, not cream) | — |
 | Europe | `#1A64A6` | European game diamonds and their legend | 5.6 : 1 |
 | Moved | `#0B7A61` | reschedule: moved games and their path (11c) | 4.8 : 1 |
+| Break | `#7A4FB0` | H/A break: the line between a team's two home or two away games in a row (step 11 fix) | 5.3 : 1 |
 
 **Fatigue scale** (sequential, light → strong, one hue family; the digit inside the mark
 is the primary carrier, the colour the secondary one; every step has a darker outline so
@@ -72,7 +80,8 @@ The light bar is below 3 : 1 on purpose: it is secondary information that is als
 the week list, the tooltip and every mark's accessible name; all penalty marks keep a
 ≥ 3 : 1 outline. The scale avoids the purple/indigo
 range, and Europe blue and Moved green are far from it and from each other in hue and
-lightness.
+lightness; Break violet sits in exactly that free range, so a break line is never read
+as a penalty, a European game or a move.
 
 ## 3. Type
 
@@ -131,9 +140,11 @@ Map geometry (computed from the container width, `ResizeObserver`):
    ▮ = the team's game on that day; digit inside when it costs points
 ```
 
-- label column 136 px, table 4 × 44 px, week width = (rest − gutters) / 17, clamped to
-  40–64 px (≈ 59 px at 1440, ≈ 50 px at 1280); row height 26 px (24 px below 860 px
-  viewport height);
+- label column 132 px, table columns 52 / 52 / 52 / 72 px (the last is "H/A breaks"),
+  week width = (rest − gutters) / weeks, clamped to 40–96 px; header 54 px (week number,
+  first date, match-day letters); an international break is a 28 px hatched column; a
+  pre-season column (10 px per European game before week 1, at least 36 px) only when
+  the season has such games; row height 26 px (24 px below 860 px viewport height);
 - rows sorted by P_i (highest first, ties by name, Turkish collation), so the teams
   that paid are on top; the table columns are the same rows;
 - the explanation panel sits under the map; with nothing selected it explains the most
@@ -199,6 +210,43 @@ column and the content on the right (like the explanation panel). No cards anywh
 Added to the review (§6) for these screens: summary tiles for the reveal and the real
 season → tables; coloured method pills → plain row labels; a spinner → the status
 sentence; a legend box for the draws → direct labels on the lines.
+
+## 5c. Explanatory season map (step 11 fix)
+
+User feedback on the demo season: the map needed its legend to be read. Changes, each
+carrying information:
+
+1. **Home / away:** league games are filled bars at home and outlined bars away (Paper
+   fill, 1.5 px `#9AA3AA` outline; ordinary bars are at least 5 px wide so the hollow
+   shows), the same logic as the European diamonds. Legend: "league game: filled home,
+   outlined away".
+2. **H/A breaks:** a 1.5 px Break-violet line joins the two games of every break (two
+   home or two away games in consecutive weeks, as `fixture_breaks` counts them), drawn
+   under the marks in the team's row. Legend: "break: two home or two away games in a
+   row". The table column and the summary say "H/A breaks".
+3. **International breaks:** a narrow hatched column (Rule-coloured 45° hatching)
+   labelled "Intl. break" in the header, tooltip "International break, no league
+   games". The word "break" alone is never used for both meanings.
+4. **Match days:** the day letters of the slots (F S S M) under every week's date,
+   10 px Graphite at 80 %, aligned with the slot centres; the legend no longer lists
+   the days.
+5. **Tooltips:** every game: "Week 3 · Sat 22 Aug · home vs Fenerbahçe · Başakşehir: no
+   penalty" (or "1 point, 3 days of rest, 4 required"), then the stadium ("at Başakşehir
+   Fatih Terim") and, after a reschedule, the old day. European diamonds: "UEL away, Thu
+   6 Aug" and the opponent on a second line when the season has one.
+6. **Team focus:** clicking a team name (▸ / ▾ after it) expands its row into a 54 px
+   strip under it: per week the opponent's unique short name ("FEN", "T03" in synthetic
+   seasons), "H Sat" / "A Sun" and the penalty points as a small fatigue chip; the
+   team's breaks as Break lines along the strip's bottom; on the left its total penalty
+   and number of H/A breaks and "Esc closes". The rows below move down; the explanation
+   panel lists the penalty terms as before. Escape or a second click closes it.
+7. **Pre-season:** European games before week 1 sit in a "Pre-season" column, one place
+   per game in date order (10 px apart), instead of all on one spot left of week 1.
+8. **Intro sentence** above the map: "Each row is a team's first half: one mark per
+   game, placed on its match day; colour shows rest penalties."
+
+Screenshots: `docs/design/11-map/` (demo-2026-27, draw 2, at 1440 × 900 and 1920 × 1080,
+team focus, European and international-break tooltips; 2025-26 views as before).
 
 ## 6. Review of the first draft against the "avoid" list
 
