@@ -14,7 +14,7 @@ from ..errors import ERROR_RESPONSES
 from ..models import ExampleInfo, ExampleOut, GameRow, SeasonIn, ValidateOut, YamlIn, YamlOut
 
 SEASONS = Path(__file__).resolve().parents[3] / "seasons"
-EXAMPLES = ("synth-8", "synth-18", "synth-18-hard", "2024-25", "2025-26")
+EXAMPLES = ("synth-8", "synth-18", "synth-18-hard", "2024-25", "2025-26", "demo-2026-27")
 
 router = APIRouter(prefix="/api/season", tags=["season"], responses=ERROR_RESPONSES)
 

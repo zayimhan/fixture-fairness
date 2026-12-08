@@ -128,6 +128,14 @@ python -m fixture_opt.cli reveal seasons/2025-26/season.yaml --from 2025-09-18 -
 python -m fixture_opt.cli reveal seasons/2025-26/season.yaml --from 2025-09-18 --real seasons/2025-26/real_fixture.csv
 ```
 
+`seasons/demo-2026-27/` is a fictional demo season (not official data; opponents are
+placeholders), also offered as an example in the app: reveal from 2026-09-15 with draw 2
+gives do nothing 3 / 10 → 2 changed games → 2 / 7:
+
+```bash
+python -m fixture_opt.cli reveal seasons/demo-2026-27/season.yaml --from 2026-09-15 --seed 2 --budget-curve
+```
+
 ## Experiments
 
 One script per experiment in `experiments/` (`docs/EXPERIMENTS.md`). Raw rows go to

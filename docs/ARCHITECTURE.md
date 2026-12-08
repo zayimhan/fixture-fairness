@@ -41,7 +41,7 @@ fixture-fairness/
   tools/                       # real-data collection (stdlib, `python -I`): collect_common.py,
                                # collect_<season>/config.json, season_yaml.py (season.yaml
                                # from the verified csv files + the modelling decisions)
-  seasons/                     # season input folders (synthetic + real)
+  seasons/                     # season input folders (synthetic, real, fictional demo-2026-27)
   results/                     # generated, gitignored
   paper/                       # tables/*.tex and figures/*.pdf written by experiments/
   tests/

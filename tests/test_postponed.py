@@ -398,6 +398,25 @@ def test_reveal_on_the_real_pairings():
     assert len(r.budget) == r.result.changes
 
 
+def test_reveal_moved_games_without_opponents():
+    """The moved list pairs every European game with its own assumed date, also when the
+    games have no opponent (team, competition and venue alone repeat within a season)."""
+    season, schedule = real("2025-26")
+    raw = season.to_dict()
+    for e in raw["europe"]:
+        del e["opponent"]
+    bare = api.season_from_dict(raw)
+    first = dt.date(2025, 9, 18)
+    r = api.reveal(bare, first, fixture=schedule.fixture)
+    with_opponents = api.reveal(season, first, fixture=schedule.fixture)
+    assert r.moved == with_opponents.moved and len(r.moved) == 6
+    assert all(new - old in (dt.timedelta(-2), dt.timedelta(-1)) for _, old, new in r.moved)
+    assumed = sorted((e.team, e.date) for e in r.season_planned.europe)
+    assert sorted((e.team, e.date) for e in bare.europe if e.date < first) == [
+        x for x in assumed if x[1] < first
+    ]
+
+
 def test_cli_reveal(capsys):
     """The live demo: a D2/C1 draw planned on Thursday, real days revealed, rescheduled."""
     from fixture_opt import cli

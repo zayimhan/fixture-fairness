@@ -4,7 +4,8 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-test.use({ baseURL: "http://127.0.0.1:8000" });
+// DEMO_URL: another running server (default the one of the talk)
+test.use({ baseURL: process.env.DEMO_URL ?? "http://127.0.0.1:8000" });
 
 const row = (page: Page, name: string) =>
   page.locator("table.compare").getByRole("row", { name: new RegExp(`^${name}`) });
@@ -17,12 +18,12 @@ async function loadExample(page: Page, name: string) {
   await expect(page.locator(".head-season")).toHaveText(name === "2025-26" ? "superlig-2025-26" : name);
 }
 
-async function reveal(page: Page, seed: number) {
+async function reveal(page: Page, seed: number, from?: string) {
   await page.getByRole("link", { name: "Calendar change" }).click();
   await page.getByRole("tab", { name: "Reveal of the UEFA days" }).click();
-  await expect(page.getByRole("combobox", { name: "First European date assumed on Thursday" })).toHaveValue(
-    "2025-09-18",
-  );
+  const fromDate = page.getByRole("combobox", { name: "First European date assumed on Thursday" });
+  if (from) await fromDate.selectOption(from);
+  else await expect(fromDate).toHaveValue("2025-09-18");
   await page.getByRole("spinbutton", { name: "Draw seed" }).fill(String(seed));
   await page.getByRole("button", { name: "Reveal real UEFA days" }).click();
   await expect(page.getByRole("heading", { name: "Comparison" })).toBeVisible();
@@ -80,4 +81,20 @@ test("live demo: 2025-26 reveal, then synth-18-hard reveal", async ({ page }) =>
   console.log(`demo flow: plan ${s(lap.plan ?? 0)}, part 1 ${s(lap.part1 ?? 0)}, total ${s(lap.part2 ?? 0)}`);
   test.info().annotations.push({ type: "flow time", description: s(lap.part2 ?? 0) });
   expect(lap.part2).toBeLessThan(60_000); // app time; the talk adds about 2 minutes
+});
+
+test("optional part: demo-2026-27 reveal from 15 Sep, draw 2", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/season");
+  await page.evaluate(() => localStorage.clear());
+  await page.goto("/season");
+  await loadExample(page, "demo-2026-27");
+  await reveal(page, 2, "2026-09-15");
+  await expect(page.getByText("After 5 weeks played, the real days of 6 European games turned out different.")).toBeVisible();
+  await expect(row(page, "Most tired team")).toHaveText(/2\s*3\s*2$/);
+  await expect(row(page, "Total penalty")).toHaveText(/9\s*10\s*7$/);
+  await expect(row(page, "Changed games")).toHaveText(/0\s*2$/);
+  await expect(page.locator("svg.map .mark.moved")).toHaveCount(4);
+  await expect(curve(page, "most tired team")).toHaveText(["3", "3", "2"]);
+  await expect(curve(page, "total")).toHaveText(["10", "10", "7"]);
 });

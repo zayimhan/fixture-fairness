@@ -67,6 +67,7 @@ from .draw.diagnose import Diagnosis, diagnose
 from .draw.lottery import run_draw as _run_draw
 from .fairness import penalties, penalty_items
 from .inputs.issues import InputError, Issue
+from .inputs.load import assumed_europe_dates
 from .inputs.load import europe_on_weekday as _europe_on_weekday
 from .inputs.load import load_season as _load_season
 from .inputs.load import move_europe_game as _move_europe_game
@@ -418,12 +419,11 @@ def reveal(
     real = season if fixture is not None else without_postponed(season)
     planned_season = europe_on_weekday(real, first_date, day)
     w0 = played_weeks_before(real, first_date)
-    before = {(e.team, e.competition, e.opponent, e.venue): e.date for e in planned_season.europe}
+    # pair by position in real.europe (planned_season re-sorts its European games)
+    assumed = assumed_europe_dates(real, first_date, day)
     moved = tuple(
         sorted(
-            (e.team, before[e.team, e.competition, e.opponent, e.venue], e.date)
-            for e in real.europe
-            if before.get((e.team, e.competition, e.opponent, e.venue), e.date) != e.date
+            (e.team, t, e.date) for e, t in zip(real.europe, assumed, strict=True) if t != e.date
         )
     )
     base = RevealResult(planned_season, real, w0, moved)

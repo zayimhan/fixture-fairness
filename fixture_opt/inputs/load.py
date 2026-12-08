@@ -695,21 +695,34 @@ def move_europe_game(season: Season, team: str, old_date: dt.date, new_date: dt.
     return season_from_dict(raw)
 
 
-def europe_on_weekday(season: Season, first_date: dt.date, day: str = "Thu") -> Season:
-    """The season as planned before the real European days are known: every European
-    game on or after `first_date` is moved to weekday `day` of its calendar week
-    (Monday–Sunday; venue, competition and opponent kept), validated again. Used for the
-    "reveal" scenario (EXPERIMENTS E5-B, E7): plan on this season, then reschedule on
-    the real one."""
+def assumed_europe_dates(
+    season: Season, first_date: dt.date, day: str = "Thu"
+) -> tuple[dt.date, ...]:
+    """The assumed date of every European game, aligned with `season.europe` (entry i
+    belongs to game i): weekday `day` of its calendar week (Monday–Sunday) for a game on
+    or after `first_date`, its own date before. Pairs a game with its assumed date by
+    position, so games that share team, competition, venue and opponent (or have no
+    opponent) are never confused."""
     wd = normalise_day(day)
     if wd is None:
         raise InputError([_err("day", f"{day!r} is not a weekday", f"use one of {WEEKDAYS}")])
     target = WEEKDAYS.index(wd)
-    raw = season.to_dict()
-    for e in raw["europe"]:
-        t = dt.date.fromisoformat(e["date"])
-        if t >= first_date:
-            e["date"] = (t + dt.timedelta(days=target - t.weekday())).isoformat()
+    return tuple(
+        e.date + dt.timedelta(days=target - e.date.weekday()) if e.date >= first_date else e.date
+        for e in season.europe
+    )
+
+
+def europe_on_weekday(season: Season, first_date: dt.date, day: str = "Thu") -> Season:
+    """The season as planned before the real European days are known: every European
+    game on or after `first_date` is moved to weekday `day` of its calendar week
+    (`assumed_europe_dates`; venue, competition and opponent kept), validated again.
+    Used for the "reveal" scenario (EXPERIMENTS E5-B, E7): plan on this season, then
+    reschedule on the real one."""
+    dates = assumed_europe_dates(season, first_date, day)
+    raw = season.to_dict()  # europe in the order of season.europe
+    for e, t in zip(raw["europe"], dates, strict=True):
+        e["date"] = t.isoformat()
     return season_from_dict(raw)
 
 

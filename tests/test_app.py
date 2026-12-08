@@ -4,6 +4,7 @@ import rule (the server uses `fixture_opt.api` only) is in tests/test_imports.py
 
 from __future__ import annotations
 
+import datetime as dt
 from functools import cache
 from pathlib import Path
 
@@ -52,7 +53,14 @@ def assert_issues(r, path: str, text: str) -> None:
 def test_examples_list_every_shipped_season():
     r = client().get("/api/season/examples")
     info = {e["name"]: e for e in r.json()}
-    assert set(info) == {"synth-8", "synth-18", "synth-18-hard", "2024-25", "2025-26"}
+    assert set(info) == {
+        "synth-8",
+        "synth-18",
+        "synth-18-hard",
+        "2024-25",
+        "2025-26",
+        "demo-2026-27",
+    }
     assert (info["2024-25"]["teams"], info["2024-25"]["weeks"]) == (19, 19)
     assert info["2025-26"]["has_real_fixture"] and not info["synth-8"]["has_real_fixture"]
     assert client().get("/api/season/examples/nope").status_code == 404
@@ -180,6 +188,29 @@ def test_reveal_is_the_demo_scenario():
     assert (res["changes"], res["report"]["max"], res["report"]["total"]) == (3, 2, 7)
     assert len(res["moves"]) == 3 and all(m["week"] > 5 for m in res["moves"])
     assert [b["k"] for b in body["budget"]] == [0, 1, 2]
+
+
+def test_reveal_of_the_demo_season():
+    """demo-2026-27 (fictional calendar, opponents as placeholders), D2 draw 2, European
+    games from 15 Sep planned on Thursday: 6 Galatasaray games move, 3 / 10 → 2 / 7 with
+    2 changes; every moved game is paired with its own assumed date (same calendar week)."""
+    s = example("demo-2026-27")["season"]
+    body = (
+        client()
+        .post("/api/reveal", json={"season": s, "from_date": "2026-09-15", "seed": 2})
+        .json()
+    )
+    assert body["ok"] and body["played_weeks"] == 5 and len(body["moved_europe"]) == 6
+    assert (body["nothing"]["max"], body["nothing"]["total"]) == (3, 10)
+    for m in body["moved_europe"]:
+        planned, real = dt.date.fromisoformat(m["planned"]), dt.date.fromisoformat(m["real"])
+        assert (
+            m["team"] == "Galatasaray"
+            and planned.weekday() == 3
+            and 1 <= (planned - real).days <= 2
+        )
+    res = body["result"]
+    assert (res["changes"], res["report"]["max"], res["report"]["total"]) == (2, 2, 7)
 
 
 def test_reveal_with_the_real_pairings():

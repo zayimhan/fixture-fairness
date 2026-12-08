@@ -44,6 +44,21 @@ python -m app.server            # opens http://127.0.0.1:8000/ in the browser
 | 2:35 | Map, toggle **Do nothing** / **Reschedule** | "Here is the do-nothing schedule, and here the rescheduled one: the moved games travel again." | Map switches; 7 moved games = 14 marks animate |
 | 2:50 | end | "The same library runs the experiments of the paper; the app only calls its API." | |
 
+## Optional part — demo-2026-27, a fictional season (about 45 s)
+
+A spare or replacement part (e.g. for questions, or instead of part 1 if the audience
+prefers a "next season" story). `seasons/demo-2026-27/season.yaml` is a **fictional**
+calendar (teams and stadiums as in 2025-26, plausible 2026-27 weeks and European dates,
+opponents as placeholders): say so on screen. It has no real fixture, so the **Real
+fixture** screen does not apply.
+
+| Time | Screen and action | Say | You should see |
+| --- | --- | --- | --- |
+| 0:00 | **Season**: example **demo-2026-27** → **Load example** | "A fictional next season: five clubs in Europe, the calendar is our assumption, not official data." | "The season is valid." |
+| 0:10 | **Calendar change** → *Reveal of the UEFA days*: first date **Tue 15 Sep** (not the default), seed **2** → **Reveal real UEFA days** | "We plan every European game from 15 September on a Thursday; after 5 weeks UEFA puts Galatasaray's Champions League games on Tuesdays and Wednesdays." | "After 5 weeks played, the real days of 6 European games turned out different." (all Galatasaray) |
+| 0:25 | Comparison table | "Doing nothing: 3 points for the most tired team, 10 in total. Two changed games bring it back to 2 and 7." | Published plan 2 / 9; Do nothing **3 / 10**; Reschedule **2 / 7**, **2** changed games |
+| 0:35 | Change budget chart and map | "With one change it stays at 3; the second change is what brings it to 2." | k = 0, 1 → 3 (total 10, 10); k = 2 (unlimited) → 2 (total 7); 2 moved games = 4 marks |
+
 ## Rehearsal log
 
 | Date | Machine | Flow time (Playwright, `npm run demo`) | Notes |
@@ -53,7 +68,9 @@ python -m app.server            # opens http://127.0.0.1:8000/ in the browser
 The Playwright run measures the app only (no talking); the spoken timings above leave
 about 2 minutes of the 3 for explanation. Measured app times on the development laptop
 (Playwright, clicks included): plan 2025-26 draw 5 ≈ 1.9 s, reveal 2025-26 with budget
-curve ≈ 1.6 s, load synth-18-hard + reveal seed 1 with budget curve ≈ 2.4 s.
+curve ≈ 1.6 s, load synth-18-hard + reveal seed 1 with budget curve ≈ 2.4 s. The
+optional part has its own Playwright test in the same file (`demo-2026-27`, ≈ 2 s).
+`DEMO_URL=http://127.0.0.1:8001 npm run demo` runs the tests against another server.
 
 ## If something goes wrong
 
