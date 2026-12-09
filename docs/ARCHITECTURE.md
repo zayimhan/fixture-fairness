@@ -42,7 +42,9 @@ fixture-fairness/
                                # collect_<season>/config.json, season_yaml.py (season.yaml
                                # from the verified csv files + the modelling decisions);
                                # export_paper_assets.py (tables, figures, map screenshots and
-                               # numbers.tex into ../paper-overleaf/, DECISIONS #38)
+                               # numbers.tex into ../paper-overleaf/, DECISIONS #38);
+                               # check_paper_build.py (compile in a temp copy);
+                               # graphical_abstract.py
   seasons/                     # season input folders (synthetic, real, fictional demo-2026-27)
   results/                     # generated, gitignored
   paper/                       # tables/*.tex and figures/*.pdf written by experiments/

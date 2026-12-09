@@ -75,7 +75,10 @@ round-robin league and assigns match days, case study Turkish Süper Lig.
   text comes from `numbers.tex` or a table.
 - Never touch the Overleaf credentials or the extension's settings. Never write build
   artefacts (.aux, .log, .pdf, …) into `../paper-overleaf/`: compile in a temporary copy
-  outside it. Every figure there < 1 MB.
+  outside it (`python tools/check_paper_build.py`). Every figure there < 1 MB.
+- Until the user confirms the Overleaf replica is set up again, the paper is written into
+  `../paper-staging/` (`--dest ../paper-staging` for the tools; also outside the repo).
+- Graphical abstract: `python tools/graphical_abstract.py`.
 
 ## Git
 

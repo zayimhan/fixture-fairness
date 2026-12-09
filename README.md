@@ -148,6 +148,8 @@ the season-map screenshots and `numbers.tex` (every number quoted in the text) t
 python tools/export_paper_assets.py               # tables, figures, numbers.tex + checks
 python tools/export_paper_assets.py --screenshots # also re-take the map screenshots (Playwright)
 python tools/export_paper_assets.py --check-only  # only check table widths and figure fonts
+python tools/check_paper_build.py                 # compile a temporary copy (Tectonic)
+python tools/graphical_abstract.py                # graphical_abstract.pdf
 ```
 
 ## Experiments

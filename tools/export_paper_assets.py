@@ -144,6 +144,7 @@ def put_paired(n: dict[str, str], prefix: str, r: dict[str, float]) -> None:
     n[f"{prefix}Hi"] = f2(r["hi"])
     n[f"{prefix}Lower"] = f1(100 * r["lower"])
     n[f"{prefix}Equal"] = f1(100 * r["tie"])
+    n[f"{prefix}P"] = "<10^{-4}" if r["p"] < 1e-4 else f"={r['p']:.2g}"  # use as $p\Macro$
 
 
 def numbers_meta(n: dict[str, str]) -> None:
@@ -157,6 +158,17 @@ def numbers_meta(n: dict[str, str]) -> None:
         if p.exists():
             hours += float(json.loads(p.read_text(encoding="utf-8")).get("seconds", 0)) / 3600
     n["RunHours"] = f1(hours)
+    # every C1 / C1-sum solve of the experiments: how many, and are they all proven?
+    solves = proven = 0
+    for e in ("e1", "e2", "e3", "e6", "e7"):
+        raw = read_raw(RESULTS / e / "raw.csv")
+        if raw.empty:
+            continue
+        c = ok_rows(raw[raw.method.isin(["D0/C1", "D1/C1", "D2/C1", "D2/C1-sum"])])
+        solves += len(c)
+        proven += int(as_bool(c.z_proven).sum())
+    n["NCOneSolves"] = thousands(solves)
+    n["NCOneProven"] = thousands(proven)
 
 
 E1_METHODS = {
@@ -184,6 +196,9 @@ def numbers_e1(n: dict[str, str]) -> None:
             if m != "D2/C1":
                 put_paired(n, f"Eone{s}Vs{tag}", paired(df, "D2/C1", m))
         n[f"Eone{s}Breaks"] = f0(df.breaks.median())
+        t = df[df.method == "D2/C1"].t_days.astype(float)
+        n[f"Eone{s}COneSecondsMed"] = f2(t.median())
+        n[f"Eone{s}COneSecondsMax"] = f2(t.max())
     europe = raw[raw.group == "europe"]
     if not europe.empty:
         n["EoneSweepN"] = thousands(int(europe[europe.method == "D2/C1"].shape[0]))
@@ -204,7 +219,6 @@ def numbers_e2(n: dict[str, str]) -> None:
             if m != "D2/C1":
                 r = paired(df, "D2/C1", m)
                 put_paired(n, f"Etwo{s}Vs{tag}", r)
-                n[f"Etwo{s}Vs{tag}P"] = f"{r['p']:.2f}"
     order = raw[(raw.part == "order") & (raw.status == "optimal")]
     if not order.empty:
         means = order.groupby("setting")["max"].mean()
@@ -312,6 +326,9 @@ def numbers_e6(n: dict[str, str]) -> None:
         n[f"Esix{s}FairMax"] = f2(df[df.method == "D2/C0-fair"]["max"].mean())
         put_paired(n, f"Esix{s}VsFair", paired(df, "D2/C1", "D2/C0-fair"))
     n["EsixCityMinusInfeasible"] = "1" if ok_rows(sens[sens.setting == "city=-1"]).empty else "0"
+    cert = raw[raw.setting.astype(str).str.startswith("cert-")]
+    n["EsixCertN"] = str(len(cert))
+    n["EsixCertAll"] = f1(100 * (as_bool(cert.cert_weak) & as_bool(cert.cert_strong)).mean())
     for season, s in SEASON_TAGS.items():
         d = raw[raw.setting == f"cert-{season}"]
         if d.empty:
@@ -385,12 +402,20 @@ def numbers_e7(n: dict[str, str]) -> None:
         n[f"Eseven{s}DrawMaxLow"] = f0(d["max"].min())
         n[f"Eseven{s}DrawMaxHigh"] = f0(d["max"].max())
         n[f"Eseven{s}DrawTotal"] = f1(d.total.mean())
+        n[f"Eseven{s}DrawAtLow"] = f1(100 * (d["max"] == d["max"].min()).mean())
+        n[f"Eseven{s}DrawSecondsMed"] = f2(d.t_days.astype(float).median())
+        real = df[df.method == "real"]
+        if not real.empty:
+            n[f"Eseven{s}Postponed"] = f0(float(real.off_week.iloc[0]))
         r1 = df[df.method == "R1"]
         if not r1.empty:
             r = r1.iloc[0]
             n[f"Eseven{s}ROneMax"] = f0(r.z_inc)
             n[f"Eseven{s}ROneLB"] = str(z_floor(r))
             n[f"Eseven{s}ROneTotal"] = f0(r.t_inc)
+            n[f"Eseven{s}ROneTotalLB"] = f0(math.ceil(float(r.t_bound) - 1e-6))
+            n[f"Eseven{s}ROneProven"] = "1" if r.z_status == "optimal" else "0"
+            n[f"Eseven{s}ROneBinaries"] = thousands(int(r.binaries))
     rv = raw[raw.method.astype(str).str.startswith("reveal/")]
     if not rv.empty:
         unl = rv[rv.method == "reveal/unlimited"]

@@ -254,6 +254,8 @@ def curve(raw: pd.DataFrame, setting: str) -> pd.DataFrame:
 def main_table(raw: pd.DataFrame, paper: Path) -> Path:
     rows = []
     infeasible: list[float] = []
+    times: list[float] = []
+    counts: list[str] = []
     for setting in SETTINGS:
         d = raw[raw.setting == setting]
         nothing = d[d.method == "nothing"].set_index("draw")
@@ -262,20 +264,20 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
             continue
         c = curve(raw, setting)
         k0 = c[c.k == 0]
-        t = stats(unl.seconds)
+        times.extend(unl.seconds.astype(float))
+        counts.append(f"{len(unl)}")
         improved = (unl["max"] < nothing.loc[unl.index, "max"]).mean()
         infeasible.append(100 * (1 - k0.feasible.mean()))
         rows.append(
             [
                 LABELS[setting],
-                len(unl),
                 f"{nothing['max'].mean():.2f} / {nothing['total'].mean():.1f}",
                 f"{unl['max'].mean():.2f} / {unl['total'].mean():.1f}",
                 f"{unl.changes.mean():.1f} ({unl.changes.max():.0f})",
                 f"{100 * improved:.0f}",
-                f"{t['median']:.2f} ({t['worst']:.1f})",
             ]
         )
+    t = stats(times)
     k0_note = (
         r" With $k{=}0$ (no change) every scenario stays feasible: no published day becomes "
         "forbidden."
@@ -288,23 +290,22 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         paper / "tables" / "e5_main.tex",
         [
             "Scenario",
-            "$n$",
             "do nothing\n$\\max_i P_i$ / $\\Sigma$",
             "resched.\n$\\max_i P_i$ / $\\Sigma$",
             "changes\nmean (max)",
             "impr.\n\\%",
-            "time s\nmed. (max)",
         ],
         rows,
         f"E5: reschedule of published D2/C1 schedules ({SEASON_NAME}, draws 0--{PUBLISHED - 1}) "
-        r"after European date changes. A: one game moves by one day after $w_0$ played weeks; "
+        r"after European date changes, " + " / ".join(counts) + " scenarios. A: one game "
+        r"moves by one day after $w_0$ played weeks; "
         "B: planned with the league phase on Thursday, real days revealed before the first "
         "league-phase game. do nothing: published days under the new calendar; resched.: "
         r"unlimited reschedule (min $\max_i P_i$, then changes, then $\Sigma_i P_i$); impr.: "
-        r"scenarios where the reschedule lowers $\max_i P_i$; time: all three steps of the "
-        "unlimited reschedule." + k0_note,
+        r"scenarios where the reschedule lowers $\max_i P_i$. All three steps of an unlimited "
+        f"reschedule take {t['median']:.2f}\\,s (median), at most {t['worst']:.1f}\\,s." + k0_note,
         "tab:e5",
-        align="lrrrrrr",
+        align="lrrrr",
     )
 
 

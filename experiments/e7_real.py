@@ -379,7 +379,6 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
                     f"{r['max']:.0f}",
                     f"{r.total:.0f}",
                     f"{r.teams_pos:.0f}",
-                    f"{r.breaks:.0f}",
                     f"{r.v_org:.0f}",
                     f"{r.v_pref:.0f}",
                     "--",
@@ -400,7 +399,6 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
                     f"{d['max'].mean():.2f} ({d['max'].min():.0f}--{d['max'].max():.0f})",
                     f"{d.total.mean():.1f}",
                     f"{d.teams_pos.mean():.1f}",
-                    f"{d.breaks.mean():.1f}",
                     f"{d.v_org.sum():.0f}",
                     f"{d.v_pref.sum():.0f}",
                     share,
@@ -414,7 +412,6 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
                     f"{r1.z_inc:.0f} (LB {z_floor(r1)})",
                     f"{r1.t_inc:.0f}" if pd.notna(r1.t_inc) else "--",
                     f"{r1.teams_pos:.0f}",
-                    f"{r1.breaks:.0f}",
                     f"{r1.v_org:.0f}",
                     f"{r1.v_pref:.0f}",
                     "--",
@@ -425,18 +422,17 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         r"$\max_i P_i$",
         r"$\Sigma_i P_i$",
         r"$P_i{>}0$",
-        "breaks",
         "org.",
         "pref.",
         "draws $<$/$=$/$>$\nreal \\%",
     ]
-    align = "lrrrrrrr"
+    align = "lrrrrrr"
     # organiser / preference violations: a column only if some schedule has one
     data = [r for r in rows if not isinstance(r, Group)]
-    if all(float(r[5]) == 0 and float(r[6]) == 0 for r in data):
-        rows = [r if isinstance(r, Group) else [*r[:5], r[7]] for r in rows]
-        header = [*header[:5], header[7]]
-        align = "lrrrrr"
+    if all(float(r[4]) == 0 and float(r[5]) == 0 for r in data):
+        rows = [r if isinstance(r, Group) else [*r[:4], r[6]] for r in rows]
+        header = [*header[:4], header[6]]
+        align = "lrrrr"
         clean = (
             " No schedule breaks an organiser-type rule (same date or week, European date, "
             "stadium clash, big-team spacing) or one of our preferences (day capacity, "
@@ -464,9 +460,10 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
             else ""
         )
         + "The preferences are taken from the real fixtures (capacities and city cap = their "
-        "maxima), so the real fixtures meet them by construction." + clean + " Off-week "
-        "(postponed) games: Table~\\ref{tab:e7real}. Last column: share of draws "
-        r"with $\max_i P_i$ below / equal to / above the real fixture.",
+        "maxima), so the real fixtures meet them by construction." + clean + " Last column: "
+        "share of draws "
+        r"with $\max_i P_i$ below / equal to / above the real fixture. Breaks are not "
+        "penalised and not shown.",
         "tab:e7",
         align=align,
     )

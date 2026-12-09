@@ -152,7 +152,7 @@ def main_table(main: pd.DataFrame, paper: Path) -> Path:
         f"day that keeps the worse-off team lowest) and the proposed D2/C1, {n} draws per "
         "season, same draw seeds. Means over the draws; $P_i{>}0$: teams with a penalty; "
         "viol.\\,\\%: draws breaking a draw rule (big spacing, city cap, shared stadium)."
-        f"{same} Paired tests: Table~\\ref{{tab:e1-paired}}.",
+        f"{same}",
         "tab:e1",
         align="lrrrrrr",
     )

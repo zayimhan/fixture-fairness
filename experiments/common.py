@@ -286,7 +286,8 @@ def header_cell(cell: str, align: str) -> str:
     if "\n" not in cell:
         return cell
     a = align if align in "lrc" else "c"
-    inner = r"\\".join(cell.split("\n"))
+    # `\\{}`: a line starting with `[` must not be read as the optional skip of `\\`
+    inner = r"\\{}".join(cell.split("\n"))
     return rf"\begin{{tabular}}[b]{{@{{}}{a}@{{}}}}{inner}\end{{tabular}}"
 
 

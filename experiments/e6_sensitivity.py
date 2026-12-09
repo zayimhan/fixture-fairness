@@ -348,14 +348,15 @@ def sensitivity_table(df: pd.DataFrame, paper: Path) -> Path:
             label = f"{shown}$^*$" if setting == "base" else shown
             if ok.empty:
                 reason = str(d.reason.dropna().iloc[0]) if d.reason.notna().any() else ""
-                short = reason.rstrip(".").split(". ")[-1]  # "cap 3 is too small, 4 would work"
-                text = "D2 design infeasible" + (f": {latex_escape(short)}" if short else "")
+                # "cap 3 is too small, 4 would work"
+                short = reason.rstrip(".").split(". ")[-1].split(": ")[-1]
+                text = "D2 infeasible" + (f": {latex_escape(short)}" if short else "")
                 rows.append([label, f"\\multicolumn{{4}}{{l}}{{{text}}}"])
                 continue
             cells = []
             for m in METHODS:
                 s = stats(ok[ok.method == m]["max"])
-                cells.append(f"{s['mean']:.2f} ({s['worst']:.0f})")
+                cells.append(f"{s['mean']:.2f}")
             sums = [ok[ok.method == m]["total"].mean() for m in METHODS]
             r = paired(ok, *METHODS)
             ps.append(r.get("p") if r.get("p") is not None else 1.0)
@@ -370,14 +371,15 @@ def sensitivity_table(df: pd.DataFrame, paper: Path) -> Path:
         paper / "tables" / "e6_sensitivity.tex",
         [
             "value",
-            "C1 $\\max_i P_i$\nmean (worst)",
-            "C0-fair $\\max_i P_i$\nmean (worst)",
+            "C1\nmean",
+            "C0-fair\nmean",
             "$\\Sigma_i P_i$\nC1 / C0-fair",
             "$\\Delta \\max_i P_i$\n[95\\,\\% CI]",
         ],
         rows,
         f"E6: sensitivity on {HARD}, {n} D2 draws per setting, one parameter changed at a "
-        r"time ($^*$: default). $\Delta$: paired mean of $\max_i P_i$(C1) $-$ "
+        r"time ($^*$: default). C1, C0-fair: mean of $\max_i P_i$; $\Delta$: paired "
+        r"mean of $\max_i P_i$(C1) $-$ "
         r"$\max_i P_i$(C0-fair) with a 95\,\% bootstrap CI." + p_note + r" Penalty table "
         r"$\varphi$: incr.\ $k(k+1)/2$ or linear $k$; under the linear table the points are "
         "not comparable with the other rows.",
@@ -440,15 +442,16 @@ def sensitivity_plot(df: pd.DataFrame, paper: Path) -> Path:
 def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
     """One table, four blocks with their own column headings."""
     blocks = []
+    ns: dict[str, int] = {}
     rows = []
     for s in CERT_SEASONS:
         d = raw[raw.setting == f"cert-{s}"]
         if d.empty:
             continue
+        ns["a"] = len(d)
         rows.append(
             [
                 s,
-                len(d),
                 f"{100 * as_bool(d.cert_weak).mean():.1f}",
                 f"{100 * as_bool(d.cert_strong).mean():.1f}",
                 f"{d.lp_weak.mean():.2f}",
@@ -459,7 +462,6 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
         (
             [
                 "(a) Stage C",
-                "$n$",
                 "cert.\nweak \\%",
                 "cert.\nstrong \\%",
                 "mean\nLP",
@@ -476,11 +478,11 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
         if d.empty:
             continue
         lp = cert.reindex(d.draw)[f"lp_{name}"]
+        ns["b"] = len(d)
         nodes = d.s1_nodes.astype(float)
         rows.append(
             [
                 name,
-                len(d),
                 fmt(lp.mean()),
                 f"{nodes.mean():.0f} ({nodes.max():.0f})",
                 f"{d.s1_seconds.mean():.2f} ({d.s1_seconds.max():.1f})",
@@ -490,8 +492,7 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
     blocks.append(
         (
             [
-                "(b) linearisation",
-                "$n$",
+                "(b) linearis.",
                 "mean\nLP",
                 "step 1 nodes\nmean (max)",
                 "step 1 s\nmean (max)",
@@ -505,10 +506,10 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
         d = raw[raw.setting == f"stage_a-{design}"]
         if d.empty:
             continue
+        ns["c"] = len(d)
         rows.append(
             [
                 design,
-                len(d),
                 f"{d.layouts.iloc[0]:.0f}",
                 f"{100 * as_bool(d.ilp_eq_enum).mean():.0f}",
                 f"{d.lp_gap.mean():.3f}",
@@ -519,7 +520,6 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
         (
             [
                 "(c) Stage A",
-                "$n$",
                 "layouts",
                 "ILP =\nenum. \\%",
                 "mean\nLP gap",
@@ -534,23 +534,22 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
         d = duals[duals.method == day]
         if d.empty:
             continue
+        ns["d"] = len(d)
         dz = d.z_plus - d.z_star
         dt_ = d.total_plus - d.total
         rows.append(
             [
-                f"{day} ($C_d={d.capacity.iloc[0]:.0f}$)",
-                len(d),
+                f"{day} ({d.capacity.iloc[0]:.0f})",
                 f"{d.dual.mean():.2f}",
                 f"{100 * (d.dual.abs() > 1e-6).mean():.0f}",
-                f"{dz.mean():.2f} ({100 * (dz < 0).mean():.0f}\\,\\%)",
+                f"{dz.mean():.2f} ({100 * (dz < 0).mean():.0f})",
                 f"{dt_.mean():.2f}",
             ]
         )
     blocks.append(
         (
             [
-                "(d) capacity +1",
-                "$n$",
+                "(d) day ($C_d$)",
                 "mean\ndual",
                 "dual\n$\\neq 0$ \\%",
                 "$\\Delta Z^*$\n(lower \\%)",
@@ -562,15 +561,17 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
     return block_table(
         paper / "tables" / "e6_certification.tex",
         blocks,
-        r"E6: certification of the optimal values. (a) draws whose $Z^*$ is proven by the "
-        r"step 1 LP bound alone ($\lceil$LP$\rceil = Z^*$). (b) C1 with the weak and the strong "
-        f"linearisation on the same {HARD} draws (LP: step 1 relaxation). (c) Stage A ILP "
-        "on synth-8 vs enumeration of all feasible layouts, one random weight vector per "
-        "draw; LP gap = LP $-$ ILP of the layout objective. (d) summed LP duals of the "
+        r"E6: certification of the optimal values. (a) share of draws whose $Z^*$ is proven "
+        r"by the step 1 LP bound alone ($\lceil$LP$\rceil = Z^*$), "
+        f"{ns.get('a', 0)} draws per season. (b) C1 with the weak and the strong "
+        f"linearisation on the same {ns.get('b', 0)} {HARD} draws (LP: step 1 relaxation). "
+        f"(c) Stage A ILP on synth-8 vs enumeration of all feasible layouts, "
+        f"{ns.get('c', 0)} random weight vectors; LP gap = LP $-$ ILP of the layout "
+        f"objective. (d) {ns.get('d', 0)} {HARD} draws: summed LP duals of the "
         r"day-capacity rows of the step 1 relaxation vs the integer change of $Z^*$ and "
         r"$\Sigma_i P_i$ after "
         "$C_d + 1$ (an indicator only: the dual of a relaxation is not a price of the integer "
-        "problem).",
+        "problem); lower: share of draws where $Z^*$ falls.",
         "tab:e6-cert",
     )
 
