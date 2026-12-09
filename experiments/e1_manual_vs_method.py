@@ -18,9 +18,12 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pandas as pd
+from matplotlib.colors import to_rgba
 from matplotlib.ticker import MaxNLocator
 
 from experiments.common import (
+    INK,
+    METHOD_COLOR,
     METRICS,
     Group,
     Task,
@@ -42,13 +45,14 @@ NAME = "e1"
 METHODS = ("D0/C0", "D2/C0", "D2/C0-prio", "D2/C0-fair", "D2/C1")
 PROPOSED = "D2/C1"
 BASELINES = METHODS[:-1]
-# grayscale plot style per method: (gray, line style, marker, marker face)
+# plot style per method: (colour, line style, marker, marker face); line styles and
+# markers keep the methods apart in a grayscale print
 STYLE = {
-    "D0/C0": ("0.0", ":", "x", "0.0"),
-    "D2/C0": ("0.5", ":", "+", "0.5"),
-    "D2/C0-prio": ("0.45", "--", "s", "white"),
-    "D2/C0-fair": ("0.3", "-.", "^", "white"),
-    "D2/C1": ("0.0", "-", "o", "0.0"),
+    "D0/C0": (METHOD_COLOR["D0/C0"], ":", "x", METHOD_COLOR["D0/C0"]),
+    "D2/C0": (METHOD_COLOR["D2/C0"], ":", "+", METHOD_COLOR["D2/C0"]),
+    "D2/C0-prio": (METHOD_COLOR["D2/C0-prio"], "--", "s", "white"),
+    "D2/C0-fair": (METHOD_COLOR["D2/C0-fair"], "-.", "^", "white"),
+    "D2/C1": (METHOD_COLOR["D2/C1"], "-", "o", METHOD_COLOR["D2/C1"]),
 }
 SEASONS = ("synth-18", "synth-18-hard")
 EUROPE_TEAMS = (3, 4, 5, 6, 7)
@@ -147,14 +151,15 @@ def main_table(main: pd.DataFrame, paper: Path) -> Path:
             "viol.\n\\%",
         ],
         rows,
-        f"E1: manual-like planning (D0/C0), greedy baselines on the D2 draw (C0 in fixture "
-        f"order, C0-prio: constrained games first, C0-fair: constrained games first and the "
-        f"day that keeps the worse-off team lowest) and the proposed D2/C1, {n} draws per "
-        "season, same draw seeds. Means over the draws; $P_i{>}0$: teams with a penalty; "
-        "viol.\\,\\%: draws breaking a draw rule (big spacing, city cap, shared stadium)."
-        f"{same}",
+        "E1: manual-like planning, greedy baselines and the proposed method",
         "tab:e1",
         align="lrrrrrr",
+        note="D0/C0: plain lottery and greedy days (manual-like); on the D2 draw: C0 in fixture "
+        "order, C0-prio constrained games first, C0-fair constrained games first and the day "
+        f"that keeps the worse-off team lowest; D2/C1: proposed. {n} draws per season, same "
+        "draw seeds, means over the draws. $P_i{>}0$: teams with a penalty; viol.\\,\\%: "
+        "draws breaking a draw rule (big spacing, city cap, shared stadium)."
+        f"{same}",
     )
 
 
@@ -201,25 +206,28 @@ def box_plot(main: pd.DataFrame, paper: Path) -> Path:
     """max_i P_i per method, one panel per season."""
     fig, axes = figure(2.4, ncols=len(SEASONS))
     for ax, season in zip(axes, SEASONS, strict=True):
-        data, labels, faces = [], [], []
+        data, labels, colours = [], [], []
         for m in METHODS:
             d = main[(main.season == season) & (main.method == m)]["max"]
             if len(d):
                 data.append(d.to_numpy())
                 labels.append(short(m))
-                faces.append("0.7" if m == PROPOSED else "white")
+                colours.append(METHOD_COLOR[m])
         if not data:
             continue
         bp = ax.boxplot(
             data,
             patch_artist=True,
             widths=0.6,
-            medianprops={"color": "black"},
-            flierprops={"markersize": 2},
+            medianprops={"color": INK, "linewidth": 1.2},
+            flierprops={"markersize": 2, "markeredgewidth": 0.5},
         )
-        for box, face in zip(bp["boxes"], faces, strict=True):
-            box.set_facecolor(face)
-            box.set_edgecolor("black")
+        for i, c in enumerate(colours):
+            bp["boxes"][i].set(facecolor=to_rgba(c, 0.35), edgecolor=c, linewidth=0.9)
+            for part in ("whiskers", "caps"):
+                for line in bp[part][2 * i : 2 * i + 2]:
+                    line.set(color=c, linewidth=0.9)
+            bp["fliers"][i].set(markeredgecolor=c)
         ax.set_xticks(range(1, len(labels) + 1), labels, rotation=40, ha="right")
         ax.set_title(season)
     axes[0].set_ylabel(r"$\mathrm{max}_i\,P_i$")

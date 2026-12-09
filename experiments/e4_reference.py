@@ -230,14 +230,15 @@ def reference_table(draws: pd.DataFrame, r1: pd.DataFrame, paper: Path) -> Path:
         paper / "tables" / "e4_reference.tex",
         ["", *names],
         rows,
-        "E4: the no-draw reference R1 (fixture and days in one ILP, D2 rules, warm start "
-        "from the best D2/C1 draw) vs the D2/C1 draws. LB: proven lower bound "
-        r"$\lceil$bound$\rceil$ on $\max_i P_i$ of any fixture with the same rules; R1 "
-        r"$\Sigma_i P_i$: step 2 incumbent and bound; the draw rows give the share of draws "
-        r"whose $\max_i P_i$ is at the bound, one above, two or more above, and the mean "
-        r"$\Sigma_i P_i$ of the draws that reach R1's $\max_i P_i$.",
+        "E4: the D2/C1 draws vs the no-draw reference R1",
         "tab:e4",
         align="l" + "r" * len(names),
+        note="R1: fixture and days in one ILP with the D2 rules, warm start from the best "
+        r"D2/C1 draw. LB: proven lower bound $\lceil$bound$\rceil$ on $\max_i P_i$ of any "
+        r"fixture with the same rules; R1 $\Sigma_i P_i$: step 2 incumbent and bound. The "
+        r"draw rows give the share of draws whose $\max_i P_i$ is at the bound, one above, "
+        r"two or more above, and the mean $\Sigma_i P_i$ of the draws that reach R1's "
+        r"$\max_i P_i$.",
     )
 
 

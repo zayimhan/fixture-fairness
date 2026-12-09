@@ -14,7 +14,9 @@ step 10).
 1. **Raw results first.** A script solves and writes one CSV row per (setting, draw,
    method) to `results/<experiment>/raw.csv` (gitignored): seed, solver status, times
    and every metric. Tables (`paper/tables/*.tex`, booktabs) and figures
-   (`paper/figures/*.pdf`, IEEE single-column width 3.5 in, readable in grayscale) are
+   (`paper/figures/*.pdf`, IEEE single-column width 3.5 in, in the app's font and colours
+   with one colour per method (`METHOD_COLOR` in `experiments/common.py`), and still
+   readable in grayscale through line styles and markers) are
    made from the raw CSV by a separate `report` function, without re-solving
    (`--report-only`). The generated `paper/tables/` and `paper/figures/` are committed
    (small; the paper is built from the repo), `results/` is not.

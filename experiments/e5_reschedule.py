@@ -34,6 +34,7 @@ import pandas as pd
 from experiments.common import (
     LINESTYLES,
     MARKERS,
+    SERIES,
     Task,
     figure,
     file_season,
@@ -296,16 +297,17 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
             "impr.\n\\%",
         ],
         rows,
-        f"E5: reschedule of published D2/C1 schedules ({SEASON_NAME}, draws 0--{PUBLISHED - 1}) "
-        r"after European date changes, " + " / ".join(counts) + " scenarios. A: one game "
-        r"moves by one day after $w_0$ played weeks; "
+        "E5: rescheduling after European date changes",
+        "tab:e5",
+        align="lrrrr",
+        note=f"Published D2/C1 schedules ({SEASON_NAME}, draws 0--{PUBLISHED - 1}), "
+        + " / ".join(counts)
+        + r" scenarios. A: one game moves by one day after $w_0$ played weeks; "
         "B: planned with the league phase on Thursday, real days revealed before the first "
         "league-phase game. do nothing: published days under the new calendar; resched.: "
         r"unlimited reschedule (min $\max_i P_i$, then changes, then $\Sigma_i P_i$); impr.: "
         r"scenarios where the reschedule lowers $\max_i P_i$. All three steps of an unlimited "
         f"reschedule take {t['median']:.2f}\\,s (median), at most {t['worst']:.1f}\\,s." + k0_note,
-        "tab:e5",
-        align="lrrrr",
     )
 
 
@@ -353,7 +355,7 @@ def budget_plot(raw: pd.DataFrame, paper: Path) -> Path:
         ax = right if setting == "B" else left
         nothing = raw[(raw.setting == setting) & (raw.method == "nothing")]["max"].mean()
         mean = c[c.feasible].groupby("k")["max"].mean()
-        gray = ("0.0", "0.35", "0.6", "0.0")[i]
+        gray = SERIES[i]
         ax.plot(
             mean.index,
             mean.values,

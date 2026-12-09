@@ -12,7 +12,7 @@ in this repository. This script is the only bridge:
   from `results/*/raw.csv` and `results/*/summary.json`;
 * checks every table (full `table` environment, caption above the label, `tab:` label,
   estimated width within `\\columnwidth` or `\\textwidth` for `table*`) and every figure
-  (width, smallest font, greyscale);
+  (width, smallest font, only the app's palette colours);
 * prints what changed. Nothing else is written into `<dest>` (no build artefacts).
 
     python tools/export_paper_assets.py [--dest ../paper-overleaf] [--screenshots]
@@ -37,7 +37,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from experiments.common import paired, read_raw, stats  # noqa: E402
+from experiments.common import PALETTE, paired, read_raw, stats  # noqa: E402
 
 SRC = ROOT / "paper"
 RESULTS = ROOT / "results"
@@ -99,10 +99,53 @@ def shrink_png(path: Path) -> None:
         im.convert("RGB").quantize(256, dither=Image.Dither.NONE).save(path, optimize=True)
 
 
+MAP_ROWS = 8  # teams shown in the two-part map of the paper (the four European teams first)
+
+
+def _grid_lines(profile, threshold: float) -> list[int]:
+    """Pixel positions where a grid line runs (share of dark pixels over `threshold`),
+    one position per line."""
+    hits = [i for i, v in enumerate(profile) if v > threshold]
+    return [x for k, x in enumerate(hits) if k == 0 or x - hits[k - 1] > 1]
+
+
+def split_map(src: Path, dst: Path, rows: int = MAP_ROWS) -> Path:
+    """The season map at text width is too small to read. Keep the header and the first
+    `rows` teams, cut the weeks at the column line nearest the middle and stack the two
+    parts; the second part repeats the team names. Text in the result is about 1.7 times
+    larger in the paper."""
+    import numpy as np
+    from PIL import Image
+
+    with Image.open(src) as im:
+        img = im.convert("RGB")
+    grey = np.asarray(img.convert("L")).astype(int)
+    h_lines = _grid_lines((grey[:, grey.shape[1] // 6 :] < 238).mean(axis=1), 0.8)
+    header, bottom = h_lines[0], h_lines[rows]
+    v_lines = _grid_lines((grey[header + 2 : bottom] < 225).mean(axis=0), 0.9)
+    first, last = v_lines[0], v_lines[-1]  # week 1 starts, the last week ends
+    cut = min(v_lines, key=lambda x: abs(x - (first + last) / 2))
+    names = int(first * 0.78)  # team names without the pre-season column
+    top = img.crop((0, 0, cut, bottom))
+    rest = img.crop((cut, 0, img.width, bottom))
+    gap = 24
+    width = max(top.width, names + rest.width)
+    out = Image.new("RGB", (width, 2 * bottom + gap), img.getpixel((5, 5)))
+    out.paste(top, (0, 0))
+    out.paste(img.crop((0, 0, names, bottom)), (0, bottom + gap))
+    out.paste(rest, (names, bottom + gap))
+    out.save(dst, optimize=True)
+    return dst
+
+
 def copy_screenshots(pngs: list[Path], dest: Path, log: list[str]) -> None:
     for p in pngs:
         shrink_png(p)
         copy_if_changed(p, dest / "figures" / p.name, log)
+        if p.stem.startswith("map-reveal"):
+            two = split_map(p, p.with_name(f"{p.stem}-two-part.png"))
+            shrink_png(two)
+            copy_if_changed(two, dest / "figures" / two.name, log)
 
 
 # ---- numbers.tex -------------------------------------------------------------------------------
@@ -564,8 +607,20 @@ def check_table(
     return [f"{path.name:24s} {'table*' if wide else 'table':6s} {note:14s} {status}"], issues
 
 
+def _in_palette(c: tuple[int, ...]) -> bool:
+    """A palette colour, or one blended with white (a transparent fill)."""
+    for hexc in PALETTE:
+        p = [int(hexc[i : i + 2], 16) for i in (1, 3, 5)]
+        k = max(range(3), key=lambda i: 255 - p[i])
+        t = (255 - c[k]) / (255 - p[k])  # 1: the colour itself, 0: white
+        if 0 < t <= 1.01 and all(abs(c[i] - (255 - t * (255 - p[i]))) <= 3 for i in range(3)):
+            return True
+    return False
+
+
 def check_figure(path: Path) -> tuple[list[str], list[str]]:
-    """Width (column or text), smallest font at printed size, colour use."""
+    """Width (column or text), smallest font at printed size, colours: greys and the
+    app's palette (experiments/common.py) only, also with transparency."""
     try:
         import pymupdf
     except ImportError:
@@ -591,7 +646,7 @@ def check_figure(path: Path) -> tuple[list[str], list[str]]:
                     colours.add(tuple(round(255 * x) for x in c[:3]))
     smallest = min(sizes) if sizes else float("nan")
     small = [s for s in sizes if s < MIN_FONT_PT - 0.05]
-    coloured = [c for c in colours if max(c) - min(c) > 8]
+    coloured = [c for c in colours if max(c) - min(c) > 8 and not _in_palette(c)]
     if w_in > 7.2:
         issues.append(f"wider than \\textwidth ({w_in:.2f} in)")
     elif w_in > COLUMN_IN + 0.05 and w_in < 6.5:
@@ -599,7 +654,7 @@ def check_figure(path: Path) -> tuple[list[str], list[str]]:
     if smallest < MIN_SCRIPT_PT:
         issues.append(f"font {smallest:.1f} pt < {MIN_SCRIPT_PT} pt")
     if coloured:
-        issues.append(f"{len(coloured)} non-grey colours")
+        issues.append(f"{len(coloured)} colours outside the palette")
     note = f"{w_in:.2f} in, min font {smallest:.1f} pt ({len(small)} spans < 7 pt: subscripts)"
     return [f"{path.name:24s} {note}  {'; '.join(issues) or 'ok'}"], issues
 
@@ -643,6 +698,9 @@ def main(argv: list[str] | None = None) -> int:
     copy_assets(dest, log)
     if a.screenshots:
         copy_screenshots(take_screenshots(a.api_port), dest, log)
+    elif SCREENS.exists():  # the last screenshots, e.g. after a change of split_map
+        pngs = [p for p in sorted(SCREENS.glob("map-*.png")) if not p.stem.endswith("two-part")]
+        copy_screenshots(pngs, dest, log)
     write_numbers(dest, log)
     print(f"export to {dest}:")
     print("\n".join("  " + s for s in log) if log else "  nothing changed")

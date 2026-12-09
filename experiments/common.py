@@ -23,6 +23,7 @@ import multiprocessing
 import platform
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -291,6 +292,14 @@ def header_cell(cell: str, align: str) -> str:
     return rf"\begin{{tabular}}[b]{{@{{}}{a}@{{}}}}{inner}\end{{tabular}}"
 
 
+def table_note(note: str, width: str = r"\columnwidth") -> list[str]:
+    """The explanation below a table: small, ragged right, as wide as the column. The
+    caption above the table stays one short line."""
+    if not note:
+        return []
+    return [rf"\par\vspace{{3pt}}\parbox{{{width}}}{{\scriptsize\raggedright {note}\par}}"]
+
+
 def latex_table(
     path: Path,
     header: Sequence[str],
@@ -303,7 +312,9 @@ def latex_table(
 ) -> Path:
     """A booktabs table with `header` and preformatted `rows`: IEEE single column, or
     both columns with `wide` (table*). A header cell may contain a newline (two lines);
-    a `Group` row is an italic heading over all columns."""
+    a `Group` row is an italic heading over all columns (with space above it, except
+    for the first). `caption` is a short title; `note` explains the columns below the
+    table."""
     align = align or "l" + "r" * (len(header) - 1)
     env = "table*" if wide else "table"
     width = r"\textwidth" if wide else r"\columnwidth"
@@ -321,29 +332,78 @@ def latex_table(
         " & ".join(heads) + r" \\",
         r"\midrule",
     ]
-    for row in rows:
+    for i, row in enumerate(rows):
         if isinstance(row, Group):
-            lines.append(rf"\multicolumn{{{len(header)}}}{{l}}{{\textit{{{row.text}}}}} \\")
+            space = r"\addlinespace[3pt]" if i else ""
+            lines.append(rf"{space}\multicolumn{{{len(header)}}}{{l}}{{\textit{{{row.text}}}}} \\")
         else:
             lines.append(" & ".join(fmt(c) for c in row) + r" \\")
-    lines += [r"\bottomrule", r"\end{tabular}"]
-    if note:
-        lines.append(rf"\\[2pt]\parbox{{{width}}}{{\scriptsize {note}}}")
+    lines += [r"\bottomrule", r"\end{tabular}", *table_note(note, width)]
     lines.append(rf"\end{{{env}}}")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
 
 
-GRAYS = ("0.0", "0.45", "0.7", "0.85")
+# ---- figure style (the app's visual language, app/web/DESIGN.md) -----------------------------
+
+INK, GRAPHITE, RULE = "#1B2129", "#56606A", "#D3D7D1"
+EUROPE, MOVED, BREAK = "#1A64A6", "#0B7A61", "#7A4FB0"
+FATIGUE = ("#EFB23A", "#E07B24", "#C2412F", "#8F1D2C")  # 1, 2, 3, 4+ penalty points
+QUIET = "#9AA3AA"
+# one colour per method in every figure: our method blue, the baselines warm to grey
+METHOD_COLOR = {
+    "D0/C0": FATIGUE[3],
+    "D2/C0": FATIGUE[2],
+    "D2/C0-prio": FATIGUE[1],
+    "D2/C0-fair": GRAPHITE,
+    "D2/C1": EUROPE,
+    "D2/C1-sum": BREAK,
+}
+# series colours where the series are not methods (settings, designs)
+SERIES = (EUROPE, FATIGUE[1], MOVED, BREAK)
+GRAYS = SERIES  # kept for older call sites
+# every colour a paper figure may use (tools/export_paper_assets.py checks this)
+PALETTE = (INK, GRAPHITE, RULE, EUROPE, MOVED, BREAK, *FATIGUE, QUIET)
 HATCHES = ("", "///", "...", "xxx")
 MARKERS = ("o", "s", "^", "D")
 LINESTYLES = ("-", "--", ":", "-.")
+FONT_DIR = ROOT / "app" / "web" / "node_modules" / "@fontsource" / "barlow-semi-condensed" / "files"
+FONT_CACHE = Path(tempfile.gettempdir()) / "fixture-fairness-fonts"
+
+
+@cache
+def font_family() -> str:
+    """Barlow Semi Condensed (the app's font, OFL) for the figures: the web font files
+    converted to TrueType once into a cache folder. Falls back to DejaVu Sans when the
+    web app's packages or fontTools are not installed."""
+    from matplotlib import font_manager
+
+    family = "Barlow Semi Condensed"
+    try:
+        from fontTools.ttLib import TTFont
+    except ImportError:
+        return "DejaVu Sans"
+    FONT_CACHE.mkdir(parents=True, exist_ok=True)
+    for weight in ("400-normal", "600-normal", "400-italic"):
+        out = FONT_CACHE / f"barlow-{weight}.ttf"
+        if not out.exists():
+            src = FONT_DIR / f"barlow-semi-condensed-latin-{weight}.woff"
+            if not src.exists():
+                return "DejaVu Sans"
+            font = TTFont(src)
+            font.flavor = None
+            # one family name for both weights, so that a semibold title finds the 600 face
+            font["name"].setName(family, 1, 3, 1, 0x409)
+            font["name"].removeNames(nameID=16)
+            font.save(out)
+        font_manager.fontManager.addfont(str(out))
+    return family
 
 
 def figure(height: float = 2.3, width: float = 3.5, ncols: int = 1, sharey: bool = True):
-    """A figure in the paper style: IEEE single column (3.5 in), 8 pt serif, grayscale.
-    With `ncols` > 1 the axes are returned as an array."""
+    """A figure in the paper style: IEEE single column (3.5 in), 8 pt, the app's font and
+    colours, no top/right frame. With `ncols` > 1 the axes are returned as an array."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -351,22 +411,39 @@ def figure(height: float = 2.3, width: float = 3.5, ncols: int = 1, sharey: bool
 
     plt.rcParams.update(
         {
-            "font.family": "serif",
-            "mathtext.fontset": "dejavuserif",
+            "font.family": font_family(),
+            # math letters in the same font as the text; symbols fall back to STIX sans
+            "mathtext.fontset": "custom",
+            "mathtext.rm": font_family(),
+            "mathtext.it": f"{font_family()}:italic",
+            "mathtext.bf": f"{font_family()}:semibold",
+            "mathtext.fallback": "stixsans",
             "font.size": 8,
             "axes.labelsize": 8,
-            "axes.titlesize": 8,
+            "axes.titlesize": 8.5,
+            "axes.titleweight": "semibold",
+            "axes.titlecolor": INK,
+            "axes.labelcolor": INK,
+            "axes.edgecolor": QUIET,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "xtick.color": GRAPHITE,
+            "ytick.color": GRAPHITE,
+            "xtick.labelcolor": INK,
+            "ytick.labelcolor": INK,
+            "text.color": INK,
             "legend.fontsize": 7,
             "xtick.labelsize": 7,
             "ytick.labelsize": 7,
             "axes.linewidth": 0.6,
-            "lines.linewidth": 1.0,
+            "lines.linewidth": 1.2,
+            "lines.markeredgewidth": 0.8,
             "pdf.fonttype": 42,
         }
     )
     fig, ax = plt.subplots(1, ncols, figsize=(width, height), sharey=sharey and ncols > 1)
     for a in np.atleast_1d(ax):
-        a.grid(axis="y", color="0.85", linewidth=0.5)
+        a.grid(axis="y", color=RULE, linewidth=0.5)
         a.set_axisbelow(True)
     return fig, ax
 

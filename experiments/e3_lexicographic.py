@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from experiments.common import (
+    METHOD_COLOR,
     METRICS,
     Group,
     Task,
@@ -38,11 +39,11 @@ METHODS = ("D2/C1", "D2/C1-sum", "D2/C0-fair")
 SEASONS = ("synth-18", "synth-18-hard")
 FIGURE_SEASON = "synth-18-hard"
 FIELDS = ["setting", "season", "draw", "method", *METRICS]
-# grayscale style per method: (gray, line style, marker, marker face)
+# style per method: (colour, line style, marker, marker face)
 STYLE = {
-    "D2/C1": ("0.0", "-", "o", "0.0"),
-    "D2/C1-sum": ("0.4", "--", "s", "white"),
-    "D2/C0-fair": ("0.6", ":", "^", "white"),
+    "D2/C1": (METHOD_COLOR["D2/C1"], "-", "o", METHOD_COLOR["D2/C1"]),
+    "D2/C1-sum": (METHOD_COLOR["D2/C1-sum"], "--", "s", "white"),
+    "D2/C0-fair": (METHOD_COLOR["D2/C0-fair"], ":", "^", "white"),
 }
 
 

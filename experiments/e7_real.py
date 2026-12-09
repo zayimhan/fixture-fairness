@@ -40,7 +40,11 @@ import numpy as np
 import pandas as pd
 
 from experiments.common import (
+    EUROPE,
+    FATIGUE,
+    GRAPHITE,
     METRICS,
+    MOVED,
     ROOT,
     Group,
     Task,
@@ -424,7 +428,7 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         r"$P_i{>}0$",
         "org.",
         "pref.",
-        "draws $<$/$=$/$>$\nreal \\%",
+        "draws vs real\n\\% $<$ / $=$ / $>$",
     ]
     align = "lrrrrrr"
     # organiser / preference violations: a column only if some schedule has one
@@ -444,8 +448,11 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         paper / "tables" / "e7_main.tex",
         header,
         rows,
-        'E7: real S\\"uper Lig first halves vs the method, same season file and code for both '
-        "seasons (19 teams with BYE, 18 teams). pairings: the real fixture with only "
+        'E7: real S\\"uper Lig first halves vs the method',
+        "tab:e7",
+        align=align,
+        note="Same season file and code for both seasons (19 teams with BYE, 18 teams). "
+        "pairings: the real fixture with only "
         "the match days re-assigned, postponed games fixed to their real dates; same: C1 with "
         "exactly the real number of games per day in every week (real slots), or with the "
         "postponed games played in their own week instead. D2/C1: mean "
@@ -464,8 +471,6 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         "share of draws "
         r"with $\max_i P_i$ below / equal to / above the real fixture. Breaks are not "
         "penalised and not shown.",
-        "tab:e7",
-        align=align,
     )
 
 
@@ -605,26 +610,26 @@ def teams_plot(raw: pd.DataFrame, paper: Path) -> Path:
     """P_i of every team, sorted: real fixture vs the same pairings with C1 days
     (postponed games fixed to their real dates / played in their own week)."""
     lines = (
-        ("real", "real (TFF)", "-"),
-        ("real/C1", "real pairings, C1", "--"),
-        ("real/C1-sameslots", "real pairings, C1, real slots", "-."),
-        ("real/C1-inweek", "real pairings, C1, postponed in week", ":"),
+        ("real", "real (TFF)", "-", FATIGUE[3]),
+        ("real/C1", "real pairings, C1", "--", EUROPE),
+        ("real/C1-sameslots", "real pairings, C1, real slots", "-.", GRAPHITE),
+        ("real/C1-inweek", "real pairings, C1, postponed in week", ":", MOVED),
     )
     fig, axes = figure(2.3, ncols=len(SEASONS), sharey=True)
     for ax, setting in zip(np.atleast_1d(axes), SEASONS, strict=True):
-        for m, label, style in lines:
+        for m, label, style, colour in lines:
             r = _one(raw, setting, m)
             if r is None or not isinstance(r.team_pen, str):
                 continue
             p = sorted((int(x.split("=")[1]) for x in r.team_pen.split(";")), reverse=True)
             xs = np.arange(1, len(p) + 1)
-            ax.step(xs, p, where="mid", color="black", linestyle=style, label=label)
+            ax.step(xs, p, where="mid", color=colour, linestyle=style, label=label)
         ax.set_title(setting)
         ax.set_xlabel("team (sorted)")
     np.atleast_1d(axes)[0].set_ylabel(r"$P_i$")
     handles, labels = np.atleast_1d(axes)[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", ncol=2, frameon=False)
-    return save(fig, paper / "figures" / "e7_teams.pdf", rect=(0, 0, 1, 0.74))
+    return save(fig, paper / "figures" / "e7_teams.pdf", rect=(0, 0, 1, 0.8))
 
 
 def expected_wall_time(argv: Sequence[str] | None) -> str:

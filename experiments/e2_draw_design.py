@@ -155,11 +155,12 @@ def design_table(df: pd.DataFrame, paper: Path) -> Path:
             "$S_2$",
         ],
         rows,
-        "E2: draw designs with fairness-optimal match days (C1), same draw seeds. "
-        "viol.\\,\\%: draws breaking a draw rule; big / city / $S_2$: mean number of "
-        "violated weeks of big-team spacing, city home cap and shared stadiums." + same,
+        "E2: draw designs, all with fairness-optimal match days (C1)",
         "tab:e2",
         align="lrrrrrrr",
+        note="Same draw seeds for every design. viol.\\,\\%: draws breaking a draw rule; "
+        "big / city / $S_2$: mean number of violated weeks of big-team spacing, city home cap "
+        "and shared stadiums." + same,
     )
 
 
