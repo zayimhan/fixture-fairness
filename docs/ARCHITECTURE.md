@@ -89,6 +89,10 @@ domain, params  <-  inputs, template, classes, calendar  <-  fairness, solver
      (e.g. run CBC with relative file names in its own temp dir) and a test must prove it
      is used (first incumbent = warm-start objective).
    - The bundled CBC 2.10.3 hung with `-threads 1`; pass `threads` only when > 1.
+   - The bundled CBC 2.10.3 can crash (access violation, exit code 0xC0000005) when
+     the time limit runs out while it completes a MIP start; the moment depends on the
+     machine's load. A warm-started solve with a time limit that crashes is run once more
+     with twice the limit, and the log says so (seen with R1's 5 s limit in quick runs).
 5. **Results are data.** Every result dataclass has `to_dict()` (JSON-safe: dates as ISO
    strings) so the CLI, experiments and UI can store or show it.
 6. **Errors are explained.** Invalid input → list of `Issue`s, never a stack trace.

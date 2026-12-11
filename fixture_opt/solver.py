@@ -89,6 +89,22 @@ class SolveInfo:
         }
 
 
+_CRASH_NOTE = (
+    "CBC 2.10.3 (bundled with PuLP 2.9.0) can crash with an access violation when the time "
+    "limit runs out while it completes a MIP start ('Reduced search'); the moment depends on "
+    "the machine's load, so the crash is intermittent. A second run with twice the limit "
+    "passes that moment."
+)
+
+
+class CbcCrashed(pulp.PulpSolverError):
+    """CBC ended without a solution file (crash or error exit)."""
+
+    def __init__(self, code: int, log: str) -> None:
+        super().__init__(f"CBC failed (exit code {code}):\n{log[-2000:]}")
+        self.code = code
+
+
 def solve(
     problem: pulp.LpProblem,
     time_limit: float | None = None,
@@ -100,11 +116,25 @@ def solve(
     """Solve `problem` with the bundled CBC and return its true status.
 
     `warm_start=True` passes the current variable values (`setInitialValue`) as a MIP
-    start. `msg=True` also prints the CBC log.
+    start. `msg=True` also prints the CBC log. If CBC crashes in a warm-started run with a
+    time limit, the solve is run once more with twice the limit (`_CRASH_NOTE`); the log
+    then starts with a line saying so, and `seconds` includes both runs.
     """
     start = time.perf_counter()
-    with tempfile.TemporaryDirectory(prefix="fixture_opt_cbc_") as tmp:
-        pulp_status, log = _run_cbc(problem, tmp, time_limit, threads, gap_abs, warm_start)
+    limits = [time_limit]
+    if warm_start and time_limit is not None:
+        limits.append(2 * time_limit)  # see _CRASH_NOTE
+    for k, limit in enumerate(limits):
+        with tempfile.TemporaryDirectory(prefix="fixture_opt_cbc_") as tmp:
+            try:
+                pulp_status, log = _run_cbc(problem, tmp, limit, threads, gap_abs, warm_start)
+                break
+            except CbcCrashed as crash:
+                if k == len(limits) - 1:
+                    raise
+                note = f"[fixture_opt] CBC crashed (exit code {crash.code}); {_CRASH_NOTE}"
+    if k > 0:
+        log = f"{note} Retried with a time limit of {limits[k]:g} s.\n{log}"
     seconds = time.perf_counter() - start
     if msg:
         print(log)
@@ -175,7 +205,7 @@ def _run_cbc(
     log = _read(log_path)
     sol_path = os.path.join(tmp, "solution.txt")
     if code != 0 or not os.path.exists(sol_path):
-        raise pulp.PulpSolverError(f"CBC failed (exit code {code}):\n{log[-2000:]}")
+        raise CbcCrashed(code, log)
     status, values, reduced, duals, slacks, sol_status = cbc.readsol_MPS(
         sol_path, problem, vs, var_names, con_names
     )

@@ -6,6 +6,7 @@ import re
 import pulp
 import pytest
 
+from fixture_opt import solver
 from fixture_opt.solver import solve
 
 
@@ -116,3 +117,44 @@ def test_lp_duals_are_read():
     info = solve(prob)
     assert info.status == "optimal" and info.objective == 8
     assert prob.constraints["demand"].pi == pytest.approx(2)
+
+
+def crash_first_call(monkeypatch, crashes: int = 1) -> list[list[str]]:
+    """Let the first `crashes` CBC runs fail like the access violation of CBC 2.10.3
+    (exit code 0xC0000005, no solution file); returns the argument lists of all runs."""
+    calls: list[list[str]] = []
+    real_call = solver.subprocess.call
+
+    def call(args, **kwargs):
+        calls.append(list(args))
+        if len(calls) <= crashes:
+            return 3221225477
+        return real_call(args, **kwargs)
+
+    monkeypatch.setattr(solver.subprocess, "call", call)
+    return calls
+
+
+def test_crash_in_warm_started_run_is_retried_with_twice_the_limit(monkeypatch):
+    calls = crash_first_call(monkeypatch)
+    prob, x = covering()
+    for v in x:
+        v.setInitialValue(1)
+    info = solve(prob, time_limit=1, warm_start=True)
+    assert len(calls) == 2 and info.feasible
+    assert calls[0][calls[0].index("-sec") + 1] == "1"
+    assert calls[1][calls[1].index("-sec") + 1] == "2"
+    assert info.log.startswith("[fixture_opt] CBC crashed (exit code 3221225477)")
+
+
+def test_second_crash_and_crash_without_warm_start_are_raised(monkeypatch):
+    crash_first_call(monkeypatch, crashes=2)
+    prob, x = covering()
+    for v in x:
+        v.setInitialValue(1)
+    with pytest.raises(solver.CbcCrashed):
+        solve(prob, time_limit=1, warm_start=True)
+    calls = crash_first_call(monkeypatch)
+    with pytest.raises(solver.CbcCrashed):
+        solve(small_problem()[0], time_limit=1)
+    assert len(calls) == 1
