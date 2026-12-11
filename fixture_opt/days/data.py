@@ -193,6 +193,7 @@ class StepInfo:
     objective: float | None
     seconds: float
     nodes: int | None = None  # branch-and-bound nodes (None for greedy or when not logged)
+    size: tuple[int, int, int] | None = None  # (variables, integers, constraints), ILP only
 
     def to_dict(self) -> dict[str, Any]:
         return {

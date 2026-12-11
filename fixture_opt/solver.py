@@ -48,7 +48,8 @@ class SolveInfo:
     bound| / max(1, |incumbent|) (0 when proven optimal; same convention for every
     solve, CBC's own "Gap:" line is kept in the log). `warm_start_used`: CBC read the MIP
     start and accepted it as a solution of cost `warm_start_objective`;
-    `first_incumbent` is the first integer solution CBC reports.
+    `first_incumbent` is the first integer solution CBC reports. `size` = (variables,
+    integer variables, constraints) of the model as solved.
     """
 
     status: str
@@ -60,6 +61,7 @@ class SolveInfo:
     warm_start_used: bool = False
     warm_start_objective: float | None = None
     first_incumbent: float | None = None
+    size: tuple[int, int, int] | None = None
 
     @property
     def proven_optimal(self) -> bool:
@@ -158,7 +160,16 @@ def solve(
         warm_start_used=facts.get("warm_start_objective") is not None,
         warm_start_objective=facts.get("warm_start_objective"),
         first_incumbent=facts.get("first_incumbent"),
+        size=model_size(problem),
     )
+
+
+def model_size(problem: pulp.LpProblem) -> tuple[int, int, int]:
+    """(variables, integer variables, constraints) of `problem`; binaries count as
+    integer variables."""
+    variables = problem.variables()
+    integers = sum(1 for v in variables if v.cat == pulp.LpInteger)
+    return len(variables), integers, len(problem.constraints)
 
 
 def _run_cbc(

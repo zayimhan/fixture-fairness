@@ -438,7 +438,7 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         header = [*header[:4], header[6]]
         align = "lrrrr"
         clean = (
-            " No schedule breaks an organiser-type rule (same date or week, European date, "
+            " No schedule breaks an organizer-type rule (same date or week, European date, "
             "stadium clash, big-team spacing) or one of our preferences (day capacity, "
             "closed days, city cap)."
         )
@@ -460,7 +460,7 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         r"R1: incumbent and proven lower bound (LB) on $\max_i P_i$ of any fixture with the "
         "same rules (no postponed games). "
         + (
-            "org./pref.: hard-rule violations of organiser-type rules (same date or week, "
+            "org./pref.: hard-rule violations of organizer-type rules (same date or week, "
             "European date, stadium clash, big-team spacing) and of our own preferences (day "
             "capacity, closed days, city cap), summed over the draws. "
             if not clean
@@ -470,7 +470,7 @@ def main_table(raw: pd.DataFrame, paper: Path) -> Path:
         "maxima), so the real fixtures meet them by construction." + clean + " Last column: "
         "share of draws "
         r"with $\max_i P_i$ below / equal to / above the real fixture. Breaks are not "
-        "penalised and not shown.",
+        "penalized and not shown.",
     )
 
 

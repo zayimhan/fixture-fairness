@@ -467,8 +467,32 @@ def numbers_e7(n: dict[str, str]) -> None:
         n["EsevenRevealMovedEu"] = f0(rv.moved_eu.astype(float).max())
 
 
+SIZE_DRAWS = 20  # D2 draws of synth-18-hard whose C1 model size is reported
+
+
+def numbers_model_size(n: dict[str, str]) -> None:
+    """Size of the C1 step 1 model (weak linearisation) on synth-18-hard: binaries y,
+    continuous z, constraints; one value if equal for every draw, else min--max."""
+    from fixture_opt import api
+
+    season = api.synth_season("synth-18-hard")
+    design = api.design_draw(season, "D2")
+    sizes = []
+    for k in range(SIZE_DRAWS):
+        step = api.assign_days(season, api.run_draw(season, design, k)).steps[0]
+        variables, integers, constraints = step.size
+        sizes.append((integers - 1, variables - integers, constraints))  # Z is the integer
+    for name, values in zip(
+        ("Binaries", "Continuous", "Rows"), zip(*sizes, strict=True), strict=True
+    ):
+        lo, hi = min(values), max(values)
+        n[f"CModel{name}"] = thousands(lo) if lo == hi else f"{thousands(lo)}--{thousands(hi)}"
+    n["CModelDraws"] = str(SIZE_DRAWS)
+
+
 NUMBER_SOURCES: tuple[Callable[[dict[str, str]], None], ...] = (
     numbers_meta,
+    numbers_model_size,
     numbers_e1,
     numbers_e2,
     numbers_e3,

@@ -385,8 +385,8 @@ def sensitivity_table(df: pd.DataFrame, paper: Path) -> Path:
         r"($^*$: default). C1, C0-fair: mean of $\max_i P_i$; $\Delta$: paired mean of "
         r"$\max_i P_i$(C1) $-$ $\max_i P_i$(C0-fair) with a 95\,\% bootstrap CI."
         + p_note
-        + r" Penalty table $\varphi$: incr.\ $k(k+1)/2$ or linear $k$; under the linear table "
-        "the points are not comparable with the other rows.",
+        + r" Penalty table $\varphi$: incr.\ $\delta(\delta+1)/2$ or linear $\delta$; under the "
+        "linear table the points are not comparable with the other rows.",
     )
 
 
@@ -494,7 +494,7 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
     blocks.append(
         (
             [
-                "(b) linearis.",
+                "(b) lineariz.",
                 "mean\nLP",
                 "step 1 nodes\nmean (max)",
                 "step 1 s\nmean (max)",
@@ -568,7 +568,7 @@ def certification_table(raw: pd.DataFrame, paper: Path) -> Path:
         note=r"(a) Share of draws whose $Z^*$ is proven "
         r"by the step 1 LP bound alone ($\lceil$LP$\rceil = Z^*$), "
         f"{ns.get('a', 0)} draws per season. (b) C1 with the weak and the strong "
-        f"linearisation on the same {ns.get('b', 0)} {HARD} draws (LP: step 1 relaxation). "
+        f"linearization on the same {ns.get('b', 0)} {HARD} draws (LP: step 1 relaxation). "
         f"(c) Stage A ILP on synth-8 vs enumeration of all feasible layouts, "
         f"{ns.get('c', 0)} random weight vectors; LP gap = LP $-$ ILP of the layout "
         f"objective. (d) {ns.get('d', 0)} {HARD} draws: summed LP duals of the "
