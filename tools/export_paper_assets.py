@@ -389,6 +389,16 @@ def numbers_e6(n: dict[str, str]) -> None:
         n[f"EsixLin{s}StepSeconds"] = f2(d.s1_seconds.astype(float).mean())
         n[f"EsixLin{s}Seconds"] = f2(d.seconds.astype(float).mean())
         n[f"EsixLin{s}Nodes"] = f0(d.s1_nodes.astype(float).max())
+    rl = raw[raw.setting == "lp_rl"]
+    for r, s in (("4", "Four"), ("5", "Five"), ("6", "Six"), ("7", "Seven")):
+        d = rl[rl.method == f"r_L={r}"]
+        if d.empty:
+            continue
+        n["EsixLpRlN"] = str(len(d))
+        n[f"EsixLpRl{s}Weak"] = f2(d.lp_weak.astype(float).mean())
+        n[f"EsixLpRl{s}Strong"] = f2(d.lp_strong.astype(float).mean())
+        tighter = d.lp_strong.astype(float) > d.lp_weak.astype(float) + 1e-6
+        n[f"EsixLpRl{s}Tighter"] = f0(100 * tighter.mean())
     for design in ("D1", "D2"):
         d = raw[raw.setting == f"stage_a-{design}"]
         if d.empty:
@@ -465,6 +475,17 @@ def numbers_e7(n: dict[str, str]) -> None:
         n["EsevenRevealN"] = str(len(unl))
         n["EsevenRevealChanged"] = str(int((unl.changes.astype(float) > 0).sum()))
         n["EsevenRevealMovedEu"] = f0(rv.moved_eu.astype(float).max())
+        n["EsevenRevealPlayed"] = f0(rv.w0.astype(float).max())
+        # the published schedule the reveal hurts most (most changed games)
+        u = unl.loc[unl.changes.astype(float).idxmax()]
+        nothing = rv[rv.method == "reveal/nothing"]
+        worse = nothing["max"].astype(float) > nothing.plan_max.astype(float)
+        n["EsevenRevealWorse"] = str(int(worse.sum()))
+        old = nothing[(nothing["pub"] == u["pub"]) & (nothing.draw == u.draw)].iloc[0]
+        n["EsevenRevealPlanMax"] = f0(float(old.plan_max))
+        n["EsevenRevealNothingMax"] = f0(float(old["max"]))
+        n["EsevenRevealReschedMax"] = f0(float(u["max"]))
+        n["EsevenRevealGames"] = f0(float(u.changes))
 
 
 SIZE_DRAWS = 20  # D2 draws of synth-18-hard whose C1 model size is reported

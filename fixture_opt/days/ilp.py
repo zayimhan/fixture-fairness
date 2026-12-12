@@ -149,6 +149,7 @@ def assign_ilp(
     values = penalty_values(model)
     if method == "C1-sum":
         z_star = max(values.values(), default=0)
+    stopped = [f"step {k}" for k, t in enumerate(steps, 1) if t.status != "optimal"]
     return DayAssignment(
         method=method,
         linearisation=linearisation,
@@ -157,7 +158,7 @@ def assign_ilp(
         total=sum(values.values()),
         steps=tuple(steps),
         z_proven=z_proven if method == "C1" else info.proven_optimal,
-        reason="" if info.proven_optimal else "step 2 stopped before proving optimality",
+        reason=f"{' and '.join(stopped)} stopped before proving optimality" if stopped else "",
     )
 
 

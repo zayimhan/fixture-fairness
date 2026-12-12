@@ -116,6 +116,7 @@ def test_certification_through_the_api():
     hard = api.load_season(ROOT / "seasons" / "synth-18-hard" / "season.yaml")
     f = api.plan(hard, draw_seed=0).fixture
     c = api.certify_days(hard, f)
+    assert api.lp_bounds(hard, f) == {"weak": c["lp_weak"], "strong": c["lp_strong"]}
     assert c["z_star"] == 5 and c["certified_by_lp_weak"]
     rows = api.capacity_duals(hard, f)
     assert {r["day"] for r in rows} == set(hard.day_names)

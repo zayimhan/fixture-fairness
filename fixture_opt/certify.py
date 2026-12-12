@@ -33,14 +33,21 @@ from .solver import solve
 TOL = 1e-6
 
 
+def stage_c_lp_bounds(
+    season: Season, fixture: Fixture, params: Params = DEFAULT_PARAMS
+) -> dict[str, float]:
+    """LP relaxation value of step 1 (min Z) per linearisation; no integer solve."""
+    return {lin: lp_bound(season, fixture, lin, "max", params) for lin in ("weak", "strong")}
+
+
 def stage_c_certificate(
     season: Season, fixture: Fixture, params: Params = DEFAULT_PARAMS
 ) -> dict[str, Any]:
     """LP bounds of step 1 (weak, strong) and whether ⌈LP⌉ = Z* (C1, proven)."""
     c1 = assign_ilp(season, fixture, "C1", params=params)
+    bounds = stage_c_lp_bounds(season, fixture, params)
     out: dict[str, Any] = {"z_star": c1.z_star, "z_proven": c1.z_proven, "total": c1.total}
-    for lin in ("weak", "strong"):
-        bound = lp_bound(season, fixture, lin, "max", params)
+    for lin, bound in bounds.items():
         out[f"lp_{lin}"] = bound
         out[f"certified_by_lp_{lin}"] = (
             c1.z_star is not None and math.ceil(bound - TOL) == c1.z_star

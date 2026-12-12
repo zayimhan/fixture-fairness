@@ -193,7 +193,8 @@ the total only partly (weeks 1–6 are already played).
   and time, total C1 time); (c) Stage A ILP vs enumeration of all feasible layouts on
   synth-8, D1 and D2, 100 weight vectors each (LP gap); (d) summed LP duals of the day
   capacities (step 1 relaxation) vs the integer change of Z* and Σ P after C_d + 1, 20
-  synth-18-hard draws (indicator only).
+  synth-18-hard draws (indicator only). In addition (text only, `numbers.tex`): step 1 LP
+  bounds of both linearisations for r_L ∈ {4, 5, 6, 7}, 50 synth-18-hard draws.
 
 Result (8 workers, 196 s; 4,780 rows). **Sensitivity** (C1 vs C0-fair, mean max (worst),
 paired Δ max, all p < 10⁻⁴): default 4.71 (6) vs 5.21 (7), Δ −0.49; r_A^away 3 / 5:
@@ -203,7 +204,8 @@ binds below 5), r_L 6: 4.88 vs 6.14 (Δ −1.27, Σ 30.4 vs 49.2); Monday capaci
 linear: 4.71 vs 5.13. C1 is better in every setting, and the gap grows when rest is
 scarcer (r_A^away 5, r_L 6). **Certification:** ⌈LP⌉ = Z* in 100 % of 200 + 200 draws
 (weak = strong LP bound, mean 0.80 / 4.32); C1 needs 0 branch-and-bound nodes, weak 0.24 s
-vs strong 1.84 s per draw (same LP bound); Stage A ILP = enumeration in 100 % (D1 8, D2
+vs strong 1.84 s per draw (same LP bound; mean LP weak / strong for r_L 4: 4.31 / 4.31,
+5: 4.31 / 4.31, 6: 4.43 / 4.43, 7: 5.06 / 6.37, strong higher in 100 % of 50 draws); Stage A ILP = enumeration in 100 % (D1 8, D2
 38 layouts, max LP gap 0.39 / 0.60); capacity +1: Fri and Sat duals 0 and no integer
 change, Sun dual −1.23 (Z* −0.70, lower in 70 %), Mon dual −3.15 (Z* −2.20, lower in
 100 %, Σ −12.3) — the duals rank the days correctly but overstate Sun.

@@ -10,6 +10,9 @@ Certification (MODEL §10):
 * Stage C LP bound: share of draws whose Z* is certified by ⌈LP⌉ = Z* (200 draws each of
   synth-18 and synth-18-hard, weak and strong LP);
 * weak vs strong linearisation of C1 on 50 synth-18-hard draws: LP bound, nodes, time;
+* LP bound of both linearisations on 50 synth-18-hard draws for r_L ∈ {4, 5, 6, 7}
+  (r_L = 4: no day pair of consecutive weeks is short, so no league-rest cost): where the
+  strong form is tighter;
 * Stage A ILP vs enumeration of all feasible layouts on synth-8 (D1, D2; 100 weight
   vectors each);
 * capacity duals of the step 1 LP relaxation vs the integer change of (Z*, Σ P) after
@@ -101,10 +104,11 @@ PARAM_LABELS = {
     "city": "city cap",
     "phi": r"$\varphi$",
 }
-DRAWS = {"sens": 200, "cert": 200, "lin": 50, "stage_a": 100, "duals": 20}
-QUICK = {"sens": 2, "cert": 2, "lin": 2, "stage_a": 2, "duals": 1}
+DRAWS = {"sens": 200, "cert": 200, "lin": 50, "lp_rl": 50, "stage_a": 100, "duals": 20}
+QUICK = {"sens": 2, "cert": 2, "lin": 2, "lp_rl": 2, "stage_a": 2, "duals": 1}
 CERT_SEASONS = ("synth-18", HARD)
 LINS = ("weak", "strong")
+LP_REST_LEAGUE = (4, 5, 6, 7)  # r_L of the LP bound comparison
 CERT_FIELDS = [
     "z_star",
     "lp_weak",
@@ -134,7 +138,7 @@ CERT_FIELDS = [
 FIELDS = ["setting", "kind", "season", "param", "value", "draw", "method", *METRICS]
 FIELDS += ["reason", *CERT_FIELDS]
 # seconds per task on one worker, measured in the quick run (certification kinds)
-TASK_SECONDS = {"cert": 1.0, "lin": 2.0, "stage_a": 0.3, "duals": 2.0}
+TASK_SECONDS = {"cert": 1.0, "lin": 2.0, "lp_rl": 1.2, "stage_a": 0.3, "duals": 2.0}
 
 
 def make_tasks(quick: bool) -> list[Task]:
@@ -151,6 +155,16 @@ def make_tasks(quick: bool) -> list[Task]:
     tasks += [
         Task("lin", k, LINS, file_season(HARD), (("kind", "lin"), ("season", HARD)))
         for k in range(n["lin"])
+    ]
+    tasks += [
+        Task(
+            "lp_rl",
+            k,
+            tuple(f"r_L={r}" for r in LP_REST_LEAGUE),
+            file_season(HARD),
+            (("kind", "lp_rl"), ("season", HARD)),
+        )
+        for k in range(n["lp_rl"])
     ]
     for design in ("D1", "D2"):
         tasks += [
@@ -198,9 +212,14 @@ def fixture_of(spec, draw: int) -> api.Fixture:
 def run_task(task: Task) -> list[dict]:
     kind = task.get("kind")
     base = {"setting": task.setting, "kind": kind, "draw": task.draw}
-    return {"sens": sens_rows, "cert": cert_rows, "lin": lin_rows, "stage_a": stage_a_rows}.get(
-        kind, dual_rows
-    )(task, base)
+    return {
+        "sens": sens_rows,
+        "cert": cert_rows,
+        "lin": lin_rows,
+        "lp_rl": lp_rl_rows,
+        "stage_a": stage_a_rows,
+        "duals": dual_rows,
+    }[kind](task, base)
 
 
 def sens_rows(task: Task, base: dict) -> list[dict]:
@@ -259,6 +278,27 @@ def lin_rows(task: Task, base: dict) -> list[dict]:
                 "s2_seconds": s2 and s2.seconds,
                 "s2_nodes": s2 and s2.nodes,
                 "seconds": time.perf_counter() - t,
+            }
+        )
+    return rows
+
+
+def lp_rl_rows(task: Task, base: dict) -> list[dict]:
+    """Step 1 LP bounds (weak, strong) of one draw per r_L, other parameters default."""
+    season = season_of(task.season)
+    fixture = fixture_of(task.season, task.draw)
+    rows = []
+    for r, label in zip(LP_REST_LEAGUE, task.methods, strict=True):
+        bounds = api.lp_bounds(season, fixture, api.Params(rest_league=r))
+        rows.append(
+            {
+                **base,
+                "season": task.get("season"),
+                "param": "r_L",
+                "value": str(r),
+                "method": label,
+                "lp_weak": bounds["weak"],
+                "lp_strong": bounds["strong"],
             }
         )
     return rows

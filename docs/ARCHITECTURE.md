@@ -148,6 +148,7 @@ solve_reference(season, time_limit=600, warm_start=None) -> ReferenceResult
     # R1 (MODEL §9): schedule, Z*, Σ P, model size, per step incumbent / bound / gap /
     # proven / warm start used; odd n with BYE as a template team (MODEL §9)
 certify_days(season, fixture, params=None) -> dict          # MODEL §10 (a): Z*, LP bounds
+lp_bounds(season, fixture, params=None) -> dict             # MODEL §10 (a): LP bounds only
                                                    # weak/strong, ⌈LP⌉ = Z* certified
 certify_draw(season, design="D2", ks=range(5)) -> list[dict] # §10 (b): LP / ILP / enumerated
 capacity_duals(season, fixture, linearisation="weak", params=None) -> list[dict]

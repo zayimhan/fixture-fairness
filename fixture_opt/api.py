@@ -33,6 +33,7 @@ whole-flow tests, the CLI and the future UI.
     solve_reference(season, time_limit=600, warm_start=None) -> ReferenceResult   R1, §9
     synth_params(preset) -> SynthParams;  synth_season(preset, **overrides) -> Season
     certify_days(season, fixture, params=None) -> dict           MODEL §10 (a)
+    lp_bounds(season, fixture, params=None) -> dict              MODEL §10 (a), LP only
     certify_draw(season, design="D2", ks=range(5)) -> list[dict] MODEL §10 (b)
     capacity_duals(season, fixture, ...) -> list[dict]           MODEL §10 (c)
 
@@ -112,6 +113,7 @@ __all__ = [
     "assign_days",
     "capacity_duals",
     "certify_days",
+    "lp_bounds",
     "certify_draw",
     "design_draw",
     "europe_on_weekday",
@@ -505,6 +507,11 @@ def certify_days(season: Season, fixture: Fixture, params: Params | None = None)
     """Stage C: C1's Z* and the step 1 LP bounds (weak, strong); `certified_by_lp_*` is
     True when ⌈LP⌉ = Z*, i.e. the LP bound alone proves Z*."""
     return _certify.stage_c_certificate(season, fixture, params or DEFAULT_PARAMS)
+
+
+def lp_bounds(season: Season, fixture: Fixture, params: Params | None = None) -> dict[str, float]:
+    """Stage C: the step 1 LP bounds only, {"weak": ..., "strong": ...} (no integer solve)."""
+    return _certify.stage_c_lp_bounds(season, fixture, params or DEFAULT_PARAMS)
 
 
 def certify_draw(

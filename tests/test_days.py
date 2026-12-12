@@ -6,6 +6,7 @@ them; `slow`: 50 draws of synth-18 with the LP bounds of weak vs strong (printed
 paper), and the step 4b criteria on 20 draws of synth-18-hard.
 """
 
+import dataclasses
 import datetime as dt
 import json
 from functools import cache
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from fixture_opt.days import ilp
 from fixture_opt.days.data import day_data
 from fixture_opt.days.greedy import assign_greedy
 from fixture_opt.days.ilp import DEFAULT_LINEARISATION, assign_ilp, lp_bound
@@ -140,6 +142,25 @@ def test_game_without_allowed_day_is_reported():
     assert "A plays UEL on Sat 2025-08-09" in a.reason
     g = assign_greedy(s, f)
     assert g.hard_fallbacks and not penalties(s, g.schedule).feasible
+
+
+def test_reason_names_the_step_without_optimality_proof(monkeypatch):
+    """Step 1 stopped early, step 2 proven: the result says so (z_proven alone did not)."""
+    real = ilp.minimise_max
+
+    def stopped(model, time_limit):
+        step, info = real(model, time_limit)
+        return (
+            dataclasses.replace(step, status="time_limit"),
+            dataclasses.replace(info, status="time_limit"),
+        )
+
+    s, f = synth18(), fixtures(N_NORMAL)[0]
+    assert assign_ilp(s, f).reason == ""
+    monkeypatch.setattr(ilp, "minimise_max", stopped)
+    a = assign_ilp(s, f)
+    assert a.feasible and not a.z_proven
+    assert a.reason == "step 1 stopped before proving optimality"
 
 
 def test_s3_stadium_hosts_once_per_date():

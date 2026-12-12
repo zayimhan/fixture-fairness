@@ -248,7 +248,9 @@ Two linearisations are implemented (ablation in the experiments):
 ```
 
 The weak form lets the LP relaxation set y = 1/K and z = 0 (bound 0 on league rest); the
-strong form is exact for integer y and gives a tighter LP bound.
+strong form is exact for integer y and its LP bound is at least as high. On synth-18-hard
+the two bounds are equal for r_L ≤ 6 (league rest does not bind) and the strong one is
+higher for r_L = 7 (E6).
 
 Breaks are fixed by the draw and are not a penalty (DECISIONS #26), so Stage C has no
 break term; they are reported with `fairness.fixture_breaks`.
