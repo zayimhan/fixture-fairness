@@ -119,7 +119,7 @@ def pipeline(ax) -> None:
     ax.set_ylim(0, 1)
     steps = (
         ("1  Draw design", "ILP reserves slots: hard rules\nhold for every draw", INK),
-        ("2  Random draw", "every club has the\nsame chance", GRAPHITE),
+        ("2  Random draw", "teams draw slots\ninside their class", GRAPHITE),
         ("3  Match days", "ILP: min worst penalty,\nthen total; LP-certified", INK),
         ("4  Reschedule", "new European dates:\nfewest changed games", MOVED),
     )
@@ -208,7 +208,7 @@ def make(dest: Path, draw: int | None) -> Path:
             0.05,
             0.035,
             f"{SEASON}, draw {k}: the same seed for both plans. "
-            "Short rest around European games is penalised; colours = points of a team.",
+            "Short rest around European games is penalized; colors = points of a team.",
             color=GRAPHITE,
             fontsize=7.5,
         )
