@@ -135,7 +135,7 @@ def pipeline(ax, y: float) -> None:
         ("3  Match days", "Minimize the worst team's\npenalty, then the total"),
         ("4  Reschedule", "If European dates change,\nmove as few games as possible"),
     )
-    gap, h = 0.2, 0.86
+    gap, h = 0.2, 0.8
     w = (RIGHT - LEFT - 3 * gap) / 4
     for i, (title, body) in enumerate(steps):
         x = LEFT + i * (w + gap)
@@ -317,29 +317,35 @@ def make(dest: Path) -> Path:
         rest_example(page, 4.75, 9.82)
         text(page, LEFT, 8.0, penalty_definition(), 9.5, GRAPHITE)
 
-        section(page, 7.3, "The method")
-        pipeline(page, 6.93)
+        section(page, 7.36, "The method")
+        pipeline(page, 7.02)
+        rules = (
+            "Hard rules, in every draw: no team plays two big teams in consecutive weeks; at most "
+            "a set number of clubs\nof one city (e.g. 4 in Istanbul) play at home in a week; two "
+            "clubs that share a stadium are never both at home."
+        )
+        text(page, LEFT, 6.14, rules, 9.5, GRAPHITE)
 
-        section(page, 5.75, "The results")
+        section(page, 5.54, "The results")
         mid = LEFT + (RIGHT - LEFT) / 2 + 0.2
-        text(page, LEFT, 5.4, "Real Süper Lig, first half of 2025–26, same pairings", 10, GRAPHITE)
-        text(page, mid, 5.4, f"Synthetic stress season, {draws} random draws", 10, GRAPHITE)
+        text(page, LEFT, 5.26, "Real Süper Lig, first half of 2025–26, same pairings", 10, GRAPHITE)
+        text(page, mid, 5.26, f"Synthetic stress season, {draws} random draws", 10, GRAPHITE)
         top = max(real) + 1
         for i, (title, p) in enumerate((("Real match days", real), ("Our match days", ours))):
             x = LEFT + 0.2 + i * 1.72
-            ax = fig.add_axes((x / W, 3.7 / H, 1.55 / W, 1.3 / H))
+            ax = fig.add_axes((x / W, 3.68 / H, 1.55 / W, 1.2 / H))
             team_bars(ax, p, title, top, axis=i == 0)
         caveat = (
             "Our plan ignores TV slots, security and club requests, so\n"
             "part of this gain may not be available in practice."
         )
         text(page, LEFT, 3.35, caveat, 9, GRAPHITE)
-        draw_histograms(fig, raw, mid, 3.62, RIGHT - mid, 1.55)
-        rules = (
+        draw_histograms(fig, raw, mid, 3.62, RIGHT - mid, 1.42)
+        methods = (
             "Manual-like: plain lottery, each game takes its best free day.\n"
             "Greedy: hardest games first, protecting the worse-off team."
         )
-        text(page, mid, 3.17, rules, 9, GRAPHITE)
+        text(page, mid, 3.17, methods, 9, GRAPHITE)
         key_numbers(page, n, 2.7)
 
         section(page, 1.62, "What we learned")
