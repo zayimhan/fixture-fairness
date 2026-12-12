@@ -195,12 +195,13 @@ def numbers_meta(n: dict[str, str]) -> None:
     n["HwCpus"] = str(s["cpus"])
     n["HwPython"] = s["python"]
     n["HwPulp"] = s["pulp"]
-    hours = 0.0
-    for e in ("e1", "e2", "e3", "e4", "e5", "e6", "e7"):
-        p = RESULTS / e / "summary.json"
-        if p.exists():
-            hours += float(json.loads(p.read_text(encoding="utf-8")).get("seconds", 0)) / 3600
-    n["RunHours"] = f1(hours)
+    # measured solve time of R1 (summary.json has only the last, possibly resumed, run)
+    solve = 0.0
+    for e in ("e4", "e7"):
+        raw = read_raw(RESULTS / e / "raw.csv")
+        r1 = raw[raw.method == "R1"]
+        solve += float(r1.z_seconds.astype(float).sum() + r1.t_seconds.astype(float).sum())
+    n["RoneHours"] = f1(solve / 3600)
     # every C1 / C1-sum solve of the experiments: how many, and are they all proven?
     solves = proven = 0
     for e in ("e1", "e2", "e3", "e6", "e7"):
